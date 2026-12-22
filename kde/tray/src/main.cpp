@@ -36,6 +36,7 @@
 #include <QSet>
 #include <QThread>
 #include <QDBusContext>
+#include <QDBusServiceWatcher>
 #include <QDBusMessage>
 #include <functional>
 #include <utility>
@@ -127,7 +128,16 @@ public:
     {
     }
 
+Q_SIGNALS:
+    void operationChanged(const QString &owner, const QString &path, const QString &label);
+
 public slots:
+    void UpdateOperation(const QString &path, const QString &label)
+    {
+        if (!calledFromDBus() || !path.startsWith(QLatin1String("/Operations/j")) || path.size() != 45) return;
+        Q_EMIT operationChanged(message().service(), path, label.left(256));
+    }
+
     QString Ping()
     {
         if (!calledFromDBus()) return QStringLiteral("(unknown)");
@@ -157,6 +167,21 @@ class TrayController final : public QObject, public IMountBackend {
     friend class MountsDbus;
 
 public:
+    void updateOperation(const QString &owner, const QString &path, const QString &label)
+    {
+        if (label.isEmpty()) {
+            m_operations[owner].remove(path);
+            if (m_operations[owner].isEmpty()) {
+                m_operations.remove(owner);
+                m_operationWatch.removeWatchedService(owner);
+            }
+        } else {
+            if (!m_operations.contains(owner)) m_operationWatch.addWatchedService(owner);
+            m_operations[owner][path] = label;
+        }
+        if (!m_menu->isVisible()) rebuildMenu();
+    }
+
     explicit TrayController(QObject* parent = nullptr)
         : QObject(parent)
         , m_item(new KStatusNotifierItem(this))
@@ -164,6 +189,13 @@ public:
         , m_watch(new KDirWatch(this))
         , m_directOperation(new dwarfsctl_tray::DirectMountOperation(this))
     {
+        m_operationWatch.setConnection(QDBusConnection::sessionBus());
+        m_operationWatch.setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
+        connect(&m_operationWatch, &QDBusServiceWatcher::serviceUnregistered, this, [this](const QString &owner) {
+            m_operations.remove(owner);
+            m_operationWatch.removeWatchedService(owner);
+            if (!m_menu->isVisible()) rebuildMenu();
+        });
         m_item->setCategory(KStatusNotifierItem::SystemServices);
         m_item->setStatus(KStatusNotifierItem::Active);
         m_item->setContextMenu(m_menu);
@@ -173,7 +205,7 @@ public:
         connect(m_item, &KStatusNotifierItem::activateRequested, this, [this](bool /*active*/, const QPoint& pos) {
             if (m_directOperation->isActive()) { m_directOperation->showCurrent(); return; }
             refresh();
-            if (m_mounts.size() == 1) {
+            if (m_operations.isEmpty() && m_mounts.size() == 1) {
                 QDesktopServices::openUrl(QUrl::fromLocalFile(m_mounts.constFirst().mountpoint));
                 return;
             }
@@ -363,6 +395,24 @@ private slots:
                 .replace(QLatin1Char('&'), QStringLiteral("&&"));
         };
 
+        if (!m_operations.isEmpty()) {
+            m_menu->addSection(i18n("Active Operations"));
+            for (auto user = m_operations.cbegin(); user != m_operations.cend(); ++user) {
+                const auto &jobs = user.value();
+                for (auto job = jobs.cbegin(); job != jobs.cend(); ++job) {
+                    auto *entry = m_menu->addMenu(menuLabel(job.value()));
+                    const auto invoke = [owner = user.key(), path = job.key()](const QString &method) {
+                        const auto call = QDBusMessage::createMethodCall(owner, path,
+                            QStringLiteral("org.quest.entropy.dwarfsctl.Operation1"), method);
+                        QDBusConnection::sessionBus().call(call, QDBus::NoBlock);
+                    };
+                    entry->addAction(i18n("Show Progress"), this, [invoke] { invoke(QStringLiteral("Show")); });
+                    entry->addAction(i18n("Cancel"), this, [invoke] { invoke(QStringLiteral("Cancel")); });
+                }
+            }
+            m_menu->addSeparator();
+        }
+
         const QStringList images = m_recentImages;
         QStringList peers = images;
         for (const auto &record : m_mounts)
@@ -489,6 +539,9 @@ private slots:
     }
 
 private:
+    QDBusServiceWatcher m_operationWatch;
+    QMap<QString, QMap<QString, QString>> m_operations;
+
     void openUtility(const QString &image = {})
     {
         const QStringList arguments = image.isEmpty() ? QStringList{} : QStringList{image};
@@ -779,6 +832,7 @@ int main(int argc, char** argv)
     TrayController ctl;
 
     TrayDbus dbus(&ctl);
+    QObject::connect(&dbus, &TrayDbus::operationChanged, &ctl, &TrayController::updateOperation);
     bus.registerObject(QString::fromLatin1(kTrayDbusPath), &dbus, QDBusConnection::ExportAllSlots);
 
     MountsDbus mounts(&ctl);

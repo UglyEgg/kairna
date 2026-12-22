@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "managerwindow.h"
+#include "operation.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -29,6 +30,9 @@ int main(int argc, char **argv)
     parser.addOption(standalone);
     parser.addPositionalArgument(QStringLiteral("images"), i18n("DwarFS images to add"), QStringLiteral("[images…]"));
     app.setApplicationVersion(QStringLiteral(DWARFSCTL_MANAGER_VERSION));
+    QCommandLineOption operation(QStringLiteral("image-operation"), QString(), QStringLiteral("timeout"));
+    operation.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(operation);
     parser.process(app);
 
     const bool portable = parser.isSet(standalone);
@@ -39,6 +43,22 @@ int main(int argc, char **argv)
     }
     const QIcon bundledIcon(QStringLiteral(":/dwarfsctl/branding/dwarfsctl-app.svg"));
     app.setWindowIcon(portable ? bundledIcon : QIcon::fromTheme(QStringLiteral("dwarfsctl"), bundledIcon));
+    if (parser.isSet(operation)) {
+        const auto args = parser.positionalArguments();
+        bool ok = false;
+        const int timeout = parser.value(operation).toInt(&ok);
+        const bool build = args.size() >= 4 && args.first() == QLatin1String("build")
+            && args.at(1) == QLatin1String("--output");
+        const bool extract = args.size() == 3 && args.first() == QLatin1String("extract");
+        if (portable || !ok || timeout < -1 || (!build && !extract)
+            || !QFileInfo(args.at(2)).isAbsolute() || !QFileInfo(build ? args.last() : args.at(1)).isAbsolute()) return 2;
+        for (int i = 3; build && i < args.size() - 1; ++i) {
+            if (args.at(i) == QLatin1String("--force")) continue;
+            if (args.at(i) != QLatin1String("--mkdwarfs-arg") || ++i >= args.size() - 1) return 2;
+        }
+        ImageOperation::start(args, timeout, true);
+        return app.exec();
+    }
     DwarfsManagerWindow window(nullptr, portable ? DwarfsManagerWindow::Mode::Standalone
                                                   : DwarfsManagerWindow::Mode::Integrated);
     window.openImages(parser.positionalArguments());

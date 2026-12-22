@@ -29,6 +29,7 @@
 #include "builddialog.h"
 #include "buildfeedback.h"
 #include "extractionfeedback.h"
+#include <QProcess>
 #include <QPointer>
 #include <QProgressDialog>
 #include "traydbus.h"
@@ -157,6 +158,14 @@ static void runResolvedDwarfsctlJob(QWidget *parentWidget,
     using dwarfsplugin::DwarfsctlJob;
 
     qCInfo(DWARFS_DOLPHIN_LOG) << "Starting dwarfsctl" << title << "args=" << args;
+
+    // Start independently before any I/O. There is no mid-write handoff
+    // and closing the Dolphin window cannot tear down the operation.
+    if (args.first() == QLatin1String("extract") || !args.contains(QStringLiteral("--preview"))) {
+        const QStringList launch{QStringLiteral("--image-operation=") + QString::number(timeoutMs), QStringLiteral("--")};
+        if (QProcess::startDetached(QStringLiteral("dwarfsctl-manager"), launch + args)) return;
+        // Plugin-only installations retain the existing foreground path.
+    }
 
     QStringList jobArgs = args;
     QPointer<dwarfsplugin::BuildFeedback> feedback;

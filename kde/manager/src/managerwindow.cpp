@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "managerwindow.h"
+#include "operation.h"
 
 #include "builddialog.h"
 #include "buildfeedback.h"
@@ -221,7 +222,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     fileMenu->addSeparator();
     auto *quitAction = new QAction(QIcon::fromTheme(QStringLiteral("application-exit")), i18n("Quit"), this);
     quitAction->setShortcut(QKeySequence::Quit);
-    connect(quitAction, &QAction::triggered, qApp, &QApplication::quit);
+    connect(quitAction, &QAction::triggered, this, &QWidget::close);
     fileMenu->addAction(quitAction);
     auto *imageMenu = menuBar()->addMenu(i18n("Image"));
     imageMenu->addAction(m_mountAction);
@@ -1350,32 +1351,16 @@ void DwarfsManagerWindow::startExtraction(const QStringList &paths)
     m_operationMessage = i18n("Extracting…");
     setBusy(true, m_operationMessage);
     dwarfsplugin::BackendQuery::ui(this,
-        [this, destination, paths, args](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+        [this, args](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
         if (!ok) {
             m_operationBusy = false;
             setBusy(false);
             showInlineError(error);
             return;
         }
-        const QPointer<ExtractionFeedback> feedback = new ExtractionFeedback(destination, !paths.isEmpty(), this);
-        const QPointer<dwarfsplugin::DwarfsctlJob> job = new dwarfsplugin::DwarfsctlJob(
-            {i18n("Extract Image"), args, config.build_timeout_ms, false}, this);
-        KJobWidgets::setWindow(job, this);
-        connect(feedback, &ExtractionFeedback::cancelRequested, this, [job] {
-            if (job) job->kill(KJob::EmitResult);
-        }, Qt::QueuedConnection);
-        connect(job, &KJob::result, this, [this, job, feedback] {
-            m_operationBusy = false;
-            setBusy(false);
-            if (!job || !feedback) return;
-            if (job->error() == KJob::KilledJobError) feedback->cancelled();
-            else if (job->error()) {
-                const auto env = job->envelope();
-                feedback->failed(env.error.message.isEmpty() ? job->errorText() : env.error.message, env);
-            } else feedback->complete(job->envelope());
-        });
-        feedback->show();
-        job->start();
+        m_operationBusy = false;
+        setBusy(false);
+        ImageOperation::start(args, config.build_timeout_ms, !m_standalone);
     });
 }
 
@@ -1435,6 +1420,15 @@ void DwarfsManagerWindow::createImage()
             m_operationBusy = false;
             setBusy(false);
             showInlineError(error);
+            return;
+        }
+        if (!options.preview) {
+            m_operationBusy = false;
+            setBusy(false);
+            auto *operation = ImageOperation::start(arguments, config.build_timeout_ms, !m_standalone);
+            connect(operation, &ImageOperation::created, this, [this](const QString &output) {
+                if (isVisible() && !m_operationBusy && !m_busy && QFileInfo::exists(output)) addImage(output);
+            });
             return;
         }
         const QPointer<dwarfsplugin::BuildFeedback> feedback = new dwarfsplugin::BuildFeedback(options.outputPath, this, options.preview);
