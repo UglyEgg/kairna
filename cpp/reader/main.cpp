@@ -41,7 +41,7 @@ QString fold(QString const &name) {
 }
 
 nlohmann::json findInImage(dwarfs::reader::filesystem_v2 const &fs,
-                           std::string_view query) {
+                           std::string_view query, size_t skip, std::string_view type) {
   const auto needle = fold(QString::fromUtf8(query));
   if (needle.trimmed().isEmpty() || query.size() > 4096 ||
       needle.contains(QLatin1Char('/')))
@@ -65,6 +65,12 @@ nlohmann::json findInImage(dwarfs::reader::filesystem_v2 const &fs,
       const QString decodedPath = utf8(QByteArrayView(path));
       // The GUI can only address paths that round-trip through UTF-8.
       if (utf8.hasError() || decodedPath.contains(QChar::Null)) return;
+      if ((type == "file" && !entry.inode().is_regular_file()) ||
+          (type == "folder" && !entry.inode().is_directory())) return;
+      if (skip) {
+        --skip;
+        return;
+      }
       if (entries.size() == maxResults) throw ResultLimitReached{};
       auto row = imageEntry(fs, entry, path);
       resultBytes += row.dump().size() + 1;
@@ -112,7 +118,7 @@ int main(int argc, char **argv) {
     if ((command == "inspect" && argc != 3) ||
         (command == "cat" && argc != 4 && argc != 5) ||
         (command == "extract" && argc != 4) ||
-        (command == "ls" && argc != 5) || (command == "find" && argc != 4) ||
+        (command == "ls" && argc != 5) || (command == "find" && argc != 4 && argc != 6) ||
         (command == "extract-selected" && argc < 5) ||
         (command != "inspect" && command != "cat" && command != "extract" &&
          command != "extract-selected" && command != "ls" && command != "find"))
@@ -176,7 +182,18 @@ int main(int argc, char **argv) {
       });
       std::cout << nlohmann::json({{"entries", std::move(entries)}}).dump() << '\n';
     } else if (command == "find") {
-      std::cout << findInImage(fs, argv[3]).dump() << '\n';
+      size_t offset{};
+      std::string_view type = "all";
+      if (argc == 6) {
+        std::string_view text(argv[4]);
+        const auto end = text.data() + text.size();
+        const auto parsed = std::from_chars(text.data(), end, offset);
+        type = argv[5];
+        if (parsed.ec != std::errc{} || parsed.ptr != end ||
+            (type != "all" && type != "file" && type != "folder"))
+          throw std::invalid_argument("invalid search offset or type");
+      }
+      std::cout << findInImage(fs, argv[3], offset, type).dump() << '\n';
     } else if (command == "cat") {
       // Exact path lookup, never a glob; brackets and asterisks are filenames.
       std::string path(argv[3]);

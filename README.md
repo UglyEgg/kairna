@@ -42,15 +42,21 @@ folders, then choose **Extract Selected…**. Choose **Extract All…** for the 
 image. Both actions create a new folder inside your chosen destination and keep
 the original folder paths; existing folders are never overwritten.
 
-In **Files**, double-click a JPEG or PNG, or select it and choose **Preview
-Photo**. Use **Previous** and **Next** to step through photos in the current
-folder or search results. **Extract Photo…** saves the displayed file with its
-original folder path. The preview works on an unmounted image in the native
-package, Flatpak and AppImage.
+In **Files**, select a photo or text file and press **Space** to preview it.
+Use the arrow keys to browse similar files and **Esc** to close the preview.
+Utility reads JPEG and PNG photos, plus BMP, GIF and WebP when their Qt
+decoders are installed. Animated images show a single frame. Text previews
+display UTF-8 files such as notes, logs and configuration files up to 256 KiB.
 
-Press **Ctrl+F** for **Find in Image** to search filenames across the whole
-image without mounting it. Select a result to reveal it in its folder or
-extract it directly.
+Press **Ctrl+F** to search filenames throughout the image. Filter by files
+or folders and use **Next** and **Previous** to browse results in pages
+of up to 500 matches. Select a result to reveal it in its folder or extract it.
+
+With the native KDE integration, drag files or folders from **Files** to
+Dolphin to copy them. Enable **Remember the last extraction folder** in
+**Settings → General** to reuse your destination in Dolphin and Utility.
+Turn it off to forget the folder. Drop a single folder onto Utility to
+start creating an image, or drop a DwarFS image to open it.
 
 ![DwarFS Utility Files tab showing a selected file ready to extract](docs/screenshots/utility-files.png)
 

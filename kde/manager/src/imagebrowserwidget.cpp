@@ -5,6 +5,7 @@
 #include "backendquery.h"
 #include "photopreview.h"
 #include <QMenu>
+#include <QComboBox>
 #include <QMimeData>
 #include <QUrl>
 #include <limits>
@@ -190,8 +191,8 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
     auto *preview = new QToolButton(this);
     preview->setObjectName(QStringLiteral("previewPhotoButton"));
     preview->setIcon(QIcon::fromTheme(QStringLiteral("image-x-generic")));
-    preview->setToolTip(i18n("Preview Photo"));
-    preview->setAccessibleName(i18n("Preview Photo"));
+    preview->setToolTip(i18n("Preview file (Space)"));
+    preview->setAccessibleName(i18n("Preview file"));
     preview->setEnabled(false);
     bar->addWidget(preview);
     bar->addWidget(m_extract);
@@ -222,7 +223,16 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
     m_reveal->setEnabled(false);
     m_reveal->hide();
     findLayout->addWidget(m_findText, 1);
+    m_type = new QComboBox(m_findBar);
+    m_type->setAccessibleName(i18n("Search type"));
+    m_type->addItem(i18n("All items"), QStringLiteral("all"));
+    m_type->addItem(i18n("Files"), QStringLiteral("file"));
+    m_type->addItem(i18n("Folders"), QStringLiteral("folder"));
+    findLayout->addWidget(m_type);
     findLayout->addWidget(search);
+    connect(m_type, &QComboBox::activated, this, [this] {
+        if (!m_findText->text().trimmed().isEmpty()) startSearch();
+    });
     findLayout->addWidget(m_reveal);
     findLayout->addWidget(close);
     m_findError = new QLabel(m_findBar);
@@ -260,6 +270,30 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
     selection->setObjectName(QStringLiteral("selectionSummary"));
     selection->setTextFormat(Qt::PlainText);
     stateBar->addWidget(selection);
+    m_previousPage = new QToolButton(this);
+    m_nextPage = new QToolButton(this);
+    m_previousPage->setText(i18n("Previous"));
+    m_nextPage->setText(i18n("Next"));
+    m_previousPage->setAccessibleName(i18n("Previous search results"));
+    m_nextPage->setAccessibleName(i18n("Next search results"));
+    connect(m_findText, &QLineEdit::textChanged, this, [this](const QString &text) {
+        m_previousPage->setEnabled(text == m_query);
+        m_nextPage->setEnabled(text == m_query);
+    });
+    for (auto *button : {m_previousPage, m_nextPage}) {
+        button->hide();
+        stateBar->addWidget(button);
+    }
+    connect(m_previousPage, &QToolButton::clicked, this, [this] {
+        if (!isReady() || m_offsets.size() < 2) return;
+        m_offsets.removeLast();
+        load();
+    });
+    connect(m_nextPage, &QToolButton::clicked, this, [this] {
+        if (!isReady() || m_offsets.isEmpty() || !m_model->rowCount()) return;
+        m_offsets.append(m_offsets.last() + m_model->rowCount());
+        load();
+    });
     stateBar->addWidget(m_retry);
     layout->addLayout(stateBar);
     m_model = new ImageEntryModel(this);
@@ -313,20 +347,23 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
         if (type == S_IFDIR) navigate(path);
         else if (type == S_IFREG) Q_EMIT fileActivated(path);
     };
-    const auto selectedPhoto = [this] {
+    const auto previewSelection = [this] {
         if (!isReady()) return QString{};
         const auto rows = m_view->selectionModel()->selectedRows();
         if (rows.size() != 1 || rows.first().data(TypeRole).toUInt() != S_IFREG) return QString{};
         const auto path = rows.first().data(PathRole).toString();
-        return isPreviewPhoto(path) ? path : QString{};
+        return (isPreviewPhoto(path) || isPreviewText(path)) ? path : QString{};
     };
-    connect(this, &ImageBrowserWidget::selectionChanged, preview, [preview, selectedPhoto] {
-        preview->setEnabled(!selectedPhoto().isEmpty());
+    connect(this, &ImageBrowserWidget::selectionChanged, preview, [preview, previewSelection] {
+        preview->setEnabled(!previewSelection().isEmpty());
     });
-    connect(preview, &QToolButton::clicked, this, [this, selectedPhoto] {
-        const auto path = selectedPhoto();
+    connect(preview, &QToolButton::clicked, this, [this, previewSelection] {
+        const auto path = previewSelection();
         if (!path.isEmpty()) Q_EMIT fileActivated(path);
     });
+    auto *space = new QShortcut(QKeySequence(Qt::Key_Space), m_view);
+    space->setContext(Qt::WidgetShortcut);
+    connect(space, &QShortcut::activated, preview, &QToolButton::click);
     connect(m_view, &QTreeView::doubleClicked, this, activate);
     for (const auto key : {Qt::Key_Return, Qt::Key_Enter}) {
         auto *shortcut = new QShortcut(QKeySequence(key), m_view);
@@ -338,7 +375,8 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
         if (!isReady()) return;
         const auto index = m_view->indexAt(point).siblingAtColumn(0);
         if (index.data(TypeRole).toUInt() != S_IFREG) return;
-        const bool preview = isPreviewPhoto(index.data(PathRole).toString());
+        const auto path = index.data(PathRole).toString();
+        const bool preview = isPreviewPhoto(path) || isPreviewText(path);
         if (!preview && !m_defaultOpenAvailable) return;
         auto *menu = new QMenu(this);
         connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
@@ -350,7 +388,7 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
             else Q_EMIT fileActivated(path);
         };
         if (preview)
-            menu->addAction(i18n("Preview Photo"), this, [activateEntry] { activateEntry(false); });
+            menu->addAction(i18n("Preview"), this, [activateEntry] { activateEntry(false); });
         if (m_defaultOpenAvailable)
             menu->addAction(i18n("Open in Default App"), this, [activateEntry] { activateEntry(true); });
         menu->popup(m_view->viewport()->mapToGlobal(point));
@@ -396,14 +434,14 @@ QStringList ImageBrowserWidget::selectedPaths() const
     }
     return result;
 }
-QStringList ImageBrowserWidget::previewPhotos() const
+QStringList ImageBrowserWidget::previewFiles(bool text) const
 {
     QStringList paths;
     if (!isReady()) return paths;
     for (int row = 0; row < m_proxy->rowCount(); ++row) {
         const auto index = m_proxy->index(row, 0);
         const auto path = index.data(PathRole).toString();
-        if (index.data(TypeRole).toUInt() == S_IFREG && isPreviewPhoto(path)) paths.append(path);
+        if (index.data(TypeRole).toUInt() == S_IFREG && (text ? isPreviewText(path) : isPreviewPhoto(path))) paths.append(path);
     }
     return paths;
 }
@@ -431,6 +469,7 @@ void ImageBrowserWidget::setImage(const QString &path)
         m_directory = QStringLiteral("/");
         m_history.clear();
         m_findText->clear();
+        m_type->setCurrentIndex(0);
         m_findBar->hide();
     }
     if (path.isEmpty()) {
@@ -467,6 +506,8 @@ void ImageBrowserWidget::startSearch()
     }
     m_findError->hide();
     m_query = query;
+    m_filter = m_type->currentData().toString();
+    m_offsets = {0};
     m_revealPath.clear();
     load();
 }
@@ -493,6 +534,8 @@ void ImageBrowserWidget::updateNavigation()
     m_up->setEnabled(!m_image.isEmpty() && m_query.isEmpty() && m_directory != QLatin1String("/"));
     m_find->setEnabled(!m_image.isEmpty());
     m_reveal->setVisible(!m_query.isEmpty());
+    m_previousPage->hide();
+    m_nextPage->hide();
 }
 
 void ImageBrowserWidget::navigate(const QString &path, bool remember, const QString &reveal)
@@ -537,11 +580,15 @@ void ImageBrowserWidget::request()
         if (generation != m_generation) return;
         if (!ok) { m_job = nullptr; fail(error); return; }
         const bool searching = !m_query.isEmpty();
-        const auto args = searching
+        auto args = searching
             ? QStringList{QStringLiteral("find"), QStringLiteral("--name=") + m_query,
                           QStringLiteral("--"), m_image}
             : QStringList{QStringLiteral("ls"), m_image, QStringLiteral("--path"), m_directory,
                           QStringLiteral("--children-only")};
+        if (searching) {
+            if (m_filter != QLatin1String("all")) args.insert(2, QStringLiteral("--type=") + m_filter);
+            if (m_offsets.last()) args.insert(2, QStringLiteral("--offset=") + QString::number(m_offsets.last()));
+        }
         auto *job = new dwarfsplugin::DwarfsctlJob(
             {searching ? i18n("Find in Image") : i18n("Read image files"), args, config.command_timeout_ms, false,
              dwarfsplugin::DwarfsctlJob::OutputFormat::Json, searching ? 3 * 1024 * 1024 : 0}, this);
@@ -588,9 +635,12 @@ void ImageBrowserWidget::request()
             m_model->replace(std::move(rows));
             m_ready = true;
             if (searching) {
-                if (truncated.toBool())
-                    m_state->setText(i18np("Showing %1 match. Enter a more specific name to narrow the search.",
-                                          "Showing %1 matches. Enter a more specific name to narrow the search.", entries.size()));
+                m_previousPage->setEnabled(m_findText->text() == m_query);
+                m_nextPage->setEnabled(m_findText->text() == m_query);
+                m_previousPage->setVisible(m_offsets.size() > 1);
+                m_nextPage->setVisible(truncated.toBool() && !entries.isEmpty());
+                if (!entries.isEmpty() && (truncated.toBool() || m_offsets.size() > 1))
+                    m_state->setText(i18n("Matches %1–%2", m_offsets.last() + 1, m_offsets.last() + entries.size()));
                 else
                     m_state->setText(entries.isEmpty() ? i18n("No matching files or folders.")
                         : i18np("1 match in image", "%1 matches in image", entries.size()));

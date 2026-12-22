@@ -14,6 +14,10 @@
 #include <QImageReader>
 #include <QLabel>
 #include <QPixmap>
+#include <QPlainTextEdit>
+#include <QFontDatabase>
+#include <QStringDecoder>
+#include <QSet>
 #include <QPointer>
 #include <QPushButton>
 #include <QShortcut>
@@ -23,13 +27,29 @@
 #include <QtConcurrentRun>
 #include <memory>
 
+bool isPreviewText(const QString &path)
+{
+    static const QSet<QString> extensions{
+        QStringLiteral("txt"), QStringLiteral("md"), QStringLiteral("log"), QStringLiteral("csv"),
+        QStringLiteral("ini"), QStringLiteral("json"), QStringLiteral("xml"), QStringLiteral("toml"),
+        QStringLiteral("yaml"), QStringLiteral("yml"), QStringLiteral("conf"), QStringLiteral("rst")};
+    const QFileInfo info(path);
+    const auto name = info.fileName().toLower();
+    return extensions.contains(info.suffix().toLower()) || name == QLatin1String("readme")
+        || name == QLatin1String("license") || name == QLatin1String("changelog");
+}
+
 bool isPreviewPhoto(const QString &path)
 {
     const auto suffix = QFileInfo(path).suffix().toLower();
+    static const auto formats = QImageReader::supportedImageFormats();
+    if (suffix == QLatin1String("webp") || suffix == QLatin1String("gif") || suffix == QLatin1String("bmp"))
+        return formats.contains(suffix.toLatin1());
     return suffix == QLatin1String("jpeg") || suffix == QLatin1String("jpg") || suffix == QLatin1String("png");
 }
 
 namespace {
+constexpr auto maxTextBytes = 256 * 1024;
 constexpr auto maxFileBytes = 32 * 1024 * 1024;
 constexpr auto maxPixels = 40'000'000;
 constexpr auto previewEdge = 1600;
@@ -38,6 +58,7 @@ struct DecodedPhoto {
     QImage image;
     QSize dimensions;
     QString error;
+    QString text = {};
 };
 
 DecodedPhoto decodePhoto(const QString &file)
@@ -45,11 +66,14 @@ DecodedPhoto decodePhoto(const QString &file)
     QFile input(file);
     if (!input.open(QIODevice::ReadOnly))
         return {{}, {}, i18n("This photo could not be read.")};
-    const auto header = input.peek(8);
+    const auto header = input.peek(12);
     QByteArray format;
     if (header.startsWith(QByteArray::fromHex("ffd8ff"))) format = "jpeg";
-    else if (header == QByteArray::fromHex("89504e470d0a1a0a")) format = "png";
-    else return {{}, {}, i18n("This file is not a readable JPEG or PNG photo.")};
+    else if (header.startsWith(QByteArray::fromHex("89504e470d0a1a0a"))) format = "png";
+    else if (header.startsWith("RIFF") && header.mid(8) == "WEBP") format = "webp";
+    else if (header.startsWith("GIF87a") || header.startsWith("GIF89a")) format = "gif";
+    else if (header.startsWith("BM")) format = "bmp";
+    else return {{}, {}, i18n("This file is not a supported image.")};
     QImageReader reader(&input, format);
     reader.setAutoDetectImageFormat(false);
     reader.setAutoTransform(true);
@@ -64,6 +88,20 @@ DecodedPhoto decodePhoto(const QString &file)
     return {std::move(image), (transform & QImageIOHandler::TransformationRotate90) ? size.transposed() : size, {}};
 }
 
+DecodedPhoto decodeText(const QString &file)
+{
+    QFile input(file);
+    if (!input.open(QIODevice::ReadOnly)) return {{}, {}, i18n("Could not read this text file.")};
+    const auto bytes = input.read(maxTextBytes + 1);
+    if (input.error() != QFile::NoError || bytes.size() > maxTextBytes)
+        return {{}, {}, i18n("Text preview supports files up to 256 KiB.")};
+    QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+    const QString text = utf8(bytes);
+    if (utf8.hasError() || text.contains(QChar::Null))
+        return {{}, {}, i18n("This file is not UTF-8 plain text.")};
+    return {{}, {}, {}, text};
+}
+
 class PhotoPreview final : public QDialog {
 public:
     PhotoPreview(QWidget *parent, QString image, QStringList photos, int index,
@@ -71,7 +109,8 @@ public:
         : QDialog(parent), m_image(std::move(image)), m_photos(std::move(photos)), m_identity(identity)
     {
         setAttribute(Qt::WA_DeleteOnClose);
-        setWindowTitle(i18n("Photo Preview"));
+        m_isText = isPreviewText(m_photos.at(index));
+        setWindowTitle(m_isText ? i18n("Text Preview") : i18n("Photo Preview"));
         resize(760, 560);
         auto *layout = new QVBoxLayout(this);
         m_name = new QLabel(this);
@@ -85,14 +124,25 @@ public:
         m_view->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
         m_view->setMinimumSize(240, 160);
         layout->addWidget(m_view, 1);
+        if (m_isText) {
+            m_text = new QPlainTextEdit(this);
+            m_text->setReadOnly(true);
+            m_text->setLineWrapMode(QPlainTextEdit::NoWrap);
+            m_text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+            m_text->setAccessibleName(i18n("File contents"));
+            m_text->hide();
+            layout->addWidget(m_text, 1);
+        }
         m_details = new QLabel(this);
         layout->addWidget(m_details);
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
         m_previous = buttons->addButton(i18n("Previous"), QDialogButtonBox::ActionRole);
         m_next = buttons->addButton(i18n("Next"), QDialogButtonBox::ActionRole);
-        auto *extractButton = buttons->addButton(i18n("Extract Photo…"), QDialogButtonBox::ActionRole);
+        auto *extractButton = buttons->addButton(m_isText ? i18n("Extract File…") : i18n("Extract Photo…"), QDialogButtonBox::ActionRole);
         connect(extractButton, &QPushButton::clicked, this, [this, parent, extract = std::move(extract)] {
             if (!imageUnchanged()) {
+                if (m_text) m_text->hide();
+                m_view->show();
                 m_photo = {};
                 m_details->clear();
                 m_view->setText(i18n("The DwarFS image changed. Close the preview and browse it again."));
@@ -142,7 +192,9 @@ private:
         m_next->setEnabled(index + 1 < m_photos.size());
         m_details->clear();
         m_photo = {};
-        m_view->setText(i18n("Loading photo…"));
+        if (m_text) { m_text->clear(); m_text->hide(); }
+        m_view->show();
+        m_view->setText(m_isText ? i18n("Loading text…") : i18n("Loading photo…"));
         if (m_job) m_job->kill(KJob::EmitResult);
         if (!m_job && !m_decode) load();
     }
@@ -167,8 +219,8 @@ private:
         const int index = m_requested;
         const auto path = m_photos.at(index);
         auto *job = new dwarfsplugin::DwarfsctlJob(
-            {i18n("Read Photo"), {QStringLiteral("cat"), m_image, path, file,
-                                 QStringLiteral("--max-bytes"), QString::number(maxFileBytes)},
+            {i18n("Read Preview"), {QStringLiteral("cat"), m_image, path, file,
+                                 QStringLiteral("--max-bytes"), QString::number(m_isText ? maxTextBytes : maxFileBytes)},
              15000, false, dwarfsplugin::DwarfsctlJob::OutputFormat::Json, 65536},
             QCoreApplication::instance());
         m_job = job;
@@ -183,7 +235,8 @@ private:
                 return;
             }
             if (job->error()) {
-                m_view->setText(i18n("This photo could not be read. Preview supports files up to 32 MiB."));
+                m_view->setText(m_isText ? i18n("Could not read this file. Text preview supports up to 256 KiB.")
+                                         : i18n("This photo could not be read. Preview supports files up to 32 MiB."));
                 return;
             }
             if (!imageUnchanged()) {
@@ -210,6 +263,14 @@ private:
                 return;
             }
             auto photo = watcher->result();
+            if (m_text && photo.error.isEmpty()) {
+                m_view->hide();
+                m_text->setPlainText(photo.text);
+                m_text->show();
+                m_text->setFocus();
+                m_details->setText(photo.text.isEmpty() ? i18n("Empty file") : i18n("UTF-8 plain text"));
+                return;
+            }
             if (photo.image.isNull()) {
                 m_view->setText(photo.error);
                 return;
@@ -218,7 +279,7 @@ private:
             m_details->setText(i18n("%1 × %2 pixels", photo.dimensions.width(), photo.dimensions.height()));
             render();
         });
-        m_decode->setFuture(QtConcurrent::run(&pool, [file, temp] { return decodePhoto(file); }));
+        m_decode->setFuture(QtConcurrent::run(&pool, [file, temp, text = m_isText] { return text ? decodeText(file) : decodePhoto(file); }));
     }
 
     void render()
@@ -239,6 +300,8 @@ private:
     QLabel *m_details = nullptr;
     QPushButton *m_previous = nullptr;
     QPushButton *m_next = nullptr;
+    bool m_isText = false;
+    QPlainTextEdit *m_text = nullptr;
     QImage m_photo;
     QPointer<dwarfsplugin::DwarfsctlJob> m_job;
     QFutureWatcher<DecodedPhoto> *m_decode = nullptr;

@@ -479,21 +479,21 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     m_fileBrowser->setDefaultOpenAvailable(!m_standalone);
     connect(m_fileBrowser, &ImageBrowserWidget::defaultOpenRequested, this, &DwarfsManagerWindow::openImageFile);
     connect(m_fileBrowser, &ImageBrowserWidget::fileActivated, this, [this](const QString &path) {
-        if (!isPreviewPhoto(path)) {
+        if (!isPreviewPhoto(path) && !isPreviewText(path)) {
             if (!m_standalone) openImageFile(path);
-            else statusBar()->showMessage(i18n("Preview is available for JPEG and PNG photos. Use Extract Selected to save other files."), 5000);
+            else statusBar()->showMessage(i18n("Preview is unavailable for this file. Use Extract Selected to save it."), 5000);
             return;
         }
         if (m_busy || m_operationBusy || m_fileBrowser->imagePath() != currentImage()) return;
         const auto image = currentImage();
         const auto identity = m_fileBrowser->listedImageIdentity();
-        const auto photos = m_fileBrowser->previewPhotos();
+        const auto photos = isPreviewText(path) ? m_fileBrowser->previewTexts() : m_fileBrowser->previewPhotos();
         if (!identity || !photos.contains(path)) return;
         showPhotoPreview(this, image, photos, path, *identity, [this, image, identity](const QString &selected) {
             if (currentImage() == image && dwarfsctl_kde::fileIdentity(image) == identity)
                 startExtraction({selected});
             else
-                showInlineError(i18n("The image changed. Select the photo again."));
+                showInlineError(i18n("The image changed. Select the file again."));
         });
     });
 

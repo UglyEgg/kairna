@@ -154,7 +154,7 @@ print(json.dumps(dict(ok=True,command='ls',details=dict(entries=entries))))
         QVERIFY(button(i18n("Extract Photo…")));
         QTRY_VERIFY_WITH_TIMEOUT(labelShown(i18n("%1 × %2 pixels", 31, 17)), 5000);
         button(i18n("Next"))->click();
-        QTRY_VERIFY_WITH_TIMEOUT(labelShown(i18n("This file is not a readable JPEG or PNG photo.")), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(labelShown(i18n("This file is not a supported image.")), 5000);
         button(i18n("Next"))->click();
         QTRY_VERIFY_WITH_TIMEOUT(labelShown(i18n("%1 × %2 pixels", 31, 17)), 5000);
         button(i18n("Extract Photo…"))->click();
@@ -220,7 +220,7 @@ print(json.dumps(dict(ok=True,command='ls',details=dict(entries=entries))))
         QVERIFY(!tree->isColumnHidden(3));
         QCOMPARE(tree->model()->index(0, 3).data().toString(), QStringLiteral("/folder"));
         auto *state = browser.findChild<QLabel *>(QStringLiteral("imageBrowserState"));
-        QVERIFY(state->text().contains(QStringLiteral("more specific")));
+        QCOMPARE(state->text(), i18n("Matches %1–%2", 1, 1));
         tree->selectionModel()->select(tree->model()->index(0, 0), QItemSelectionModel::Select | QItemSelectionModel::Rows);
         QCOMPARE(browser.selectedPaths(), QStringList{QStringLiteral("/folder/report [*].txt")});
         auto *reveal = browser.findChild<QToolButton *>(QStringLiteral("imageFindReveal"));

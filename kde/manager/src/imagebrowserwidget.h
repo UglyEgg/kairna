@@ -9,6 +9,7 @@
 
 class QAction;
 class QLabel;
+class QComboBox;
 class QLineEdit;
 class ImageEntryModel;
 class QSortFilterProxyModel;
@@ -29,7 +30,8 @@ public:
     bool isReady() const;
     void setExtractAction(QAction *action);
     void showFind();
-    QStringList previewPhotos() const;
+    QStringList previewPhotos() const { return previewFiles(false); }
+    QStringList previewTexts() const { return previewFiles(true); }
     auto listedImageIdentity() const { return m_identity; }
     void setDefaultOpenAvailable(bool available);
 Q_SIGNALS:
@@ -38,6 +40,7 @@ Q_SIGNALS:
     void defaultOpenRequested(const QString &innerPath);
 private:
     void navigate(const QString &path, bool remember = true, const QString &reveal = {});
+    QStringList previewFiles(bool text) const;
     void startSearch();
     void closeFind();
     void revealSelection();
@@ -52,6 +55,11 @@ private:
     QString m_directory = QStringLiteral("/");
     QStringList m_history;
     QString m_query;
+    QString m_filter;
+    QList<qint64> m_offsets;
+    QComboBox *m_type;
+    QToolButton *m_previousPage;
+    QToolButton *m_nextPage;
     QString m_revealPath;
     dwarfsplugin::BackendReadRetry *m_readRetry = nullptr;
     quint64 m_generation = 0;

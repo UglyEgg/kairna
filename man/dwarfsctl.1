@@ -118,13 +118,14 @@ Extract one file. Filename whitespace is significant. Quote paths in the shell.
 A complete output is staged beside DEST. Without --force, publication refuses
 existing destinations, including those created while extraction runs.
 .SS find
-.B find IMAGE --name=TEXT
+.B find IMAGE --name=TEXT [--type=all|file|folder] [--offset=N]
 .br
 Find files and folders by a literal, case-insensitive filename substring
 throughout IMAGE without mounting or reading file contents. The JSON details
 contain an entries array with the same entry fields as ls and a boolean truncated flag. A search returns
-up to 500 entries and limits their combined output size. Use a more specific
-name when results are truncated. Symbolic links are matched by their own names.
+up to 500 entries and limits their combined output size. Use --type to restrict matches to regular files or folders. The default includes
+symbolic links by name. When truncated, increase --offset by the number of
+entries returned to continue the same search on an unchanged image.
 .SS peek
 .B peek IMAGE
 .PP
