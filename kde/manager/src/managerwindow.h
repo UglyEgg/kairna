@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "fileidentity.h"
 #include "dwarfsctljson.h"
 #include "dwarfsctlmodel.h"
 
@@ -67,6 +68,8 @@ private:
     void createFromFolder(const QString &source);
     bool m_checkingDrop = false;
     QString m_sessionDestination;
+    void chooseExtractionFolder(const QString &image, const std::optional<dwarfsctl_kde::FileIdentity> &identity,
+                                const QStringList &paths, const QString &initial);
     void startExtraction(const QStringList &paths);
     void loadFileBrowser();
     void addImage(const QString &path, bool select = true);
@@ -150,6 +153,7 @@ private:
     QString m_usagePath;
     QString m_loadedUsageIdentity;
     bool m_busy = false;
+    bool m_resolvingDestination = false;
     bool m_operationBusy = false;
     QString m_operationMessage;
 };

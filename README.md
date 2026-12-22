@@ -55,6 +55,7 @@ of up to 500 matches. Select a result to reveal it in its folder or extract it.
 With the native KDE integration, drag files or folders from **Files** to
 Dolphin to copy them. Enable **Remember the last extraction folder** in
 **Settings → General** to reuse your destination in Dolphin and Utility.
+If the saved folder is unavailable or slow to respond, the picker starts beside the image.
 Turn it off to forget the folder. Drop a single folder onto Utility to
 start creating an image, or drop a DwarFS image to open it.
 
@@ -117,7 +118,7 @@ Download the bundle from the release page. For Flatpak, first configure
 [Flathub](https://flathub.org/setup), then install the downloaded file:
 
 ```sh
-flatpak install --user ./DwarFS-Utility-1.2.0-x86_64.flatpak
+flatpak install --user ./DwarFS-Utility-1.3.0-x86_64.flatpak
 flatpak run org.quest.entropy.dwarfsctl.Utility
 ```
 
@@ -125,10 +126,10 @@ For AppImage, make the file executable and run it. It requires FUSE support;
 if that is unavailable, use the extract-and-run option:
 
 ```sh
-chmod +x ./DwarFS-Utility-1.2.0-x86_64.AppImage
-./DwarFS-Utility-1.2.0-x86_64.AppImage
+chmod +x ./DwarFS-Utility-1.3.0-x86_64.AppImage
+./DwarFS-Utility-1.3.0-x86_64.AppImage
 # Without FUSE:
-./DwarFS-Utility-1.2.0-x86_64.AppImage --appimage-extract-and-run
+./DwarFS-Utility-1.3.0-x86_64.AppImage --appimage-extract-and-run
 ```
 
 To add its launcher and task icon, run the AppImage with `--install-desktop`

@@ -505,10 +505,10 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     // Extract
     QAction *extractAction = new QAction(QIcon::fromTheme(QStringLiteral("archive-extract")), i18n("Extract…"), menu);
     extractAction->setIconVisibleInMenu(true);
-    QObject::connect(extractAction, &QAction::triggered, parentWidget, [parentWidget, imagePath, imageName]() {
+    auto chooseFolder = [parentWidget, imagePath, imageName](const QString &initial) {
         const QString parentDir = QFileDialog::getExistingDirectory(
             parentWidget, i18n("Choose a Folder for the Extracted Image"),
-            dwarfsctl_kde::ExtractionDestination().initial(QFileInfo(imagePath).absolutePath()));
+            initial);
         if (parentDir.isEmpty()) {
             return;
         }
@@ -533,6 +533,10 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
                         args,
                         true,
                         [](const dwarfsplugin::Envelope &) {});
+    };
+    QObject::connect(extractAction, &QAction::triggered, parentWidget, [parentWidget, imagePath, chooseFolder]() {
+        dwarfsctl_kde::ExtractionDestination::resolve(parentWidget, dwarfsctl_kde::ExtractionDestination().remembered(),
+                                                     QFileInfo(imagePath).absolutePath(), chooseFolder);
     });
 
     QAction *checkAction = new QAction(QIcon::fromTheme(QStringLiteral("tools-check-spelling")), i18n("Check Integrity…"), menu);

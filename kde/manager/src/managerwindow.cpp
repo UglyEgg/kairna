@@ -1326,12 +1326,23 @@ void DwarfsManagerWindow::extractSelected()
 void DwarfsManagerWindow::startExtraction(const QStringList &paths)
 {
     const QString image = currentImage();
-    if (m_busy || m_operationBusy || image.isEmpty()) return;
+    if (m_busy || m_operationBusy || m_resolvingDestination || image.isEmpty()) return;
     const QFileInfo imageInfo(image);
     const auto imageIdentity = dwarfsctl_kde::fileIdentity(image);
-    const auto initial = m_standalone
-        ? (m_sessionDestination.isEmpty() ? imageInfo.absolutePath() : m_sessionDestination)
-        : dwarfsctl_kde::ExtractionDestination().initial(imageInfo.absolutePath());
+    const auto folder = m_standalone ? m_sessionDestination : dwarfsctl_kde::ExtractionDestination().remembered();
+    m_resolvingDestination = true;
+    dwarfsctl_kde::ExtractionDestination::resolve(this, folder, imageInfo.absolutePath(),
+        [this, image, imageIdentity, paths](const QString &initial) {
+            m_resolvingDestination = false;
+            if (m_busy || m_operationBusy || currentImage() != image) return;
+            chooseExtractionFolder(image, imageIdentity, paths, initial);
+        });
+}
+
+void DwarfsManagerWindow::chooseExtractionFolder(const QString &image,
+    const std::optional<dwarfsctl_kde::FileIdentity> &imageIdentity, const QStringList &paths, const QString &initial)
+{
+    const QFileInfo imageInfo(image);
     const QString parent = QFileDialog::getExistingDirectory(this,
         paths.isEmpty() ? i18n("Choose a Folder for the Extracted Image")
                         : i18n("Choose a Folder for the Selected Items"), initial);

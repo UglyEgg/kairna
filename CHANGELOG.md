@@ -2,6 +2,17 @@
 
 This file records release changes.
 
+## 1.3.0 (unreleased)
+
+- Run creation and extraction in the background and follow or cancel native
+  jobs from Plasma and the tray.
+- Drag files from Utility into Dolphin, or drop a single folder or DwarFS
+  image onto Utility. See the size and count of selected items.
+- Optionally remember the last extraction folder in Dolphin and native Utility.
+  If the saved folder is slow to respond, the picker starts beside the image.
+- Preview UTF-8 text files up to 256 KiB and navigate between previews.
+- Filter search results by file or folder and move between pages of matches.
+
 ## 1.2.0
 
 - Show file counts, input reads, image writes and a provisional compression

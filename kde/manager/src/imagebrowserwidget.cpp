@@ -271,7 +271,9 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
     selection->setTextFormat(Qt::PlainText);
     stateBar->addWidget(selection);
     m_previousPage = new QToolButton(this);
+    m_previousPage->setObjectName(QStringLiteral("imageFindPrevious"));
     m_nextPage = new QToolButton(this);
+    m_nextPage->setObjectName(QStringLiteral("imageFindNext"));
     m_previousPage->setText(i18n("Previous"));
     m_nextPage->setText(i18n("Next"));
     m_previousPage->setAccessibleName(i18n("Previous search results"));
