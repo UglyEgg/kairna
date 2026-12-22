@@ -31,7 +31,7 @@ public:
     void showFind();
     QStringList previewPhotos() const;
     auto listedImageIdentity() const { return m_identity; }
-    void setDefaultOpenAvailable(bool available) { m_defaultOpenAvailable = available; }
+    void setDefaultOpenAvailable(bool available);
 Q_SIGNALS:
     void selectionChanged();
     void fileActivated(const QString &innerPath);

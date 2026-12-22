@@ -62,6 +62,11 @@ private Q_SLOTS:
 
 private:
     QString currentImage() const;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
+    void createFromFolder(const QString &source);
+    bool m_checkingDrop = false;
+    QString m_sessionDestination;
     void startExtraction(const QStringList &paths);
     void loadFileBrowser();
     void addImage(const QString &path, bool select = true);

@@ -5,6 +5,9 @@
 #include "backendquery.h"
 #include "photopreview.h"
 #include <QMenu>
+#include <QMimeData>
+#include <QUrl>
+#include <limits>
 #include <KLocalizedString>
 #include <QAction>
 #include <QHeaderView>
@@ -33,7 +36,45 @@ constexpr int TypeRole = Qt::UserRole + 2;
 constexpr int SizeRole = Qt::UserRole + 3;
 class EntrySort final : public QSortFilterProxyModel {
 public:
-    using QSortFilterProxyModel::QSortFilterProxyModel;
+    explicit EntrySort(ImageBrowserWidget *browser) : QSortFilterProxyModel(browser), m_browser(browser) {}
+    Qt::ItemFlags flags(const QModelIndex &index) const override
+    {
+        auto result = QSortFilterProxyModel::flags(index);
+        const auto type = index.siblingAtColumn(0).data(TypeRole).toUInt();
+        if (allowCopy && (type == S_IFREG || type == S_IFDIR)) result |= Qt::ItemIsDragEnabled;
+        return result;
+    }
+    Qt::DropActions supportedDragActions() const override { return Qt::CopyAction; }
+    QStringList mimeTypes() const override { return {QStringLiteral("text/uri-list")}; }
+    QMimeData *mimeData(const QModelIndexList &indexes) const override
+    {
+        if (!allowCopy || !m_browser->isReady()) return nullptr;
+        QList<QUrl> urls;
+        QSet<QString> seen;
+        for (const auto &index : indexes) {
+            if (!index.isValid() || index.model() != this) return nullptr;
+            const auto first = index.siblingAtColumn(0);
+            if (!(flags(first) & Qt::ItemIsDragEnabled)) return nullptr;
+            const auto path = first.data(PathRole).toString();
+            if (seen.contains(path)) continue;
+            seen.insert(path);
+            QUrl url;
+            url.setScheme(QStringLiteral("dwarfs"));
+            url.setPath(m_browser->imagePath() + path, QUrl::DecodedMode);
+            urls.append(url);
+        }
+        // Qt can filter non-draggable rows before asking for MIME data.
+        // Never silently export only part of the user's selection.
+        const auto selected = m_browser->selectedPaths();
+        if (urls.isEmpty() || selected.size() != seen.size()) return nullptr;
+        for (const auto &path : selected)
+            if (!seen.contains(path)) return nullptr;
+        auto *data = new QMimeData;
+        data->setUrls(urls);
+        return data;
+    }
+    bool allowCopy = false;
+    ImageBrowserWidget *const m_browser;
     bool lessThan(const QModelIndex &a, const QModelIndex &b) const override
     {
         const bool ad = a.siblingAtColumn(0).data(TypeRole).toUInt() == S_IFDIR;
@@ -215,6 +256,10 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
     m_retry->hide();
     auto *stateBar = new QHBoxLayout;
     stateBar->addWidget(m_state, 1);
+    auto *selection = new QLabel(this);
+    selection->setObjectName(QStringLiteral("selectionSummary"));
+    selection->setTextFormat(Qt::PlainText);
+    stateBar->addWidget(selection);
     stateBar->addWidget(m_retry);
     layout->addLayout(stateBar);
     m_model = new ImageEntryModel(this);
@@ -237,7 +282,26 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
     m_view->setColumnHidden(3, true);
     layout->addWidget(m_view, 1);
     connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this, &ImageBrowserWidget::selectionChanged);
-    connect(this, &ImageBrowserWidget::selectionChanged, this, [this] {
+    connect(this, &ImageBrowserWidget::selectionChanged, this, [this, selection] {
+        const auto rows = m_view->selectionModel()->selectedRows();
+        qint64 total = 0;
+        bool known = true;
+        for (const auto &row : rows) {
+            const auto size = row.siblingAtColumn(1).data(SizeRole);
+            if (row.data(TypeRole).toUInt() != S_IFREG || !size.isValid()
+                || size.toLongLong() > std::numeric_limits<qint64>::max() - total) {
+                known = false;
+                break;
+            }
+            total += size.toLongLong();
+        }
+        QString summary;
+        if (!rows.isEmpty()) {
+            summary = i18np("1 selected", "%1 selected", rows.size());
+            if (known) summary = i18n("%1 · %2", summary, QLocale().formattedDataSize(total));
+        }
+        selection->setText(summary);
+        selection->setVisible(!summary.isEmpty());
         m_reveal->setEnabled(!m_query.isEmpty() && isReady()
                             && m_view->selectionModel()->selectedRows().size() == 1);
     });
@@ -315,6 +379,15 @@ std::optional<dwarfsctl_kde::FileIdentity> ImageBrowserWidget::identity() const
     return dwarfsctl_kde::fileIdentity(m_image);
 }
 bool ImageBrowserWidget::isReady() const { return m_ready && m_identity && m_identity == identity(); }
+void ImageBrowserWidget::setDefaultOpenAvailable(bool available)
+{
+    m_defaultOpenAvailable = available;
+    static_cast<EntrySort *>(m_proxy)->allowCopy = available;
+    m_view->setDragDropMode(available ? QAbstractItemView::DragOnly : QAbstractItemView::NoDragDrop);
+    m_view->setDefaultDropAction(Qt::CopyAction);
+    if (available) m_view->setToolTip(i18n("Drag files or folders to Dolphin to extract a copy."));
+}
+
 QStringList ImageBrowserWidget::selectedPaths() const
 {
     QStringList result;

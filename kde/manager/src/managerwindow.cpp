@@ -6,7 +6,11 @@
 
 #include "builddialog.h"
 #include "buildfeedback.h"
-#include "extractionfeedback.h"
+#include "extractiondestination.h"
+#include <QDragEnterEvent>
+#include <QMimeData>
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
 #include "imagebrowserwidget.h"
 #include "photopreview.h"
 #include "imagehistory.h"
@@ -331,7 +335,8 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     emptyIcon->setPixmap(QIcon::fromTheme(QStringLiteral("dwarfsctl")).pixmap(96, 96));
     emptyIcon->setAlignment(Qt::AlignCenter);
     emptyLayout->addWidget(emptyIcon);
-    m_emptyMessage = new QLabel(i18n("Choose a DwarFS image to inspect it, or create a new one."), empty);
+    setAcceptDrops(true);
+    m_emptyMessage = new QLabel(i18n("Drop a DwarFS image here to open it, or a folder to create an image."), empty);
     m_emptyMessage->setObjectName(QStringLiteral("emptyMessage"));
     m_emptyMessage->setAlignment(Qt::AlignCenter);
     m_emptyMessage->setWordWrap(true);
@@ -1324,9 +1329,12 @@ void DwarfsManagerWindow::startExtraction(const QStringList &paths)
     if (m_busy || m_operationBusy || image.isEmpty()) return;
     const QFileInfo imageInfo(image);
     const auto imageIdentity = dwarfsctl_kde::fileIdentity(image);
+    const auto initial = m_standalone
+        ? (m_sessionDestination.isEmpty() ? imageInfo.absolutePath() : m_sessionDestination)
+        : dwarfsctl_kde::ExtractionDestination().initial(imageInfo.absolutePath());
     const QString parent = QFileDialog::getExistingDirectory(this,
         paths.isEmpty() ? i18n("Choose a Folder for the Extracted Image")
-                        : i18n("Choose a Folder for the Selected Items"), imageInfo.absolutePath());
+                        : i18n("Choose a Folder for the Selected Items"), initial);
     if (parent.isEmpty()) return;
     if (currentImage() != image) return;
     const auto currentIdentity = dwarfsctl_kde::fileIdentity(image);
@@ -1340,6 +1348,8 @@ void DwarfsManagerWindow::startExtraction(const QStringList &paths)
         loadStatus(currentImage());
         return;
     }
+    if (!m_standalone) dwarfsctl_kde::ExtractionDestination().remember(parent);
+    else if (!m_usesFilePortal) m_sessionDestination = parent;
     QString name = imageInfo.completeBaseName();
     if (name.isEmpty()) name = i18n("Extracted DwarFS Image");
     QString destination = QDir(parent).filePath(name);
@@ -1395,7 +1405,61 @@ void DwarfsManagerWindow::createImage()
 {
     if (m_busy || m_operationBusy) return;
     const QString source = QFileDialog::getExistingDirectory(this, i18n("Choose a Folder to Turn Into a DwarFS Image"));
-    if (source.isEmpty()) return;
+    if (!source.isEmpty()) createFromFolder(source);
+}
+
+static QString droppedPath(const QDropEvent *event)
+{
+    if (!(event->possibleActions() & Qt::CopyAction)) return {};
+    const auto urls = event->mimeData()->urls();
+    if (urls.size() != 1) return {};
+    const auto &url = urls.first();
+    if (!url.isLocalFile() || !url.host().isEmpty() || url.hasQuery() || url.hasFragment()) return {};
+    const auto path = url.toLocalFile();
+    return QDir::isAbsolutePath(path) && !path.contains(QChar::Null) ? path : QString{};
+}
+
+void DwarfsManagerWindow::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData()->urls().size() > 1) {
+        statusBar()->showMessage(i18n("Drop one folder to create an image, or one DwarFS image to open it."), 6000);
+        event->ignore();
+        return;
+    }
+    if (m_busy || m_operationBusy || m_statusJob || m_checkingDrop || droppedPath(event).isEmpty()) return;
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+}
+
+void DwarfsManagerWindow::dropEvent(QDropEvent *event)
+{
+    const auto path = droppedPath(event);
+    if (path.isEmpty() || m_busy || m_operationBusy || m_statusJob || m_checkingDrop) return;
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+    // Finish the desktop transfer before presenting any modal prompt.
+    m_checkingDrop = true;
+    auto *check = new QFutureWatcher<QFileInfo>(this);
+    connect(check, &QFutureWatcher<QFileInfo>::finished, this, [this, check] {
+        const auto info = check->result();
+        check->deleteLater();
+        m_checkingDrop = false;
+        if (!isVisible() || m_busy || m_operationBusy || m_statusJob || QApplication::activeModalWidget()) return;
+        if (info.isReadable() && info.isDir()) createFromFolder(info.absoluteFilePath());
+        else if (info.isReadable() && info.isFile() && info.suffix().compare(QLatin1String("dwarfs"), Qt::CaseInsensitive) == 0)
+            openImages({info.absoluteFilePath()});
+        else statusBar()->showMessage(i18n("Drop a readable folder or a DwarFS image."), 5000);
+    });
+    check->setFuture(QtConcurrent::run([path] {
+        QFileInfo info(path);
+        info.stat();
+        return info;
+    }));
+}
+
+void DwarfsManagerWindow::createFromFolder(const QString &source)
+{
+    if (m_busy || m_operationBusy || m_statusJob) return;
     using dwarfsplugin::BuildDialogMode;
     const auto mode = m_standalone
         ? (m_usesFilePortal ? BuildDialogMode::Portal : BuildDialogMode::Standalone)

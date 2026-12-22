@@ -29,6 +29,7 @@
 #include "builddialog.h"
 #include "buildfeedback.h"
 #include "extractionfeedback.h"
+#include "extractiondestination.h"
 #include <QProcess>
 #include <QPointer>
 #include <QProgressDialog>
@@ -506,10 +507,12 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     extractAction->setIconVisibleInMenu(true);
     QObject::connect(extractAction, &QAction::triggered, parentWidget, [parentWidget, imagePath, imageName]() {
         const QString parentDir = QFileDialog::getExistingDirectory(
-            parentWidget, i18n("Choose a Folder for the Extracted Image"), QFileInfo(imagePath).absolutePath());
+            parentWidget, i18n("Choose a Folder for the Extracted Image"),
+            dwarfsctl_kde::ExtractionDestination().initial(QFileInfo(imagePath).absolutePath()));
         if (parentDir.isEmpty()) {
             return;
         }
+        dwarfsctl_kde::ExtractionDestination().remember(parentDir);
         QString folderName = QFileInfo(imageName).completeBaseName();
         if (folderName.isEmpty()) {
             folderName = i18n("Extracted DwarFS Image");
