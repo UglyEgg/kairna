@@ -59,6 +59,12 @@ Choose **Verify Contents** to detect edits that leave file sizes and dates
 unchanged. Filter by change, then choose which image to preview or extract
 from. Selecting a folder extracts its entire contents.
 
+When creating an image, choose **Test compression** to see how much a
+small sample shrinks. The test reads up to 8 MiB and leaves your settings
+alone. Repeated files can save more space than the sample suggests. For the
+actual size, choose **More options → Measure image size before creating**,
+then **Preview**. This builds a temporary image and can take as long as creation.
+
 With the native KDE integration, drag files or folders from **Files** to
 Dolphin to copy them. Enable **Remember the last extraction folder** in
 **Settings → General** to reuse your destination in Dolphin and Utility.

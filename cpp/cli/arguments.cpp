@@ -40,6 +40,7 @@ static const std::map<std::string, CommandSpec> commands{
     {"config mkdwarfs-profiles delete", {1, 1, {}, {}, {}}},
     {"config mkdwarfs-profiles validate", {0, 0, {"arg"}, {}, {"arg"}}},
     {"mkdwarfs schema", {0, 0, {}, {"include-long-help"}, {}}},
+    {"mkdwarfs estimate", {1, 1, {}, {}, {}}},
     {"mkdwarfs recommend", {1, 1, {"goal", "cache"}, {}, {}}},
     {"tools schema", {0, 0, {}, {}, {}}}};
 std::vector<std::string> command_paths() {
