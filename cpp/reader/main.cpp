@@ -15,6 +15,7 @@
 #include <QStringDecoder>
 
 #include "compare.h"
+#include "imagereader.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -26,62 +27,6 @@
 #include <vector>
 
 namespace {
-// Internal protocol. A single image stays open for this process's lifetime.
-// Each line requests one bounded member. A reply is "id length\n" followed
-// by exactly length bytes, or "id -1\n" for an unavailable member.
-int previewSession(char const *image) {
-  auto const original = comparison::identity(image);
-  dwarfs::os_access_generic os;
-  dwarfs::stream_logger logger(std::cerr, os);
-  dwarfs::reader::filesystem_options options;
-  options.block_cache.max_bytes = 32U << 20;
-  options.block_cache.num_workers = 2;
-  comparison::Filesystem fs(logger, os, image, options);
-  std::array<char, 65537> frame;
-  uint64_t previous = 0;
-  while (std::cin.getline(frame.data(), frame.size())) {
-    auto request = nlohmann::json::parse(frame.data(), frame.data() + std::cin.gcount() - 1);
-    if (!request.is_array() || request.size() != 3 ||
-        !request[0].is_number_unsigned() || !request[1].is_number_unsigned() ||
-        !request[2].is_string())
-      return 4;
-    auto id = request[0].get<uint64_t>();
-    auto limit = request[1].get<uint64_t>();
-    auto path = request[2].get<std::string>();
-    if (id <= previous || limit == 0 || limit > (32U << 20) ||
-        !path.starts_with('/') || path.find('\0') != std::string::npos ||
-        path.find("//") != std::string::npos)
-      return 4;
-    previous = id;
-    for (auto const &part : std::filesystem::path(path))
-      if (part == "." || part == "..") return 4;
-    if (original != comparison::identity(image)) return 9;
-    auto entry = fs.find(path);
-    if (!entry || !entry->inode().is_regular_file() ||
-        static_cast<uint64_t>(fs.getattr(entry->inode()).size()) > limit) {
-      std::cout << id << " -1" << std::endl;
-      continue;
-    }
-    auto inode = entry->inode();
-    auto size = fs.getattr(inode).size();
-    if (size < 0 || static_cast<uint64_t>(size) > limit) return 9;
-    std::cout << id << ' ' << size << '\n';
-    std::array<char, 128 * 1024> buffer;
-    for (dwarfs::file_off_t pos = 0; pos < size;) {
-      auto n = fs.read(inode.inode_num(), buffer.data(),
-                       std::min<uint64_t>(buffer.size(), size - pos), pos);
-      if (n <= 0) return 9;
-      std::cout.write(buffer.data(), n);
-      if (!std::cout) return 9;
-      pos += n;
-    }
-    if (original != comparison::identity(image)) return 9;
-    std::cout.flush();
-    if (!std::cout) return 9;
-  }
-  return std::cin.eof() && !std::cin.gcount() ? 0 : 4;
-}
-
 nlohmann::json imageEntry(dwarfs::reader::filesystem_v2 const &fs,
                           dwarfs::reader::dir_entry_view const &entry,
                           std::string const &path) {
@@ -197,6 +142,102 @@ nlohmann::json listImage(comparison::Filesystem const &fs, std::string path,
   return {{"entries", std::move(entries)}};
 }
 
+class DwarfsMember final : public image::Member {
+  comparison::Filesystem const &fs;
+  comparison::Inode inode;
+  uint64_t length;
+
+public:
+  DwarfsMember(comparison::Filesystem const &fs, comparison::Inode inode, uint64_t length)
+      : fs(fs), inode(inode), length(length) {}
+  uint64_t size() const override { return length; }
+  size_t read(uint64_t offset, std::span<char> output) const override {
+    if (offset >= length || output.empty()) return 0;
+    auto count = std::min<uint64_t>(length - offset, output.size());
+    auto n = fs.read(inode.inode_num(), output.data(), count, offset);
+    if (n <= 0 || static_cast<uint64_t>(n) > count)
+      throw std::runtime_error("invalid member read");
+    return n;
+  }
+};
+
+class DwarfsReader final : public image::Reader, public image::Search {
+  comparison::Filesystem const &fs;
+
+public:
+  explicit DwarfsReader(comparison::Filesystem const &fs) : fs(fs) {}
+  nlohmann::json children(std::string const &path, size_t budget) const override {
+    return listImage(fs, path, "children", &budget);
+  }
+  image::Search const *search() const override { return this; }
+  nlohmann::json find(std::string const &term, size_t skip,
+                      std::string const &filter) const override {
+    return findInImage(fs, term, skip, filter);
+  }
+  std::unique_ptr<image::Member> open(std::string const &path, uint64_t limit) const override {
+    auto entry = fs.find(path);
+    if (!entry || !entry->inode().is_regular_file()) return {};
+    auto size = fs.getattr(entry->inode()).size();
+    if (size < 0 || static_cast<uint64_t>(size) > limit) return {};
+    return std::make_unique<DwarfsMember>(fs, entry->inode(), size);
+  }
+};
+
+// Internal protocol. A single image stays open for this process's lifetime.
+// Each line requests one bounded member. A reply is "id length\n" followed
+// by exactly length bytes, or "id -1\n" for an unavailable member.
+int previewSession(char const *image) {
+  auto const original = comparison::identity(image);
+  dwarfs::os_access_generic os;
+  dwarfs::stream_logger logger(std::cerr, os);
+  dwarfs::reader::filesystem_options options;
+  options.block_cache.max_bytes = 32U << 20;
+  options.block_cache.num_workers = 2;
+  comparison::Filesystem fs(logger, os, image, options);
+  DwarfsReader backend(fs);
+  image::Reader const &reader = backend;
+  std::array<char, 65537> frame;
+  uint64_t previous = 0;
+  while (std::cin.getline(frame.data(), frame.size())) {
+    auto request = nlohmann::json::parse(frame.data(), frame.data() + std::cin.gcount() - 1);
+    if (!request.is_array() || request.size() != 3 ||
+        !request[0].is_number_unsigned() || !request[1].is_number_unsigned() ||
+        !request[2].is_string())
+      return 4;
+    auto id = request[0].get<uint64_t>();
+    auto limit = request[1].get<uint64_t>();
+    auto path = request[2].get<std::string>();
+    if (id <= previous || limit == 0 || limit > (32U << 20) ||
+        !path.starts_with('/') || path.find('\0') != std::string::npos ||
+        path.find("//") != std::string::npos)
+      return 4;
+    previous = id;
+    for (auto const &part : std::filesystem::path(path))
+      if (part == "." || part == "..") return 4;
+    if (original != comparison::identity(image)) return 9;
+    auto member = reader.open(path, limit);
+    if (!member) {
+      std::cout << id << " -1" << std::endl;
+      continue;
+    }
+    auto size = member->size();
+    if (size > limit) return 9;
+    std::cout << id << ' ' << size << '\n';
+    std::array<char, 128 * 1024> buffer;
+    for (uint64_t pos = 0; pos < size;) {
+      auto n = member->read(pos, buffer);
+      if (!n || n > buffer.size() || n > size - pos) return 9;
+      std::cout.write(buffer.data(), n);
+      if (!std::cout) return 9;
+      pos += n;
+    }
+    if (original != comparison::identity(image)) return 9;
+    std::cout.flush();
+    if (!std::cout) return 9;
+  }
+  return std::cin.eof() && !std::cin.gcount() ? 0 : 4;
+}
+
 // The helper owns all filesystem state. A request is [id, limit, operation,
 // value, offset, filter]. Replies use the same length framing as previews.
 int metadataSession(char const *image, char const *other, bool verify) {
@@ -212,6 +253,8 @@ int metadataSession(char const *image, char const *other, bool verify) {
   options.block_cache.max_bytes = 32U << 20;
   options.block_cache.num_workers = 2;
   Filesystem left(logger, os, image, options);
+  DwarfsReader backend(left);
+  image::Reader const &reader = backend;
   std::optional<Filesystem> right;
   std::optional<Index> index;
   std::array<char, 65537> frame;
@@ -242,11 +285,12 @@ int metadataSession(char const *image, char const *other, bool verify) {
       }
       result = index->page(skip, filter);
     } else if (!other && op == "ls") {
-      size_t budget = limit;
-      result = listImage(left, value, "children", &budget);
+      result = reader.children(value, limit);
     } else if (!other && op == "find") {
       if (filter != "all" && filter != "file" && filter != "folder") return 4;
-      result = findInImage(left, value, skip, filter);
+      auto search = reader.search();
+      if (!search) return 4;
+      result = search->find(value, skip, filter);
     } else {
       return 4;
     }
