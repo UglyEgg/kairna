@@ -170,6 +170,15 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     m_extractSelectedAction->setObjectName(QStringLiteral("extractSelectedAction"));
     connect(m_extractSelectedAction, &QAction::triggered, this, &DwarfsManagerWindow::extractSelected);
 
+    m_compareAction = new QAction(QIcon::fromTheme(QStringLiteral("edit-select-invert")), i18n("Compare With…"), this);
+    m_compareAction->setObjectName(QStringLiteral("compareImagesAction"));
+    connect(m_compareAction, &QAction::triggered, this, [this] {
+        const auto left = currentImage();
+        const auto right = QFileDialog::getOpenFileName(this, i18n("Compare With"), QString(),
+                                                       i18n("DwarFS images (*.dwarfs)"));
+        if (!right.isEmpty() && currentImage() == left) compareImages(left, right);
+    });
+
     m_verifyAction = new QAction(QIcon::fromTheme(QStringLiteral("security-high")), i18n("Verify…"), this);
     m_verifyAction->setObjectName(QStringLiteral("verifyAction"));
     connect(m_verifyAction, &QAction::triggered, this, &DwarfsManagerWindow::verifyImage);
@@ -242,6 +251,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     imageMenu->addAction(m_extractAction);
     imageMenu->addAction(m_extractSelectedAction);
     imageMenu->addSeparator();
+    imageMenu->addAction(m_compareAction);
     imageMenu->addAction(m_verifyAction);
     imageMenu->addAction(m_checksumAction);
     imageMenu->addSeparator();
@@ -863,6 +873,7 @@ void DwarfsManagerWindow::showImageContextMenu(const QPoint &position)
     menu->addAction(m_browseAction);
     menu->addAction(m_extractAction);
     menu->addSeparator();
+    menu->addAction(m_compareAction);
     menu->addAction(m_verifyAction);
     menu->addAction(m_checksumAction);
     menu->addSeparator();
@@ -1171,6 +1182,7 @@ void DwarfsManagerWindow::updateActions()
     m_findAction->setEnabled(idle && ready);
     m_extractSelectedAction->setEnabled(idle && ready && m_imageViews->currentIndex() == 1
         && m_fileBrowser->imagePath() == image && m_fileBrowser->isReady() && !m_fileBrowser->selectedPaths().isEmpty());
+    m_compareAction->setEnabled(idle && ready);
     m_verifyAction->setEnabled(idle && source);
     m_checksumAction->setEnabled(!m_usesFilePortal && idle && source);
     m_locateAction->setEnabled(idle && !m_historyBusy && haveImage && !source && !mounted);
@@ -1323,37 +1335,47 @@ void DwarfsManagerWindow::extractSelected()
     startExtraction(paths);
 }
 
-void DwarfsManagerWindow::startExtraction(const QStringList &paths)
+void DwarfsManagerWindow::startExtraction(const QStringList &paths, const QString &comparisonSource,
+    const std::optional<dwarfsctl_kde::FileIdentity> &expected)
 {
-    const QString image = currentImage();
-    if (m_busy || m_operationBusy || m_resolvingDestination || image.isEmpty()) return;
+    const bool comparison = !comparisonSource.isEmpty();
+    const QString image = comparison ? comparisonSource : currentImage();
+    if ((!comparison && m_busy) || m_operationBusy || m_resolvingDestination || image.isEmpty()) return;
+    if (comparison && (paths.isEmpty() || !expected || dwarfsctl_kde::fileIdentity(image) != expected)) {
+        showInlineError(i18n("The image changed. Compare the images again."));
+        return;
+    }
     const QFileInfo imageInfo(image);
-    const auto imageIdentity = dwarfsctl_kde::fileIdentity(image);
+    const auto imageIdentity = comparison ? expected : dwarfsctl_kde::fileIdentity(image);
     const auto folder = m_standalone ? m_sessionDestination : dwarfsctl_kde::ExtractionDestination().remembered();
     m_resolvingDestination = true;
     dwarfsctl_kde::ExtractionDestination::resolve(this, folder, imageInfo.absolutePath(),
-        [this, image, imageIdentity, paths](const QString &initial) {
+        [this, image, imageIdentity, paths, comparison](const QString &initial) {
             m_resolvingDestination = false;
-            if (m_busy || m_operationBusy || currentImage() != image) return;
-            chooseExtractionFolder(image, imageIdentity, paths, initial);
+            if (m_operationBusy || (!comparison && (m_busy || currentImage() != image))) return;
+            chooseExtractionFolder(image, imageIdentity, paths, initial, comparison);
         });
 }
 
 void DwarfsManagerWindow::chooseExtractionFolder(const QString &image,
-    const std::optional<dwarfsctl_kde::FileIdentity> &imageIdentity, const QStringList &paths, const QString &initial)
+    const std::optional<dwarfsctl_kde::FileIdentity> &imageIdentity, const QStringList &paths, const QString &initial, bool comparison)
 {
     const QFileInfo imageInfo(image);
     const QString parent = QFileDialog::getExistingDirectory(this,
         paths.isEmpty() ? i18n("Choose a Folder for the Extracted Image")
                         : i18n("Choose a Folder for the Selected Items"), initial);
     if (parent.isEmpty()) return;
-    if (currentImage() != image) return;
+    if (!comparison && currentImage() != image) return;
     const auto currentIdentity = dwarfsctl_kde::fileIdentity(image);
+    if (comparison && (!currentIdentity || currentIdentity != imageIdentity)) {
+        showInlineError(i18n("The image changed. Compare the images again."));
+        return;
+    }
     if (!currentIdentity) {
         selectionChanged();
         return;
     }
-    if (currentIdentity != imageIdentity || (!paths.isEmpty() && !m_fileBrowser->isReady())) {
+    if (currentIdentity != imageIdentity || (!comparison && !paths.isEmpty() && !m_fileBrowser->isReady())) {
         m_error->setText(i18n("The image changed while choosing a destination. Select the items again."));
         m_error->show();
         loadStatus(currentImage());
@@ -1372,7 +1394,7 @@ void DwarfsManagerWindow::chooseExtractionFolder(const QString &image,
     m_operationMessage = i18n("Extracting…");
     setBusy(true, m_operationMessage);
     dwarfsplugin::BackendQuery::ui(this,
-        [this, args](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+        [this, args, image, imageIdentity](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
         if (!ok) {
             m_operationBusy = false;
             setBusy(false);
@@ -1381,6 +1403,10 @@ void DwarfsManagerWindow::chooseExtractionFolder(const QString &image,
         }
         m_operationBusy = false;
         setBusy(false);
+        if (!imageIdentity || dwarfsctl_kde::fileIdentity(image) != imageIdentity) {
+            showInlineError(i18n("The image changed before extraction could start."));
+            return;
+        }
         ImageOperation::start(args, config.build_timeout_ms, !m_standalone);
     });
 }

@@ -39,6 +39,7 @@ class DwarfsManagerWindow final : public QMainWindow {
 public:
     enum class Mode { Integrated, Standalone };
     explicit DwarfsManagerWindow(QWidget *parent = nullptr, Mode mode = Mode::Integrated);
+    void compareImages(const QString &left, const QString &right);
     void openImages(const QStringList &paths);
 
 private Q_SLOTS:
@@ -69,8 +70,9 @@ private:
     bool m_checkingDrop = false;
     QString m_sessionDestination;
     void chooseExtractionFolder(const QString &image, const std::optional<dwarfsctl_kde::FileIdentity> &identity,
-                                const QStringList &paths, const QString &initial);
-    void startExtraction(const QStringList &paths);
+                                const QStringList &paths, const QString &initial, bool comparison);
+    void startExtraction(const QStringList &paths, const QString &comparisonSource = {},
+                         const std::optional<dwarfsctl_kde::FileIdentity> &expected = {});
     void loadFileBrowser();
     void addImage(const QString &path, bool select = true);
     void addImages(const QStringList &paths, bool select);
@@ -120,6 +122,7 @@ private:
     QAction *m_extractAction = nullptr;
     QAction *m_findAction = nullptr;
     QAction *m_extractSelectedAction = nullptr;
+    QAction *m_compareAction = nullptr;
     QAction *m_verifyAction = nullptr;
     QAction *m_checksumAction = nullptr;
     QAction *m_forgetAction = nullptr;

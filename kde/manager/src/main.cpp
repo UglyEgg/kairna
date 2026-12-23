@@ -28,6 +28,8 @@ int main(int argc, char **argv)
     parser.addVersionOption();
     const QCommandLineOption standalone(QStringLiteral("standalone"), i18n("Run without Dolphin or tray integration."));
     parser.addOption(standalone);
+    const QCommandLineOption compare(QStringLiteral("compare"), i18n("Compare exactly two local DwarFS images."));
+    parser.addOption(compare);
     parser.addPositionalArgument(QStringLiteral("images"), i18n("DwarFS images to add"), QStringLiteral("[images…]"));
     app.setApplicationVersion(QStringLiteral(DWARFSCTL_MANAGER_VERSION));
     QCommandLineOption operation(QStringLiteral("image-operation"), QString(), QStringLiteral("timeout"));
@@ -35,6 +37,7 @@ int main(int argc, char **argv)
     parser.addOption(operation);
     parser.process(app);
 
+    if (parser.isSet(compare) && (parser.isSet(operation) || parser.positionalArguments().size() != 2)) return 2;
     const bool portable = parser.isSet(standalone);
     if (portable) {
         app.setDesktopFileName(qEnvironmentVariableIsSet("APPIMAGE")
@@ -61,7 +64,11 @@ int main(int argc, char **argv)
     }
     DwarfsManagerWindow window(nullptr, portable ? DwarfsManagerWindow::Mode::Standalone
                                                   : DwarfsManagerWindow::Mode::Integrated);
-    window.openImages(parser.positionalArguments());
+    const auto paths = parser.positionalArguments();
+    window.openImages(paths);
     window.show();
+    if (parser.isSet(compare)) {
+        window.compareImages(QFileInfo(paths.first()).absoluteFilePath(), QFileInfo(paths.last()).absoluteFilePath());
+    }
     return app.exec();
 }

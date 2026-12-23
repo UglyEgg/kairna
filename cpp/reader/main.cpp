@@ -114,8 +114,11 @@ int main(int argc, char **argv) {
       return 0;
     }
     if (argc >= 2 && std::string_view(argv[1]) == "compare") {
-      if (argc != 6)
-        throw std::invalid_argument("expected two images, quick|content and offset");
+      if (argc != 6 && argc != 7)
+        throw std::invalid_argument("expected two images, quick|content, offset and optional filter");
+      std::string_view filter = argc == 7 ? argv[6] : "all";
+      if (filter != "all" && filter != "added" && filter != "removed" && filter != "changed")
+        throw std::invalid_argument("invalid comparison filter");
       std::string_view mode(argv[4]), raw(argv[5]);
       size_t offset = 0;
       auto end = raw.data() + raw.size();
@@ -133,7 +136,7 @@ int main(int argc, char **argv) {
       options.block_cache.num_workers = 2;
       comparison::Filesystem left(logger, os, argv[2], options);
       comparison::Filesystem right(logger, os, argv[3], options);
-      auto output = comparison::compare(left, right, mode == "content", offset).dump();
+      auto output = comparison::compare(left, right, mode == "content", offset, filter).dump();
       if (a != comparison::identity(argv[2]) || b != comparison::identity(argv[3]))
         throw std::runtime_error("image changed during comparison");
       std::cout << output << std::endl;

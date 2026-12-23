@@ -36,6 +36,7 @@ set(TRAY_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../tray/src")
 # public library ABI that the project would have to support independently.
 add_library(dwarfsctl-manager-ui STATIC
     src/managerwindow.cpp
+    src/comparison.cpp
     src/operation.cpp
     src/operation.h
     src/managerwindow.h

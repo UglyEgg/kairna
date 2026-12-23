@@ -111,10 +111,8 @@ static void showErrorDialogWithDetails(QWidget *parent, const QString &title, co
 
 static QString localPathFromSingleUrl(const KFileItemListProperties &props)
 {
-    // Dolphin can pass multiple selected items. For actions that only support a
-    // single target, callers still use the first selected URL.
     const auto urls = props.urlList();
-    if (urls.isEmpty()) {
+    if (urls.size() != 1) {
         return {};
     }
     const QUrl url = urls.first();
@@ -368,6 +366,20 @@ static void runTrayAgentJob(QWidget *parentWidget,
 
 QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperties &fileItemInfos, QWidget *parentWidget)
 {
+    const auto urls = fileItemInfos.urlList();
+    if (urls.size() == 2 && urls.first() != urls.last() && fileItemInfos.isFile()
+        && allSelectedAreLocalAndHaveSuffix(fileItemInfos, QStringLiteral(".dwarfs"))) {
+        auto *compare = new QAction(QIcon::fromTheme(QStringLiteral("edit-select-invert")),
+                                    i18n("Compare DwarFS Images…"), parentWidget);
+        connect(compare, &QAction::triggered, compare, [urls, parent = QPointer<QWidget>(parentWidget)] {
+            if (!QProcess::startDetached(QStringLiteral("dwarfsctl-manager"),
+                                         {QStringLiteral("--compare"), QStringLiteral("--"),
+                                          urls.first().toLocalFile(), urls.last().toLocalFile()}))
+                QMessageBox::critical(parent, i18n("Compare DwarFS Images"), i18n("Could not start DwarFS Utility."));
+        });
+        return {compare};
+    }
+
     const QString path = localPathFromSingleUrl(fileItemInfos);
     if (path.isEmpty()) {
         return {};

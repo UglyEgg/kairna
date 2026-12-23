@@ -52,6 +52,13 @@ Press **Ctrl+F** to search filenames throughout the image. Filter by files
 or folders and use **Next** and **Previous** to browse results in pages
 of up to 500 matches. Select a result to reveal it in its folder or extract it.
 
+Choose **Image → Compare With…** in Utility, or select two local images in
+Dolphin and choose **Compare DwarFS Images…**. Added and removed items are
+relative to the first image. The first pass compares file information.
+Choose **Verify Contents** to detect edits that leave file sizes and dates
+unchanged. Filter by change, then choose which image to preview or extract
+from. Selecting a folder extracts its entire contents.
+
 With the native KDE integration, drag files or folders from **Files** to
 Dolphin to copy them. Enable **Remember the last extraction folder** in
 **Settings → General** to reuse your destination in Dolphin and Utility.

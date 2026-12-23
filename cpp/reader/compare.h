@@ -10,6 +10,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <sys/stat.h>
 
 namespace comparison {
@@ -58,7 +59,7 @@ inline bool sameBytes(Filesystem const &left, Inode a, Filesystem const &right,
 }
 
 inline Json compare(Filesystem const &left, Filesystem const &right,
-                    bool verify, size_t skip) {
+                    bool verify, size_t skip, std::string_view filter) {
   // Retain inode handles only while both readers live. Match exact stored
   // names.
   struct Match {
@@ -145,16 +146,30 @@ inline Json compare(Filesystem const &left, Filesystem const &right,
         continue;
       ++changed;
     }
+    const char *change = !a ? "added" : !b ? "removed" : "changed";
+    if (filter != "all" && filter != change)
+      continue;
     if (skip) {
       --skip;
       continue;
     }
     if (truncated)
       continue;
+    auto kind = [](auto const &inode) {
+      if (!inode)
+        return "missing";
+      if (inode->is_regular_file())
+        return "file";
+      if (inode->is_directory())
+        return "directory";
+      if (inode->is_symlink())
+        return "link";
+      return "special";
+    };
     Json row = {{"path", path},
-                {"change", !a   ? "added"
-                           : !b ? "removed"
-                                : "changed"},
+                {"left", kind(a)},
+                {"right", kind(b)},
+                {"change", change},
                 {"reasons", reasons}};
     bytes += row.dump().size() + 1;
     if (rows.size() >= 500 || bytes > 2 * 1024 * 1024)
