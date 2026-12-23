@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "photopreview.h"
+#include "identityprobe.h"
 #include "dwarfsctljob.h"
 
 #include <KLocalizedString>
@@ -140,18 +141,12 @@ public:
         m_next = buttons->addButton(i18n("Next"), QDialogButtonBox::ActionRole);
         auto *extractButton = buttons->addButton(m_isText ? i18n("Extract File…") : i18n("Extract Photo…"), QDialogButtonBox::ActionRole);
         connect(extractButton, &QPushButton::clicked, this, [this, parent, extract = std::move(extract)] {
-            if (!imageUnchanged()) {
-                if (m_text) m_text->hide();
-                m_view->show();
-                m_photo = {};
-                m_details->clear();
-                m_view->setText(i18n("The DwarFS image changed. Close the preview and browse it again."));
-                return;
-            }
-            const auto path = m_photos.at(m_requested);
-            // The destination picker belongs to Utility, after the preview has closed.
-            QMetaObject::invokeMethod(parent, [extract, path] { extract(path); }, Qt::QueuedConnection);
-            accept();
+            const auto index = m_requested;
+            const auto path = m_photos.at(index);
+            checkImage(index, [this, parent, extract, path] {
+                QMetaObject::invokeMethod(parent, [extract, path] { extract(path); }, Qt::QueuedConnection);
+                accept();
+            }, false);
         });
         layout->addWidget(buttons);
         connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -199,17 +194,36 @@ private:
         if (!m_job && !m_decode) load();
     }
 
-    bool imageUnchanged() const
+    void checkImage(int index, std::function<void()> ready, bool reload = true)
     {
-        return m_identity == dwarfsctl_kde::fileIdentity(m_image);
+        if (reload) m_checking = true;
+        dwarfsctl_kde::probeImages(this, {m_image, {}}, [this, index, ready, reload](const auto &checked) {
+            if (m_closed) return;
+            if (reload) m_checking = false;
+            if (index != m_requested) {
+                if (reload) load();
+                return;
+            }
+            if (checked[0] != m_identity) {
+                if (m_text) m_text->hide();
+                m_view->show();
+                m_photo = {};
+                m_details->clear();
+                m_view->setText(i18n("Could not confirm the image is unchanged. Close the preview and try again."));
+                return;
+            }
+            ready();
+        });
     }
 
+    bool m_checking = false;
     void load()
     {
-        if (!imageUnchanged()) {
-            m_view->setText(i18n("The DwarFS image changed. Close the preview and browse it again."));
-            return;
-        }
+        if (!m_checking) checkImage(m_requested, [this] { readFile(); });
+    }
+
+    void readFile()
+    {
         auto temp = std::make_shared<QTemporaryDir>();
         if (!temp->isValid()) {
             m_view->setText(i18n("Could not create temporary storage for the preview."));
@@ -239,11 +253,7 @@ private:
                                          : i18n("This photo could not be read. Preview supports files up to 32 MiB."));
                 return;
             }
-            if (!imageUnchanged()) {
-                load();
-                return;
-            }
-            decode(index, file, temp);
+            checkImage(index, [this, index, file, temp] { decode(index, file, temp); });
         });
         job->start();
     }
@@ -258,28 +268,32 @@ private:
             m_decode = nullptr;
             watcher->deleteLater();
             if (m_closed) return;
-            if (index != m_requested || !imageUnchanged()) {
+            if (index != m_requested) {
                 load();
                 return;
             }
-            auto photo = watcher->result();
-            if (m_text && photo.error.isEmpty()) {
-                m_view->hide();
-                m_text->setPlainText(photo.text);
-                m_text->show();
-                m_text->setFocus();
-                m_details->setText(photo.text.isEmpty() ? i18n("Empty file") : i18n("UTF-8 plain text"));
-                return;
-            }
-            if (photo.image.isNull()) {
-                m_view->setText(photo.error);
-                return;
-            }
-            m_photo = std::move(photo.image);
-            m_details->setText(i18n("%1 × %2 pixels", photo.dimensions.width(), photo.dimensions.height()));
-            render();
+            checkImage(index, [this, photo = watcher->result()] { display(photo); });
         });
         m_decode->setFuture(QtConcurrent::run(&pool, [file, temp, text = m_isText] { return text ? decodeText(file) : decodePhoto(file); }));
+    }
+
+    void display(DecodedPhoto photo)
+    {
+        if (m_text && photo.error.isEmpty()) {
+            m_view->hide();
+            m_text->setPlainText(photo.text);
+            m_text->show();
+            m_text->setFocus();
+            m_details->setText(photo.text.isEmpty() ? i18n("Empty file") : i18n("UTF-8 plain text"));
+            return;
+        }
+        if (photo.image.isNull()) {
+            m_view->setText(photo.error);
+            return;
+        }
+        m_photo = std::move(photo.image);
+        m_details->setText(i18n("%1 × %2 pixels", photo.dimensions.width(), photo.dimensions.height()));
+        render();
     }
 
     void render()

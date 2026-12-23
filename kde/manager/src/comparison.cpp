@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "managerwindow.h"
+#include "identityprobe.h"
 #include "photopreview.h"
 #include "visualizationwidgets.h"
 
@@ -116,19 +117,20 @@ public:
         connect(filter, &QComboBox::currentIndexChanged, this, [this] {
             offsets = {0};
             if (completeResult.isEmpty()) return run();
-            if (!unchanged()) return fail(i18n("An image changed. Compare the images again."));
             tree->clear();
             selectionChanged(false);
-            auto result = completeResult;
-            if (filter->currentIndex() != 0) {
-                QJsonArray matches;
-                for (const auto &row : completeResult.value(QStringLiteral("entries")).toArray()) {
-                    if (row.toObject().value(QStringLiteral("change")).toString() == filter->currentData().toString())
-                        matches.append(row);
+            withImages([this] {
+                auto result = completeResult;
+                if (filter->currentIndex() != 0) {
+                    QJsonArray matches;
+                    for (const auto &row : completeResult.value(QStringLiteral("entries")).toArray()) {
+                        if (row.toObject().value(QStringLiteral("change")).toString() == filter->currentData().toString())
+                            matches.append(row);
+                    }
+                    result.insert(QStringLiteral("entries"), matches);
                 }
-                result.insert(QStringLiteral("entries"), matches);
-            }
-            present(result);
+                present(result);
+            });
         });
         connect(verify, &QPushButton::clicked, this, [this] {
             content = true;
@@ -160,6 +162,7 @@ public:
 
     void done(int result) override
     {
+        closed = true;
         if (worker) {
             worker->disconnect(this);
             worker->kill();
@@ -191,11 +194,37 @@ private:
     QPushButton *next = new QPushButton(i18n("Next"), this);
     QPushButton *closeButton = new QPushButton(this);
 
-    bool unchanged() const
+    bool closed = false;
+    bool probing = false;
+    void withImages(std::function<void()> nextStep)
     {
-        for (int i = 0; i < 2; ++i)
-            if (!identities[i] || identities[i] != dwarfsctl_kde::fileIdentity(images[i])) return false;
-        return true;
+        if (closed || probing || worker) return;
+        probing = true;
+        const auto widgets = controls();
+        std::array<bool, 8> enabled{};
+        for (size_t i = 0; i < widgets.size(); ++i) {
+            enabled[i] = widgets[i]->isEnabled();
+            widgets[i]->setEnabled(false);
+        }
+        dwarfsctl_kde::probeImages(this, images, [this, nextStep, widgets, enabled](const auto &current) {
+            if (closed) return;
+            probing = false;
+            for (size_t i = 0; i < widgets.size(); ++i) widgets[i]->setEnabled(enabled[i]);
+            if (!current[0] || !current[1])
+                return fail(i18n("Could not confirm both images are available. Try again."));
+            if (current[0] == current[1])
+                return fail(i18n("Choose two different images to compare."));
+            if (identities[0] && current != identities)
+                return fail(i18n("An image changed. Compare the images again."));
+            identities = current;
+            selectionChanged(false);
+            nextStep();
+        });
+    }
+
+    std::array<QWidget *, 8> controls() const
+    {
+        return {tree, filter, side, previous, next, verify, preview, extractButton};
     }
 
     void fail(const QString &message)
@@ -225,12 +254,11 @@ private:
         summary->setText(content ? i18n("Verifying file contents…") : i18n("Comparing file information…"));
         note->clear();
         progress->show();
-        if (!identities[0]) {
-            for (int i = 0; i < 2; ++i) identities[i] = dwarfsctl_kde::fileIdentity(images[i]);
-            if (identities[0] && identities[0] == identities[1])
-                return fail(i18n("Choose two different images to compare."));
-        }
-        if (!unchanged()) return fail(i18n("An image changed or is unavailable. Open both images again."));
+        withImages([this] { launchReader(); });
+    }
+
+    void launchReader()
+    {
         const auto engine = qEnvironmentVariable("DWARFSCTL_ENGINE",
             QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../libexec/dwarfsctl-engine")));
         auto *job = new QProcess(qApp);
@@ -247,8 +275,8 @@ private:
             worker = nullptr;
             if (code || status != QProcess::NormalExit)
                 return fail(i18n("Comparison failed. Check that both images are readable and intact."));
-            if (!unchanged()) return fail(i18n("An image changed during comparison. Compare the images again."));
-            present(QJsonDocument::fromJson(job->readAllStandardOutput()).object());
+            const auto result = QJsonDocument::fromJson(job->readAllStandardOutput()).object();
+            withImages([this, result] { present(result); });
         });
         job->start(engine, {QStringLiteral("compare"), images[0], images[1],
                             content ? QStringLiteral("content") : QStringLiteral("quick"), QString::number(offsets.last()),
@@ -344,22 +372,26 @@ private:
 
     void take(const QStringList &paths)
     {
-        if (paths.isEmpty() || !unchanged()) return fail(i18n("An image changed. Compare the images again."));
+        if (paths.isEmpty()) return;
         const int index = side->currentIndex();
-        const auto send = extractFiles;
-        const auto image = images[index];
-        const auto identity = *identities[index];
-        accept();
-        send(image, paths, identity);
+        withImages([this, index, paths] {
+            const auto send = extractFiles;
+            const auto image = images[index];
+            const auto identity = *identities[index];
+            accept();
+            send(image, paths, identity);
+        });
     }
 
     void showPreview()
     {
-        if (!unchanged()) return fail(i18n("An image changed. Compare the images again."));
+        if (!preview->isEnabled() || tree->selectedItems().size() != 1) return;
         const int index = side->currentIndex();
         const auto path = tree->selectedItems().first()->text(1);
-        showPhotoPreview(this, images[index], {path}, path, *identities[index],
-                         [this](const QString &member) { take({member}); });
+        withImages([this, index, path] {
+            showPhotoPreview(this, images[index], {path}, path, *identities[index],
+                             [this](const QString &member) { take({member}); });
+        });
     }
 };
 } // namespace

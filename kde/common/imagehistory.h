@@ -33,6 +33,7 @@ inline QString canonicalImagePath(const QString &path)
 using ImagePathResolver = std::function<QString(const QString &)>;
 namespace image_history_detail {
 inline constexpr auto checksKey = "recent/integrity-v1";
+inline constexpr auto imageTokensKey = "recent/image-tokens";
 inline constexpr auto generationKey = "recent/history-generation";
 inline constexpr auto imagesKey = "recent/images";
 inline constexpr auto limitKey = "recent/limit";
@@ -197,9 +198,17 @@ inline bool edit(const std::function<void(SettingsValues &)> &change, bool disca
         if (!retained.contains(path)) checks.remove(path);
     if (checks.isEmpty()) settings.remove(QLatin1String(checksKey));
     else settings.setValue(QLatin1String(checksKey), QJsonDocument(checks).toJson(QJsonDocument::Compact));
-    // An explicit privacy change invalidates pending writes. Ordinary MRU
-    // churn must not discard results from another concurrent check.
-    if (discardLegacy || !limit(settings) || (newLimit >= 0 && images.size() > retained.size()))
+    // An entry keeps its token across reordering. Forgetting, replacing or
+    // evicting it invalidates its in-flight checks without retaining its path.
+    const auto oldTokens = settings.value(QLatin1String(imageTokensKey)).toMap();
+    QVariantMap tokens;
+    for (const auto &path : retained) {
+        const auto token = oldTokens.value(path).toString();
+        tokens.insert(path, token.isEmpty() ? QUuid::createUuid().toString() : token);
+    }
+    if (tokens.isEmpty()) settings.remove(QLatin1String(imageTokensKey));
+    else settings.setValue(QLatin1String(imageTokensKey), tokens);
+    if (discardLegacy || !limit(settings))
         settings.setValue(QLatin1String(generationKey), QUuid::createUuid().toString());
     if (!fresh.write(settings)) return false;
     // Commit list/marker first: failed legacy cleanup cannot resurrect history.
@@ -281,7 +290,6 @@ inline bool forgetImage(const QString &path)
     if (image.isEmpty()) return false;
     return image_history_detail::edit([&](image_history_detail::SettingsValues &settings) {
         auto images = image_history_detail::normalized(settings.value(QLatin1String(image_history_detail::imagesKey)).toStringList(), 9);
-        settings.setValue(QLatin1String(image_history_detail::generationKey), QUuid::createUuid().toString());
         images.removeAll(image);
         image_history_detail::writeImages(settings, images);
     });
@@ -296,7 +304,6 @@ inline bool replaceRecentImage(const QString &oldPath, const QString &newPath)
     if (oldImage.isEmpty() || newImage.isEmpty()) return false;
     return image_history_detail::edit([&](image_history_detail::SettingsValues &settings) {
         auto images = image_history_detail::normalized(settings.value(QLatin1String(image_history_detail::imagesKey)).toStringList(), 9);
-        settings.setValue(QLatin1String(image_history_detail::generationKey), QUuid::createUuid().toString());
         for (auto &image : images) if (image == oldImage) image = newImage;
         image_history_detail::writeImages(settings, images);
     });

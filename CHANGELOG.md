@@ -2,8 +2,14 @@
 
 This file records release changes.
 
-## 1.3.0 (unreleased)
+## 1.4.0 (unreleased)
 
+- Compare two images in Utility or from Dolphin. Start with file information,
+  then verify matching files by content, preview changes or extract a selection.
+- Test compression on a small sample before creating an image. Use Preview
+  for a full measurement.
+- See the last integrity check in Utility and Dolphin Properties. View recent
+  results in Utility and clear them through recent-image settings.
 - Run creation and extraction in the background and follow or cancel native
   jobs from Plasma and the tray.
 - Drag files from Utility into Dolphin, or drop a single folder or DwarFS

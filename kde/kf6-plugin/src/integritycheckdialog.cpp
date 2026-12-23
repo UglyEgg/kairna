@@ -152,7 +152,7 @@ void IntegrityCheckDialog::start()
     m_status->show();
     m_status->begin(i18n("Checking image integrity…"));
     m_preparing = true;
-    dwarfsctl_kde::historyTask(this, [path = m_imagePath] { return dwarfsctl_kde::readIntegrityHistory(path); },
+    dwarfsctl_kde::historyTask(this, [path = m_imagePath] { return dwarfsctl_kde::beginIntegrityCheck(path); },
         [this, id = ++m_request](const auto &history) {
             if (id != m_request) return;
             m_preparing = false;

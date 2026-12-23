@@ -251,6 +251,11 @@ public:
         m_mountWaitTimer.setTimerType(Qt::PreciseTimer);
         connect(&m_mountWaitTimer, &QTimer::timeout, this, [this] { finishMountWait(false); });
 
+        m_listWaitTimer.setSingleShot(true);
+        connect(&m_listWaitTimer, &QTimer::timeout, this, [this] {
+            answerLists(executorBusyReply(QStringLiteral("mount_list")));
+        });
+
         // Initial state.
         QTimer::singleShot(0, this, &TrayController::refresh);
     }
@@ -298,8 +303,16 @@ private slots:
     {
         if (m_authorityBusy) { m_refreshPending = true; return; }
         m_refreshPending = false;
-        dispatch([] {
-            auto envelope = QJsonDocument::fromJson(MountExecutor(nullptr).listMounts()).object();
+        m_refreshList.clear();
+        dispatch([this] {
+            const auto list = MountExecutor(nullptr).listMounts();
+            // Share only the public list reply, before slower Places and recent
+            // image lookups. Delivery stays on the D-Bus object's thread.
+            QMetaObject::invokeMethod(this, [this, list] {
+                m_refreshList = QString::fromUtf8(list);
+                answerLists(m_refreshList);
+            }, Qt::QueuedConnection);
+            auto envelope = QJsonDocument::fromJson(list).object();
             const auto resolve = [](const QString &path) {
                 if (path.isEmpty() || path.contains(QChar::Null)) return QString{};
                 const auto canonical = dwarfsctl_tray::boundedCanonicalFilePath(path);
@@ -575,6 +588,13 @@ private:
         }).toJson(QJsonDocument::Compact));
     }
 
+    void answerLists(const QString &result)
+    {
+        m_listWaitTimer.stop();
+        auto pending = std::exchange(m_pendingLists, {});
+        for (const auto &send : pending) send(result);
+    }
+
     void finishMountWait(bool refreshFinished)
     {
         if (!m_waitingMount) return;
@@ -606,6 +626,8 @@ private:
             m_worker->deleteLater();
             m_worker = nullptr;
             m_authorityBusy = false;
+            if (m_refreshInFlight && !m_pendingLists.isEmpty())
+                answerLists(QString::fromUtf8(*result));
             m_refreshInFlight = false;
             finishMountWait(true);
             completed(*result);
@@ -685,6 +707,9 @@ private:
     bool m_authorityBusy = false;
     bool m_refreshPending = false;
     bool m_refreshInFlight = false;
+    QString m_refreshList;
+    QTimer m_listWaitTimer;
+    QList<std::function<void(const QString &)>> m_pendingLists;
     QTimer m_mountWaitTimer;
     std::function<void(bool)> m_waitingMount;
     KStatusNotifierItem* m_item;
@@ -768,6 +793,20 @@ private:
                     dwarfsctl_tray::DirectMountOperation::Work work)
     {
         if (!m_ctl) return QStringLiteral("{}");
+        // An initial refresh already owns the mount executor. Join its
+        // read-only snapshot without occupying the foreground Mount slot.
+        if (command == QLatin1String("mount_list") && m_ctl->m_refreshInFlight) {
+            if (!m_ctl->m_refreshList.isEmpty()) return m_ctl->m_refreshList;
+            if (m_ctl->m_pendingLists.size() >= 16) return m_ctl->executorBusyReply(command);
+            const auto bus = connection();
+            const auto call = message();
+            setDelayedReply(true);
+            m_ctl->m_pendingLists.append([bus, call](const QString &list) {
+                bus.send(call.createReply(QVariantList{list}));
+            });
+            if (!m_ctl->m_listWaitTimer.isActive()) m_ctl->m_listWaitTimer.start(8000);
+            return {};
+        }
         // A passive refresh may delay one Mount. Foreground work and a full
         // waiting slot still reject contention without dispatching it.
         const bool waitForRefresh = command == QLatin1String("mount")

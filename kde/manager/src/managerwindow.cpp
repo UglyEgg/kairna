@@ -3,6 +3,7 @@
 
 #include "managerwindow.h"
 #include "integritysummary.h"
+#include "identityprobe.h"
 #include "operation.h"
 
 #include "builddialog.h"
@@ -1345,7 +1346,7 @@ void DwarfsManagerWindow::startExtraction(const QStringList &paths, const QStrin
     const bool comparison = !comparisonSource.isEmpty();
     const QString image = comparison ? comparisonSource : currentImage();
     if ((!comparison && m_busy) || m_operationBusy || m_resolvingDestination || image.isEmpty()) return;
-    if (comparison && (paths.isEmpty() || !expected || dwarfsctl_kde::fileIdentity(image) != expected)) {
+    if (comparison && (paths.isEmpty() || !expected)) {
         showInlineError(i18n("The image changed. Compare the images again."));
         return;
     }
@@ -1364,22 +1365,29 @@ void DwarfsManagerWindow::startExtraction(const QStringList &paths, const QStrin
 void DwarfsManagerWindow::chooseExtractionFolder(const QString &image,
     const std::optional<dwarfsctl_kde::FileIdentity> &imageIdentity, const QStringList &paths, const QString &initial, bool comparison)
 {
-    const QFileInfo imageInfo(image);
     const QString parent = QFileDialog::getExistingDirectory(this,
         paths.isEmpty() ? i18n("Choose a Folder for the Extracted Image")
                         : i18n("Choose a Folder for the Selected Items"), initial);
     if (parent.isEmpty()) return;
     if (!comparison && currentImage() != image) return;
-    const auto currentIdentity = dwarfsctl_kde::fileIdentity(image);
-    if (comparison && (!currentIdentity || currentIdentity != imageIdentity)) {
-        showInlineError(i18n("The image changed. Compare the images again."));
-        return;
-    }
-    if (!currentIdentity) {
-        selectionChanged();
-        return;
-    }
-    if (currentIdentity != imageIdentity || (!comparison && !paths.isEmpty() && !m_fileBrowser->isReady())) {
+    m_resolvingDestination = true;
+    dwarfsctl_kde::probeImages(this, {image, {}}, [this, image, imageIdentity, paths, parent, comparison](const auto &checked) {
+        m_resolvingDestination = false;
+        if (m_operationBusy || (!comparison && currentImage() != image)) return;
+        if (!checked[0] || checked[0] != imageIdentity) {
+            showInlineError(i18n("Could not confirm the image is unchanged. Select the items again."));
+            if (!comparison) selectionChanged();
+            return;
+        }
+        prepareExtraction(image, imageIdentity, paths, parent, comparison);
+    });
+}
+
+void DwarfsManagerWindow::prepareExtraction(const QString &image,
+    const std::optional<dwarfsctl_kde::FileIdentity> &imageIdentity, const QStringList &paths, const QString &parent, bool comparison)
+{
+    const QFileInfo imageInfo(image);
+    if (!comparison && !paths.isEmpty() && !m_fileBrowser->isReady()) {
         m_error->setText(i18n("The image changed while choosing a destination. Select the items again."));
         m_error->show();
         loadStatus(currentImage());
@@ -1405,13 +1413,15 @@ void DwarfsManagerWindow::chooseExtractionFolder(const QString &image,
             showInlineError(error);
             return;
         }
-        m_operationBusy = false;
-        setBusy(false);
-        if (!imageIdentity || dwarfsctl_kde::fileIdentity(image) != imageIdentity) {
-            showInlineError(i18n("The image changed before extraction could start."));
-            return;
-        }
-        ImageOperation::start(args, config.build_timeout_ms, !m_standalone);
+        dwarfsctl_kde::probeImages(this, {image, {}}, [this, args, imageIdentity, timeout = config.build_timeout_ms](const auto &checked) {
+            m_operationBusy = false;
+            setBusy(false);
+            if (!imageIdentity || checked[0] != imageIdentity) {
+                showInlineError(i18n("Could not confirm the image is unchanged before extraction."));
+                return;
+            }
+            ImageOperation::start(args, timeout, !m_standalone);
+        });
     });
 }
 

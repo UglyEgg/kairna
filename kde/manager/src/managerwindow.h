@@ -70,6 +70,8 @@ private:
     void createFromFolder(const QString &source);
     bool m_checkingDrop = false;
     QString m_sessionDestination;
+    void prepareExtraction(const QString &image, const std::optional<dwarfsctl_kde::FileIdentity> &identity,
+                           const QStringList &paths, const QString &parent, bool comparison);
     void chooseExtractionFolder(const QString &image, const std::optional<dwarfsctl_kde::FileIdentity> &identity,
                                 const QStringList &paths, const QString &initial, bool comparison);
     void startExtraction(const QStringList &paths, const QString &comparisonSource = {},
