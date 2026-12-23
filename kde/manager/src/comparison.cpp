@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "managerwindow.h"
 #include "identityprobe.h"
+#include "readersession.h"
 #include "photopreview.h"
 #include "visualizationwidgets.h"
 
@@ -163,6 +164,7 @@ public:
     void done(int result) override
     {
         closed = true;
+        session.close();
         if (worker) {
             worker->disconnect(this);
             worker->kill();
@@ -175,6 +177,8 @@ private:
     std::array<std::optional<Identity>, 2> identities;
     Extract extractFiles;
     QPointer<QProcess> worker;
+    ReaderSession session;
+    bool direct = ReaderSession::enabled();
     QList<int> offsets{0};
     // Retain at most one complete reader page so changing filters never
     // rereads the payload when the entire report fits in memory.
@@ -198,7 +202,7 @@ private:
     bool probing = false;
     void withImages(std::function<void()> nextStep)
     {
-        if (closed || probing || worker) return;
+        if (closed || probing || worker || session.busy()) return;
         probing = true;
         const auto widgets = controls();
         std::array<bool, 8> enabled{};
@@ -229,6 +233,7 @@ private:
 
     void fail(const QString &message)
     {
+        session.close();
         tree->clear();
         summary->setText(message);
         note->clear();
@@ -259,6 +264,23 @@ private:
 
     void launchReader()
     {
+        if (direct) {
+            const QStringList args{QStringLiteral("compare-session-v1"), images[0], images[1],
+                                   content ? QStringLiteral("content") : QStringLiteral("quick")};
+            session.request(args, {QStringLiteral("page"), QStringLiteral(""), offsets.last(), filter->currentData().toString()},
+                            3 * 1024 * 1024, 300000,
+                            [this](ReaderSession::Status status, QByteArray data) {
+                if (closed) return;
+                if (status != ReaderSession::Status::Ready) {
+                    direct = false;
+                    withImages([this] { launchReader(); });
+                    return;
+                }
+                const auto result = QJsonDocument::fromJson(data).object();
+                withImages([this, result] { present(result); });
+            });
+            return;
+        }
         const auto engine = qEnvironmentVariable("DWARFSCTL_ENGINE",
             QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../libexec/dwarfsctl-engine")));
         auto *job = new QProcess(qApp);
@@ -302,6 +324,7 @@ private:
             return fail(i18n("The reader returned an incomplete comparison."));
         if (!more.toBool() && offsets.last() == 0 && filter->currentIndex() == 0)
             completeResult = result;
+        if (!completeResult.isEmpty()) session.close();
         filter->setVisible(total > 0);
         closeButton->setText(i18n("Close"));
         progress->hide();

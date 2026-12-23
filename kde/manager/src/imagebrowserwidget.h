@@ -3,6 +3,7 @@
 #pragma once
 
 #include "fileidentity.h"
+#include "readersession.h"
 #include <QPointer>
 #include <QStringList>
 #include <QWidget>
@@ -46,7 +47,10 @@ private:
     void revealSelection();
     void load();
     void request();
+    void acceptEntries(const QJsonObject &details, bool searching);
     void cancel();
+    ReaderSession m_reader;
+    bool m_direct = false;
     void fail(const QString &message);
     void updateNavigation();
     std::optional<dwarfsctl_kde::FileIdentity> identity() const;

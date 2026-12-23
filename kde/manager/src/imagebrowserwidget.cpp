@@ -14,6 +14,7 @@
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
@@ -401,6 +402,7 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
         else if (!m_history.isEmpty()) navigate(m_history.takeLast(), false);
     });
     connect(m_retry, &QToolButton::clicked, this, [this] {
+        m_reader.close();
         m_identity = identity();
         load();
     });
@@ -452,6 +454,7 @@ void ImageBrowserWidget::cancel()
 {
     m_readRetry->cancel();
     ++m_generation;
+    if (m_reader.busy()) m_reader.close();
     if (m_job) {
         auto job = m_job;
         m_job = nullptr;
@@ -464,6 +467,8 @@ void ImageBrowserWidget::setImage(const QString &path)
     if (!changed && m_identity == identity()) return;
     cancel();
     m_ready = false;
+    m_reader.close();
+    m_direct = ReaderSession::enabled();
     m_image = path;
     m_identity = identity();
     m_findError->hide();
@@ -582,6 +587,29 @@ void ImageBrowserWidget::request()
         if (generation != m_generation) return;
         if (!ok) { m_job = nullptr; fail(error); return; }
         const bool searching = !m_query.isEmpty();
+        if (m_direct && m_identity) {
+            m_job = nullptr;
+            const QJsonArray fields = searching
+                ? QJsonArray{QStringLiteral("find"), m_query, m_offsets.last(), m_filter}
+                : QJsonArray{QStringLiteral("ls"), m_directory, 0, QStringLiteral("all")};
+            m_reader.request({QStringLiteral("browse-session-v1"), m_image}, fields,
+                             (searching ? 3 : 8) * 1024 * 1024, config.command_timeout_ms,
+                             [this, generation, searching](ReaderSession::Status status, QByteArray data) {
+                if (generation != m_generation) return;
+                if (m_identity != identity()) {
+                    m_reader.close();
+                    fail(i18n("The image changed. Retry to refresh its files."));
+                    return;
+                }
+                if (status != ReaderSession::Status::Ready) {
+                    m_direct = false;
+                    request();
+                    return;
+                }
+                acceptEntries(QJsonDocument::fromJson(data).object(), searching);
+            });
+            return;
+        }
         auto args = searching
             ? QStringList{QStringLiteral("find"), QStringLiteral("--name=") + m_query,
                           QStringLiteral("--"), m_image}
@@ -605,61 +633,66 @@ void ImageBrowserWidget::request()
                 fail(envelope.error.message.isEmpty() ? job->errorString() : envelope.error.message);
                 return;
             }
-            m_readRetry->cancel();
-            const auto value = envelope.details.value(QStringLiteral("entries"));
-            const auto invalid = searching ? i18n("The image search results are invalid.") : i18n("The image listing is invalid.");
-            const auto truncated = envelope.details.value(QStringLiteral("truncated"));
-            if (!value.isArray() || (searching && !truncated.isBool())) { fail(invalid); return; }
-            const auto entries = value.toArray();
-            QSet<QString> paths;
-            paths.reserve(entries.size());
-            QVector<ImageEntryModel::Entry> rows;
-            rows.reserve(entries.size());
-            for (const auto &value : entries) {
-                const auto entry = value.toObject();
-                const auto path = entry.value(QStringLiteral("path")).toString();
-                const auto mode = entry.value(QStringLiteral("mode"));
-                const auto size = entry.value(QStringLiteral("size"));
-                const auto name = entry.value(QStringLiteral("name"));
-                if (!value.isObject() || !validPath(path) || paths.contains(path)
-                    || !name.isString() || !integer(mode, 4294967295.0)
-                    || !(size.isNull() || integer(size, 9007199254740991.0))
-                    || path == QLatin1String("/") || (!searching && parentPath(path) != m_directory)
-                    || name.toString() != path.mid(path.lastIndexOf(QLatin1Char('/')) + 1)) {
-                    fail(invalid); return;
-                }
-                paths.insert(path);
-                rows.push_back({name.toString(), path,
-                    size.isNull() ? QStringLiteral("—") : QLocale().formattedDataSize(size.toInteger()),
-                    mode.toVariant().toUInt() & S_IFMT,
-                    size.isNull() ? -1 : size.toInteger()});
-            }
-            m_model->replace(std::move(rows));
-            m_ready = true;
-            if (searching) {
-                m_previousPage->setEnabled(m_findText->text() == m_query);
-                m_nextPage->setEnabled(m_findText->text() == m_query);
-                m_previousPage->setVisible(m_offsets.size() > 1);
-                m_nextPage->setVisible(truncated.toBool() && !entries.isEmpty());
-                if (!entries.isEmpty() && (truncated.toBool() || m_offsets.size() > 1))
-                    m_state->setText(i18n("Matches %1–%2", m_offsets.last() + 1, m_offsets.last() + entries.size()));
-                else
-                    m_state->setText(entries.isEmpty() ? i18n("No matching files or folders.")
-                        : i18np("1 match in image", "%1 matches in image", entries.size()));
-            } else {
-                m_state->setText(entries.isEmpty() ? i18n("This directory is empty.") : i18np("1 entry", "%1 entries", entries.size()));
-                const auto reveal = std::exchange(m_revealPath, {});
-                if (!reveal.isEmpty()) {
-                    const auto matches = m_proxy->match(m_proxy->index(0, 0), PathRole, reveal, 1, Qt::MatchExactly);
-                    if (!matches.isEmpty()) {
-                        m_view->selectionModel()->setCurrentIndex(matches.constFirst(), QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
-                        m_view->scrollTo(matches.constFirst());
-                        m_view->setFocus();
-                    }
-                }
-            }
-            Q_EMIT selectionChanged();
+            acceptEntries(envelope.details, searching);
         });
         job->start();
     });
+}
+
+void ImageBrowserWidget::acceptEntries(const QJsonObject &details, bool searching)
+{
+    m_readRetry->cancel();
+    const auto value = details.value(QStringLiteral("entries"));
+    const auto invalid = searching ? i18n("The image search results are invalid.") : i18n("The image listing is invalid.");
+    const auto truncated = details.value(QStringLiteral("truncated"));
+    if (!value.isArray() || (searching && !truncated.isBool())) { fail(invalid); return; }
+    const auto entries = value.toArray();
+    QSet<QString> paths;
+    paths.reserve(entries.size());
+    QVector<ImageEntryModel::Entry> rows;
+    rows.reserve(entries.size());
+    for (const auto &value : entries) {
+        const auto entry = value.toObject();
+        const auto path = entry.value(QStringLiteral("path")).toString();
+        const auto mode = entry.value(QStringLiteral("mode"));
+        const auto size = entry.value(QStringLiteral("size"));
+        const auto name = entry.value(QStringLiteral("name"));
+        if (!value.isObject() || !validPath(path) || paths.contains(path)
+            || !name.isString() || !integer(mode, 4294967295.0)
+            || !(size.isNull() || integer(size, 9007199254740991.0))
+            || path == QLatin1String("/") || (!searching && parentPath(path) != m_directory)
+            || name.toString() != path.mid(path.lastIndexOf(QLatin1Char('/')) + 1)) {
+            fail(invalid); return;
+        }
+        paths.insert(path);
+        rows.push_back({name.toString(), path,
+            size.isNull() ? QStringLiteral("—") : QLocale().formattedDataSize(size.toInteger()),
+            mode.toVariant().toUInt() & S_IFMT,
+            size.isNull() ? -1 : size.toInteger()});
+    }
+    m_model->replace(std::move(rows));
+    m_ready = true;
+    if (searching) {
+        m_previousPage->setEnabled(m_findText->text() == m_query);
+        m_nextPage->setEnabled(m_findText->text() == m_query);
+        m_previousPage->setVisible(m_offsets.size() > 1);
+        m_nextPage->setVisible(truncated.toBool() && !entries.isEmpty());
+        if (!entries.isEmpty() && (truncated.toBool() || m_offsets.size() > 1))
+            m_state->setText(i18n("Matches %1–%2", m_offsets.last() + 1, m_offsets.last() + entries.size()));
+        else
+            m_state->setText(entries.isEmpty() ? i18n("No matching files or folders.")
+                : i18np("1 match in image", "%1 matches in image", entries.size()));
+    } else {
+        m_state->setText(entries.isEmpty() ? i18n("This directory is empty.") : i18np("1 entry", "%1 entries", entries.size()));
+        const auto reveal = std::exchange(m_revealPath, {});
+        if (!reveal.isEmpty()) {
+            const auto matches = m_proxy->match(m_proxy->index(0, 0), PathRole, reveal, 1, Qt::MatchExactly);
+            if (!matches.isEmpty()) {
+                m_view->selectionModel()->setCurrentIndex(matches.constFirst(), QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+                m_view->scrollTo(matches.constFirst());
+                m_view->setFocus();
+            }
+        }
+    }
+    Q_EMIT selectionChanged();
 }

@@ -13,20 +13,22 @@
 #include <functional>
 #include <utility>
 
-// One image per dialog, one request in flight. The caller coalesces navigation
+// One immutable argument list per process, one request in flight. The caller coalesces navigation
 // while the reader drains a superseded response. No paths are written by the helper.
-class PreviewReader final : public QObject
+class ReaderSession final : public QObject
 {
 public:
     enum class Status { Ready, Unavailable, Failed, Superseded };
     using Completion = std::function<void(Status, QByteArray)>;
 
-    PreviewReader()
+    static bool enabled() { return qEnvironmentVariableIntValue("DWARFSCTL_READER_SESSION") == 1; }
+
+    ReaderSession()
     {
         timer.setSingleShot(true);
         connect(&timer, &QTimer::timeout, this, [this] { fail(); });
     }
-    ~PreviewReader() override { close(); }
+    ~ReaderSession() override { close(); }
     bool busy() const { return bool(pending); }
 
     // Preserve a warm reader for fast completions. A stalled obsolete read
@@ -35,7 +37,7 @@ public:
     {
         if (!pending || superseded) return;
         superseded = true;
-        if (timer.remainingTime() > 100) timer.start(100);
+        if (!timer.isActive() || timer.remainingTime() > 100) timer.start(100);
     }
 
     void close()
@@ -46,18 +48,31 @@ public:
 
     void read(const QString &image, const QString &path, int limit, Completion done)
     {
-        Q_ASSERT(!busy());
+        request({QStringLiteral("preview-session-v1"), image}, {path}, limit, 15000, std::move(done));
+    }
+
+    void request(const QStringList &arguments, QJsonArray fields, int limit, int timeout, Completion done)
+    {
+        if (busy()) {
+            done(Status::Failed, {});
+            return;
+        }
+        if (process && arguments != process->arguments()) retire();
         superseded = false;
         pending = std::move(done);
         maximum = limit;
         expected = -1;
         bytes.clear();
-        const auto request = QJsonDocument(QJsonArray{++sequence, limit, path}).toJson(QJsonDocument::Compact) + '\n';
+        fields.prepend(limit);
+        fields.prepend(++sequence);
+        const auto request = QJsonDocument(fields).toJson(QJsonDocument::Compact) + '\n';
         if (request.size() > 65536) return fail();
-        timer.start(15000);
+        // Stop the idle timer even when the configured operation has no deadline.
+        timer.stop();
+        if (timeout > 0) timer.start(timeout);
         if (!process) {
             // Count retiring children until they have actually exited.
-            static const auto capacity = std::make_shared<QSemaphore>(2);
+            static const auto capacity = std::make_shared<QSemaphore>(3);
             if (!capacity->tryAcquire()) return fail();
             process = new QProcess(QCoreApplication::instance());
             connect(process, &QObject::destroyed, [permit = capacity] { permit->release(); });
@@ -67,7 +82,7 @@ public:
             connect(process, &QProcess::errorOccurred, this, [this] { fail(); });
             const auto engine = qEnvironmentVariable("DWARFSCTL_ENGINE",
                 QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../libexec/dwarfsctl-engine")));
-            process->start(engine, {QStringLiteral("preview-session-v1"), image});
+            process->start(engine, arguments);
         }
         if (process && process->write(request) != request.size()) fail();
     }
@@ -117,7 +132,7 @@ private:
         }
         if (bytes.size() > qMax(0, expected)) return fail();
         if (bytes.size() < expected) return;
-        timer.start(30000);
+        timer.start(process->arguments().first() == QLatin1String("compare-session-v1") ? 120000 : 30000);
         auto done = std::exchange(pending, {});
         done(expected < 0 ? Status::Unavailable : Status::Ready, std::move(bytes));
     }

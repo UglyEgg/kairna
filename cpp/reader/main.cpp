@@ -140,6 +140,123 @@ nlohmann::json findInImage(dwarfs::reader::filesystem_v2 const &fs,
   }
   return {{"entries", std::move(entries)}, {"truncated", truncated}};
 }
+
+nlohmann::json listImage(comparison::Filesystem const &fs, std::string path,
+                         std::string_view mode, size_t *budget = nullptr) {
+  // Select before serializing metadata: a narrow query must not expand all
+  // unrelated directories. Lookup is literal and never traverses symlinks.
+  if (path.empty() || path.front() != '/' ||
+      path.find("//") != std::string::npos ||
+      (mode != "entry" && mode != "children" && mode != "subtree"))
+    throw std::invalid_argument("invalid image listing query");
+  while (path.size() > 1 && path.back() == '/') path.pop_back();
+  for (auto const &component : std::filesystem::path(path))
+    if (component == "." || component == "..")
+      throw std::invalid_argument("dot components are not allowed");
+  auto found = fs.find(path);
+  if (!found)
+    throw std::invalid_argument("no such path in image: " + path);
+  auto stored = found->unix_path();
+  if (stored.empty()) stored = "/";
+  else if (stored.front() != '/') stored = "/" + stored;
+  if (stored != path)
+    throw std::invalid_argument("no such literal path in image: " + path);
+  if (mode == "children" && !found->inode().is_directory())
+    throw std::invalid_argument("not a directory in image: " + path);
+  nlohmann::json entries = nlohmann::json::array();
+  auto append = [&](auto const &entry, std::string const &entryPath) {
+    auto row = imageEntry(fs, entry, entryPath);
+    if (budget) {
+      const auto bytes = row.dump().size() + 1;
+      if (bytes > *budget) throw std::length_error("listing exceeds session limit");
+      *budget -= bytes;
+    }
+    entries.push_back(std::move(row));
+  };
+  std::function<void(dwarfs::reader::dir_entry_view const &,
+                     std::string const &, bool)> children;
+  children = [&](auto const &entry, std::string const &parent, bool recursive) {
+    auto directory = fs.opendir(entry.inode());
+    if (!directory) return;
+    // Offsets zero and one are synthetic dot entries, not stored children.
+    for (size_t offset = 2; auto child = fs.readdir(*directory, offset); ++offset) {
+      auto name = child->name();
+      if (name.empty() || name == "." || name == ".." ||
+          name.find('/') != std::string::npos || name.find('\0') != std::string::npos)
+        throw std::invalid_argument("unsafe entry name in image");
+      auto childPath = parent + (parent == "/" ? "" : "/") + name;
+      append(*child, childPath);
+      if (recursive && child->inode().is_directory()) children(*child, childPath, true);
+    }
+  };
+  if (mode != "children") append(*found, path);
+  if (mode != "entry") children(*found, path, mode == "subtree");
+  std::sort(entries.begin(), entries.end(), [](auto const &a, auto const &b) {
+    return a["path"] < b["path"];
+  });
+  return {{"entries", std::move(entries)}};
+}
+
+// The helper owns all filesystem state. A request is [id, limit, operation,
+// value, offset, filter]. Replies use the same length framing as previews.
+int metadataSession(char const *image, char const *other, bool verify) {
+  using namespace comparison;
+  const auto a = identity(image);
+  const auto b = other ? identity(other) : a;
+  auto unchanged = [&] {
+    return a == identity(image) && (!other || b == identity(other));
+  };
+  dwarfs::os_access_generic os;
+  dwarfs::stream_logger logger(std::cerr, os);
+  dwarfs::reader::filesystem_options options;
+  options.block_cache.max_bytes = 32U << 20;
+  options.block_cache.num_workers = 2;
+  Filesystem left(logger, os, image, options);
+  std::optional<Filesystem> right;
+  std::optional<Index> index;
+  std::array<char, 65537> frame;
+  uint64_t previous = 0;
+  while (std::cin.getline(frame.data(), frame.size())) {
+    auto r = Json::parse(frame.data(), frame.data() + std::cin.gcount() - 1);
+    if (!r.is_array() || r.size() != 6 || !r[0].is_number_unsigned() ||
+        !r[1].is_number_unsigned() || !r[4].is_number_unsigned())
+      return 4;
+    auto id = r[0].get<uint64_t>();
+    auto limit = r[1].get<uint64_t>();
+    auto op = r[2].get<std::string>();
+    auto value = r[3].get<std::string>();
+    auto skip = r[4].get<size_t>();
+    auto filter = r[5].get<std::string>();
+    if (id <= previous || !limit || limit > (8U << 20) ||
+        value.find('\0') != std::string::npos)
+      return 4;
+    previous = id;
+    if (!unchanged()) return 9;
+    Json result;
+    if (other && op == "page") {
+      if (filter != "all" && filter != "added" && filter != "removed" &&
+          filter != "changed") return 4;
+      if (!index) {
+        right.emplace(logger, os, other, options);
+        index.emplace(left, *right, verify);
+      }
+      result = index->page(skip, filter);
+    } else if (!other && op == "ls") {
+      size_t budget = limit;
+      result = listImage(left, value, "children", &budget);
+    } else if (!other && op == "find") {
+      if (filter != "all" && filter != "file" && filter != "folder") return 4;
+      result = findInImage(left, value, skip, filter);
+    } else {
+      return 4;
+    }
+    auto bytes = result.dump();
+    if (bytes.size() > limit || !unchanged()) return 9;
+    std::cout << id << ' ' << bytes.size() << '\n' << bytes << std::flush;
+    if (!std::cout) return 9;
+  }
+  return std::cin.eof() && !std::cin.gcount() ? 0 : 4;
+}
 } // namespace
 
 // Private, positional protocol. stdout is JSON for inspect/ls/find/compare/version and raw
@@ -147,6 +264,13 @@ nlohmann::json findInImage(dwarfs::reader::filesystem_v2 const &fs,
 // validation, stable envelopes, locking and atomic destination publication.
 int main(int argc, char **argv) {
   try {
+    if (argc == 3 && std::string_view(argv[1]) == "browse-session-v1")
+      return metadataSession(argv[2], nullptr, false);
+    if (argc == 5 && std::string_view(argv[1]) == "compare-session-v1") {
+      std::string_view mode(argv[4]);
+      if (mode != "quick" && mode != "content") return 4;
+      return metadataSession(argv[2], argv[3], mode == "content");
+    }
     if (argc == 3 && std::string_view(argv[1]) == "preview-session-v1")
       return previewSession(argv[2]);
     if (argc >= 2) {
@@ -222,54 +346,7 @@ int main(int argc, char **argv) {
                        .dump()
                 << '\n';
     } else if (command == "ls") {
-      // Select before serializing metadata: a narrow query must not expand all
-      // unrelated directories. Lookup is literal and never traverses symlinks.
-      std::string path(argv[3]);
-      std::string_view mode(argv[4]);
-      if (path.empty() || path.front() != '/' ||
-          path.find("//") != std::string::npos ||
-          (mode != "entry" && mode != "children" && mode != "subtree"))
-        throw std::invalid_argument("invalid image listing query");
-      while (path.size() > 1 && path.back() == '/') path.pop_back();
-      for (auto const &component : std::filesystem::path(path))
-        if (component == "." || component == "..")
-          throw std::invalid_argument("dot components are not allowed");
-      auto found = fs.find(path);
-      if (!found)
-        throw std::invalid_argument("no such path in image: " + path);
-      auto stored = found->unix_path();
-      if (stored.empty()) stored = "/";
-      else if (stored.front() != '/') stored = "/" + stored;
-      if (stored != path)
-        throw std::invalid_argument("no such literal path in image: " + path);
-      if (mode == "children" && !found->inode().is_directory())
-        throw std::invalid_argument("not a directory in image: " + path);
-      nlohmann::json entries = nlohmann::json::array();
-      auto append = [&](auto const &entry, std::string const &entryPath) {
-        entries.push_back(imageEntry(fs, entry, entryPath));
-      };
-      std::function<void(dwarfs::reader::dir_entry_view const &,
-                         std::string const &, bool)> children;
-      children = [&](auto const &entry, std::string const &parent, bool recursive) {
-        auto directory = fs.opendir(entry.inode());
-        if (!directory) return;
-        // Offsets zero and one are synthetic dot entries, not stored children.
-        for (size_t offset = 2; auto child = fs.readdir(*directory, offset); ++offset) {
-          auto name = child->name();
-          if (name.empty() || name == "." || name == ".." ||
-              name.find('/') != std::string::npos || name.find('\0') != std::string::npos)
-            throw std::invalid_argument("unsafe entry name in image");
-          auto childPath = parent + (parent == "/" ? "" : "/") + name;
-          append(*child, childPath);
-          if (recursive && child->inode().is_directory()) children(*child, childPath, true);
-        }
-      };
-      if (mode != "children") append(*found, path);
-      if (mode != "entry") children(*found, path, mode == "subtree");
-      std::sort(entries.begin(), entries.end(), [](auto const &a, auto const &b) {
-        return a["path"] < b["path"];
-      });
-      std::cout << nlohmann::json({{"entries", std::move(entries)}}).dump() << '\n';
+      std::cout << listImage(fs, argv[3], argv[4]).dump() << '\n';
     } else if (command == "find") {
       size_t offset{};
       std::string_view type = "all";

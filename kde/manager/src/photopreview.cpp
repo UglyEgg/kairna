@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "photopreview.h"
 #include "identityprobe.h"
-#include "previewreader.h"
+#include "readersession.h"
 #include <QBuffer>
 #include <QElapsedTimer>
 #include "dwarfsctljob.h"
@@ -221,8 +221,8 @@ private:
         });
     }
 
-    PreviewReader m_reader;
-    bool m_direct = qEnvironmentVariableIntValue("DWARFSCTL_PREVIEW_SESSION") == 1;
+    ReaderSession m_reader;
+    bool m_direct = ReaderSession::enabled() || qEnvironmentVariableIntValue("DWARFSCTL_PREVIEW_SESSION") == 1;
     quint64 m_generation = 0;
     QElapsedTimer m_latency;
 
@@ -244,9 +244,9 @@ private:
         if (m_direct) {
             const int index = m_requested;
             m_reader.read(m_image, m_photos.at(index), m_isText ? maxTextBytes : maxFileBytes,
-                          [this, index, generation = m_generation](PreviewReader::Status status, QByteArray data) {
+                          [this, index, generation = m_generation](ReaderSession::Status status, QByteArray data) {
                 if (m_closed) return;
-                if (status == PreviewReader::Status::Failed) {
+                if (status == ReaderSession::Status::Failed) {
                     trace("fallback");
                     m_direct = false;
                 }
@@ -255,7 +255,7 @@ private:
                     return;
                 }
                 trace("session-read");
-                if (status == PreviewReader::Status::Unavailable) {
+                if (status == ReaderSession::Status::Unavailable) {
                     showReadError();
                     return;
                 }
