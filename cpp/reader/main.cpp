@@ -5,6 +5,7 @@
 #include <dwarfs/logger.h>
 #include <dwarfs/os_access_generic.h>
 #include <dwarfs/reader/filesystem_v2.h>
+#include <dwarfs/reader/filesystem_options.h>
 #include <dwarfs/reader/fsinfo_options.h>
 #include <dwarfs/tool/main_adapter.h>
 #include <dwarfs/utility/filesystem_extractor.h>
@@ -13,6 +14,7 @@
 #include <QString>
 #include <QStringDecoder>
 
+#include "compare.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -84,7 +86,7 @@ nlohmann::json findInImage(dwarfs::reader::filesystem_v2 const &fs,
 }
 } // namespace
 
-// Private, positional protocol. stdout is JSON for inspect/ls/find/version and raw
+// Private, positional protocol. stdout is JSON for inspect/ls/find/compare/version and raw
 // bytes for cat; all diagnostics go to stderr. The public C++ CLI owns argument
 // validation, stable envelopes, locking and atomic destination publication.
 int main(int argc, char **argv) {
@@ -110,6 +112,32 @@ int main(int argc, char **argv) {
                 << '.' << DWARFS_VERSION_MINOR << '.' << DWARFS_VERSION_PATCH
                 << "\"}\n";
       return 0;
+    }
+    if (argc >= 2 && std::string_view(argv[1]) == "compare") {
+      if (argc != 6)
+        throw std::invalid_argument("expected two images, quick|content and offset");
+      std::string_view mode(argv[4]), raw(argv[5]);
+      size_t offset = 0;
+      auto end = raw.data() + raw.size();
+      auto result = std::from_chars(raw.data(), end, offset);
+      if ((mode != "quick" && mode != "content") ||
+          result.ec != std::errc() || result.ptr != end)
+        throw std::invalid_argument("invalid comparison mode or offset");
+      auto a = comparison::identity(argv[2]), b = comparison::identity(argv[3]);
+      dwarfs::os_access_generic os;
+      dwarfs::stream_logger logger(std::cerr, os);
+      // Two live images would otherwise each reserve a full reader cache and
+      // start a machine-sized worker pool for a sequential comparison.
+      dwarfs::reader::filesystem_options options;
+      options.block_cache.max_bytes = 32U << 20;
+      options.block_cache.num_workers = 2;
+      comparison::Filesystem left(logger, os, argv[2], options);
+      comparison::Filesystem right(logger, os, argv[3], options);
+      auto output = comparison::compare(left, right, mode == "content", offset).dump();
+      if (a != comparison::identity(argv[2]) || b != comparison::identity(argv[3]))
+        throw std::runtime_error("image changed during comparison");
+      std::cout << output << std::endl;
+      return std::cout ? 0 : 9;
     }
     if (argc < 3)
       throw std::invalid_argument(
