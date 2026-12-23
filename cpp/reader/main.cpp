@@ -26,6 +26,62 @@
 #include <vector>
 
 namespace {
+// Internal protocol. A single image stays open for this process's lifetime.
+// Each line requests one bounded member. A reply is "id length\n" followed
+// by exactly length bytes, or "id -1\n" for an unavailable member.
+int previewSession(char const *image) {
+  auto const original = comparison::identity(image);
+  dwarfs::os_access_generic os;
+  dwarfs::stream_logger logger(std::cerr, os);
+  dwarfs::reader::filesystem_options options;
+  options.block_cache.max_bytes = 32U << 20;
+  options.block_cache.num_workers = 2;
+  comparison::Filesystem fs(logger, os, image, options);
+  std::array<char, 65537> frame;
+  uint64_t previous = 0;
+  while (std::cin.getline(frame.data(), frame.size())) {
+    auto request = nlohmann::json::parse(frame.data(), frame.data() + std::cin.gcount() - 1);
+    if (!request.is_array() || request.size() != 3 ||
+        !request[0].is_number_unsigned() || !request[1].is_number_unsigned() ||
+        !request[2].is_string())
+      return 4;
+    auto id = request[0].get<uint64_t>();
+    auto limit = request[1].get<uint64_t>();
+    auto path = request[2].get<std::string>();
+    if (id <= previous || limit == 0 || limit > (32U << 20) ||
+        !path.starts_with('/') || path.find('\0') != std::string::npos ||
+        path.find("//") != std::string::npos)
+      return 4;
+    previous = id;
+    for (auto const &part : std::filesystem::path(path))
+      if (part == "." || part == "..") return 4;
+    if (original != comparison::identity(image)) return 9;
+    auto entry = fs.find(path);
+    if (!entry || !entry->inode().is_regular_file() ||
+        static_cast<uint64_t>(fs.getattr(entry->inode()).size()) > limit) {
+      std::cout << id << " -1" << std::endl;
+      continue;
+    }
+    auto inode = entry->inode();
+    auto size = fs.getattr(inode).size();
+    if (size < 0 || static_cast<uint64_t>(size) > limit) return 9;
+    std::cout << id << ' ' << size << '\n';
+    std::array<char, 128 * 1024> buffer;
+    for (dwarfs::file_off_t pos = 0; pos < size;) {
+      auto n = fs.read(inode.inode_num(), buffer.data(),
+                       std::min<uint64_t>(buffer.size(), size - pos), pos);
+      if (n <= 0) return 9;
+      std::cout.write(buffer.data(), n);
+      if (!std::cout) return 9;
+      pos += n;
+    }
+    if (original != comparison::identity(image)) return 9;
+    std::cout.flush();
+    if (!std::cout) return 9;
+  }
+  return std::cin.eof() && !std::cin.gcount() ? 0 : 4;
+}
+
 nlohmann::json imageEntry(dwarfs::reader::filesystem_v2 const &fs,
                           dwarfs::reader::dir_entry_view const &entry,
                           std::string const &path) {
@@ -91,6 +147,8 @@ nlohmann::json findInImage(dwarfs::reader::filesystem_v2 const &fs,
 // validation, stable envelopes, locking and atomic destination publication.
 int main(int argc, char **argv) {
   try {
+    if (argc == 3 && std::string_view(argv[1]) == "preview-session-v1")
+      return previewSession(argv[2]);
     if (argc >= 2) {
       using namespace dwarfs::tool;
       std::string_view op(argv[1]);

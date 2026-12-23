@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "photopreview.h"
 #include "identityprobe.h"
+#include "previewreader.h"
+#include <QBuffer>
+#include <QElapsedTimer>
 #include "dwarfsctljob.h"
 
 #include <KLocalizedString>
@@ -62,9 +65,8 @@ struct DecodedPhoto {
     QString text = {};
 };
 
-DecodedPhoto decodePhoto(const QString &file)
+DecodedPhoto decodePhoto(QIODevice &input)
 {
-    QFile input(file);
     if (!input.open(QIODevice::ReadOnly))
         return {{}, {}, i18n("This photo could not be read.")};
     const auto header = input.peek(12);
@@ -89,12 +91,11 @@ DecodedPhoto decodePhoto(const QString &file)
     return {std::move(image), (transform & QImageIOHandler::TransformationRotate90) ? size.transposed() : size, {}};
 }
 
-DecodedPhoto decodeText(const QString &file)
+DecodedPhoto decodeText(QIODevice &input)
 {
-    QFile input(file);
     if (!input.open(QIODevice::ReadOnly)) return {{}, {}, i18n("Could not read this text file.")};
     const auto bytes = input.read(maxTextBytes + 1);
-    if (input.error() != QFile::NoError || bytes.size() > maxTextBytes)
+    if (bytes.size() > maxTextBytes || !input.atEnd())
         return {{}, {}, i18n("Text preview supports files up to 256 KiB.")};
     QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
     const QString text = utf8(bytes);
@@ -174,6 +175,7 @@ private:
     {
         if (m_closed) return;
         m_closed = true;
+        m_reader.close();
         if (m_job) m_job->kill(KJob::Quietly);
         if (m_decode) m_decode->cancel();
     }
@@ -181,6 +183,8 @@ private:
     void select(int index)
     {
         if (index < 0 || index >= m_photos.size() || index == m_requested) return;
+        ++m_generation;
+        m_latency.start();
         m_requested = index;
         m_name->setText(QFileInfo(m_photos.at(index)).fileName());
         m_previous->setEnabled(index > 0);
@@ -190,8 +194,9 @@ private:
         if (m_text) { m_text->clear(); m_text->hide(); }
         m_view->show();
         m_view->setText(m_isText ? i18n("Loading text…") : i18n("Loading photo…"));
+        m_reader.supersede();
         if (m_job) m_job->kill(KJob::EmitResult);
-        if (!m_job && !m_decode) load();
+        if (!m_job && !m_decode && !m_reader.busy()) load();
     }
 
     void checkImage(int index, std::function<void()> ready, bool reload = true)
@@ -216,6 +221,17 @@ private:
         });
     }
 
+    PreviewReader m_reader;
+    bool m_direct = qEnvironmentVariableIntValue("DWARFSCTL_PREVIEW_SESSION") == 1;
+    quint64 m_generation = 0;
+    QElapsedTimer m_latency;
+
+    void trace(const char *phase)
+    {
+        if (qEnvironmentVariableIntValue("DWARFSCTL_PREVIEW_TIMING") == 1)
+            qInfo() << "preview-us" << m_generation << phase << m_latency.nsecsElapsed() / 1000;
+    }
+
     bool m_checking = false;
     void load()
     {
@@ -224,6 +240,31 @@ private:
 
     void readFile()
     {
+        trace("identity");
+        if (m_direct) {
+            const int index = m_requested;
+            m_reader.read(m_image, m_photos.at(index), m_isText ? maxTextBytes : maxFileBytes,
+                          [this, index, generation = m_generation](PreviewReader::Status status, QByteArray data) {
+                if (m_closed) return;
+                if (status == PreviewReader::Status::Failed) {
+                    trace("fallback");
+                    m_direct = false;
+                }
+                if (!m_direct || generation != m_generation) {
+                    load();
+                    return;
+                }
+                trace("session-read");
+                if (status == PreviewReader::Status::Unavailable) {
+                    showReadError();
+                    return;
+                }
+                checkImage(index, [this, index, data = std::move(data)] {
+                    decode(index, {}, {}, data);
+                });
+            });
+            return;
+        }
         auto temp = std::make_shared<QTemporaryDir>();
         if (!temp->isValid()) {
             m_view->setText(i18n("Could not create temporary storage for the preview."));
@@ -249,17 +290,24 @@ private:
                 return;
             }
             if (job->error()) {
-                m_view->setText(m_isText ? i18n("Could not read this file. Text preview supports up to 256 KiB.")
-                                         : i18n("This photo could not be read. Preview supports files up to 32 MiB."));
+                showReadError();
                 return;
             }
+            trace("read");
             checkImage(index, [this, index, file, temp] { decode(index, file, temp); });
         });
         job->start();
     }
 
-    void decode(int index, const QString &file, const std::shared_ptr<QTemporaryDir> &temp)
+    void showReadError()
     {
+        m_view->setText(m_isText ? i18n("Could not read this file. Text preview supports up to 256 KiB.")
+                                 : i18n("This photo could not be read. Preview supports files up to 32 MiB."));
+    }
+
+    void decode(int index, const QString &file, const std::shared_ptr<QTemporaryDir> &temp, QByteArray data = {})
+    {
+        trace("decode-start");
         static QThreadPool pool;
         pool.setMaxThreadCount(1);
         m_decode = new QFutureWatcher<DecodedPhoto>(this);
@@ -272,9 +320,24 @@ private:
                 load();
                 return;
             }
-            checkImage(index, [this, photo = watcher->result()] { display(photo); });
+            trace("decoded");
+            checkImage(index, [this, photo = watcher->result()] {
+                trace("validated");
+                display(photo);
+                trace("display");
+            });
         });
-        m_decode->setFuture(QtConcurrent::run(&pool, [file, temp, text = m_isText] { return text ? decodeText(file) : decodePhoto(file); }));
+        m_decode->setFuture(QtConcurrent::run(&pool, [file, temp, data = std::move(data), text = m_isText]() mutable {
+            if (temp) {
+                QFile input(file);
+                auto result = text ? decodeText(input) : decodePhoto(input);
+                if (text && input.error() != QFile::NoError)
+                    return DecodedPhoto{{}, {}, i18n("Could not read this text file.")};
+                return result;
+            }
+            QBuffer input(&data);
+            return text ? decodeText(input) : decodePhoto(input);
+        }));
     }
 
     void display(DecodedPhoto photo)
