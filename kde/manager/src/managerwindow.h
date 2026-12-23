@@ -14,6 +14,7 @@
 #include <functional>
 
 
+namespace dwarfsctl_kde { class IntegritySummary; }
 class QAction;
 class CompressionOverviewWidget;
 class ContentRingsWidget;
@@ -123,6 +124,7 @@ private:
     QAction *m_findAction = nullptr;
     QAction *m_extractSelectedAction = nullptr;
     QAction *m_compareAction = nullptr;
+    dwarfsctl_kde::IntegritySummary *m_integrity = nullptr;
     QAction *m_verifyAction = nullptr;
     QAction *m_checksumAction = nullptr;
     QAction *m_forgetAction = nullptr;

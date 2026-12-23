@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "managerwindow.h"
+#include "integritysummary.h"
 #include "operation.h"
 
 #include "builddialog.h"
@@ -472,6 +473,8 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     form->addRow(i18n("DwarFS format:"), m_format);
     form->addRow(i18n("Created:"), m_created);
     form->addRow(i18n("Created by:"), m_createdBy);
+    m_integrity = new dwarfsctl_kde::IntegritySummary(overviewPage, m_verifyAction);
+    form->addRow(i18n("Integrity:"), m_integrity);
     overviewLayout->addLayout(form);
     overviewLayout->addStretch(1);
     auto *overviewScroll = new QScrollArea(m_imageViews);
@@ -698,7 +701,7 @@ void DwarfsManagerWindow::runHistoryWork(std::function<bool()> change,
         m_historyReady = true;
         if (completed) completed(result->ok);
         if (changed) refreshImages();
-        else updateActions();
+        else { updateActions(); m_integrity->setImage(currentImage()); }
         const auto requested = std::exchange(m_pendingHistorySelection, QString{});
         if (!requested.isEmpty()) addImage(requested);
         startPendingHistoryWork();
@@ -886,6 +889,7 @@ void DwarfsManagerWindow::showImageContextMenu(const QPoint &position)
 void DwarfsManagerWindow::selectionChanged()
 {
     const QString path = currentImage();
+    m_integrity->setImage(path);
     if (m_readIntentPath != path) {
         m_statusRetry->cancel();
         m_usageRetry->cancel();
@@ -1416,6 +1420,7 @@ void DwarfsManagerWindow::verifyImage()
     if (!m_verifyAction->isEnabled()) return;
     dwarfsplugin::IntegrityCheckDialog dialog(currentImage(), this);
     dialog.exec();
+    m_integrity->setImage(currentImage());
 }
 
 void DwarfsManagerWindow::checksums()

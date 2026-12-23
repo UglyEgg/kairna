@@ -112,6 +112,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     m_rememberDestination->setToolTip(i18n("Use the last folder chosen in Dolphin or DwarFS Utility. Turn off to forget it."));
     generalForm->addRow(QString(), m_rememberDestination);
     m_recentLimit = new QSpinBox(general);
+    m_recentLimit->setToolTip(i18n("Turning this off also clears integrity check history."));
     m_recentLimit->setRange(0, 9);
     m_recentLimit->setSpecialValueText(i18n("Off"));
     m_recentLimit->setSuffix(i18n(" images"));

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <QDir>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QUuid>
 #include <QElapsedTimer>
 #include <QThread>
 #include <QFileInfo>
@@ -29,6 +32,8 @@ inline QString canonicalImagePath(const QString &path)
 }
 using ImagePathResolver = std::function<QString(const QString &)>;
 namespace image_history_detail {
+inline constexpr auto checksKey = "recent/integrity-v1";
+inline constexpr auto generationKey = "recent/history-generation";
 inline constexpr auto imagesKey = "recent/images";
 inline constexpr auto limitKey = "recent/limit";
 inline constexpr auto migratedKey = "recent/manager-migrated-v1";
@@ -185,6 +190,17 @@ inline bool edit(const std::function<void(SettingsValues &)> &change, bool disca
     writeImages(settings, normalized(discardLegacy ? QStringList{} : images, limit(settings), migrated ? ImagePathResolver{} : resolve));
     change(settings);
     writeImages(settings, normalized(settings.value(QLatin1String(imagesKey)).toStringList(), limit(settings)));
+    // Prune check records in the same transaction as forgetting or evicting images.
+    const auto retained = settings.value(QLatin1String(imagesKey)).toStringList();
+    auto checks = QJsonDocument::fromJson(settings.value(QLatin1String(checksKey)).toByteArray()).object();
+    for (const auto &path : checks.keys())
+        if (!retained.contains(path)) checks.remove(path);
+    if (checks.isEmpty()) settings.remove(QLatin1String(checksKey));
+    else settings.setValue(QLatin1String(checksKey), QJsonDocument(checks).toJson(QJsonDocument::Compact));
+    // An explicit privacy change invalidates pending writes. Ordinary MRU
+    // churn must not discard results from another concurrent check.
+    if (discardLegacy || !limit(settings) || (newLimit >= 0 && images.size() > retained.size()))
+        settings.setValue(QLatin1String(generationKey), QUuid::createUuid().toString());
     if (!fresh.write(settings)) return false;
     // Commit list/marker first: failed legacy cleanup cannot resurrect history.
     // Malformed unrelated preferences stay byte-for-byte untouched after migration.
@@ -265,6 +281,7 @@ inline bool forgetImage(const QString &path)
     if (image.isEmpty()) return false;
     return image_history_detail::edit([&](image_history_detail::SettingsValues &settings) {
         auto images = image_history_detail::normalized(settings.value(QLatin1String(image_history_detail::imagesKey)).toStringList(), 9);
+        settings.setValue(QLatin1String(image_history_detail::generationKey), QUuid::createUuid().toString());
         images.removeAll(image);
         image_history_detail::writeImages(settings, images);
     });
@@ -279,6 +296,7 @@ inline bool replaceRecentImage(const QString &oldPath, const QString &newPath)
     if (oldImage.isEmpty() || newImage.isEmpty()) return false;
     return image_history_detail::edit([&](image_history_detail::SettingsValues &settings) {
         auto images = image_history_detail::normalized(settings.value(QLatin1String(image_history_detail::imagesKey)).toStringList(), 9);
+        settings.setValue(QLatin1String(image_history_detail::generationKey), QUuid::createUuid().toString());
         for (auto &image : images) if (image == oldImage) image = newImage;
         image_history_detail::writeImages(settings, images);
     });

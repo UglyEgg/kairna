@@ -170,7 +170,11 @@ compressed sizes; Files supports browsing and selective extraction; Size Map
 shows a bounded visual map of the image hierarchy.
 
 Utility and the tray share recent-image history and its limit in Settings.
-Turning history off keeps currently open images usable. Unavailable images stay
+Utility’s Overview and Dolphin Properties show the latest integrity check.
+**View History…** in Overview shows up to five completed checks and the last
+interrupted attempt. A check tests for damage, not who created the image.
+Forgetting an image also removes its checks. Turning history off clears these
+records and keeps currently open images usable. Unavailable images stay
 in the list with **Locate Image…**; **Show Image in Folder** reveals the source
 file. Removing entries or clearing history never deletes images or unmounts
 volumes.
