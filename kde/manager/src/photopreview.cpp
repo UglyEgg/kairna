@@ -222,7 +222,7 @@ private:
     }
 
     ReaderSession m_reader;
-    bool m_direct = ReaderSession::enabled() || qEnvironmentVariableIntValue("DWARFSCTL_PREVIEW_SESSION") == 1;
+    bool m_direct = ReaderSession::enabled();
     quint64 m_generation = 0;
     QElapsedTimer m_latency;
 

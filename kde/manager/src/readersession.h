@@ -21,7 +21,7 @@ public:
     enum class Status { Ready, Unavailable, Failed, Superseded };
     using Completion = std::function<void(Status, QByteArray)>;
 
-    static bool enabled() { return qEnvironmentVariableIntValue("DWARFSCTL_READER_SESSION") == 1; }
+    static bool enabled() { return qEnvironmentVariable("DWARFSCTL_READER_SESSION", QStringLiteral("1")) == QStringLiteral("1"); }
 
     ReaderSession()
     {
