@@ -1,5 +1,5 @@
 [Thumbnailer Entry]
 Type=Service
-MimeType=application/x-dwarfs;
+MimeType=application/x-dwarfs;application/vnd.squashfs;
 Exec=kairna-thumbnailer %i %o %s
-Name=DwarFS Thumbnailer
+Name=Kairna Thumbnailer

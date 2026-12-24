@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <QFormLayout>
 #include "fileidentity.h"
 #include "kairnajson.h"
 #include "kairnamodel.h"
@@ -101,7 +102,7 @@ private:
     QLabel *m_sidebarSummary = nullptr;
     ElidingLabel *m_name = nullptr;
     ElidingLabel *m_path = nullptr;
-    int m_previousView = -1;
+    QFormLayout *m_overviewForm = nullptr;
     QLabel *m_imageIcon = nullptr;
     QLabel *m_stateIcon = nullptr;
     QLabel *m_state = nullptr;

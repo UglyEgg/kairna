@@ -3,6 +3,7 @@
 
 #include "integritysummary.h"
 #include "dwarfspropertiesplugin.h"
+#include "../../../cpp/reader/imageformat.h"
 
 #include "kairnajob.h"
 #include "backendquery.h"
@@ -259,7 +260,7 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
         return;
     }
     const QString imagePath = url.toLocalFile();
-    if (!imagePath.endsWith(QStringLiteral(".dwarfs"), Qt::CaseInsensitive)) {
+    if (!isBrowsableImage(imagePath)) {
         return;
     }
 
@@ -293,9 +294,12 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
     form->addRow(i18n("Image created:"), v->created);
     form->addRow(i18n("Created by:"), v->createdBy);
     form->addRow(i18n("Format:"), v->formatVersion);
-    auto *integrity = new kairna_kde::IntegritySummary(page);
-    form->addRow(i18n("Integrity:"), integrity);
-    integrity->setImage(imagePath);
+    if (imageCapabilities(imagePath).integrityCheck) {
+        auto *integrity = new kairna_kde::IntegritySummary(page);
+        form->addRow(i18n("Integrity:"), integrity);
+        integrity->setImage(imagePath);
+    }
+    form->setRowVisible(v->createdBy, !isSquashImage(imagePath));
     layout->addWidget(detailsBox);
 
     auto *mountBox = new QGroupBox(i18n("Mounted volume"), page);
@@ -363,13 +367,13 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
         details.exec();
     });
 
-    dialog->addPage(page, i18n("DwarFS Image"));
+    dialog->addPage(page, isSquashImage(imagePath) ? i18n("SquashFS Image") : i18n("DwarFS Image"));
 
     // Reading the full DwarFS metadata can take noticeable time for a large
     // image. Populate the page asynchronously and keep mount controls usable
     // while it is loading.
     runJob(page,
-           i18n("Read DwarFS Metadata"),
+           i18n("Read Image Metadata"),
            {QStringLiteral("status"), imagePath},
            [imagePath, v](const Envelope &richEnvelope) {
         Envelope combined = richEnvelope;

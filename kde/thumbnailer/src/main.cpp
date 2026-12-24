@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "thumbnailrender.h"
+#include "../../../cpp/reader/imageformat.h"
 #include <QGuiApplication>
 
 int main(int argc, char **argv) {
@@ -20,7 +21,7 @@ int main(int argc, char **argv) {
         return 2;
     }
 
-    const QImage img = renderDwarfsThumbnail(sizePx);
+    const QImage img = renderImageThumbnail(sizePx, isSquashImage(a.at(1)));
     if (!img.save(outPath, "PNG")) {
         return 1;
     }

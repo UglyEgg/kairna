@@ -24,6 +24,7 @@
 
 #include <KFileItemListProperties>
 #include <KJobWidgets>
+#include <KIO/CommandLauncherJob>
 #include <KPluginFactory>
 #include <KLocalizedString>
 
@@ -611,6 +612,16 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     menu->addAction(unmountAction);
     menu->addAction(mountAction);
 
+    auto *browse = menu->addAction(QIcon::fromTheme(QStringLiteral("folder-open")), i18n("Browse Without Mounting"));
+    QObject::connect(browse, &QAction::triggered, parentWidget, [parentWidget, imagePath] {
+        QUrl url;
+        url.setScheme(QStringLiteral("dwarfs"));
+        url.setPath(imagePath, QUrl::DecodedMode);
+        auto *job = new KIO::CommandLauncherJob(QStringLiteral("dolphin"), QStringList{url.toString(QUrl::FullyEncoded)});
+        job->setDesktopName(QStringLiteral("org.kde.dolphin"));
+        KJobWidgets::setWindow(job, parentWidget);
+        job->start();
+    });
     menu->addAction(extractAction);
     menu->addSeparator();
     if (imageCapabilities(imagePath).integrityCheck) menu->addAction(checkAction);

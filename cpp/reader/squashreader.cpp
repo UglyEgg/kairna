@@ -32,6 +32,7 @@
 #include <vector>
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <charconv>
 #include <iostream>
 
@@ -197,6 +198,14 @@ public:
     dirs.reset(sqfs_dir_reader_create(&super, codec.get(), file.get(), 0));
     if (!dirs) throw std::runtime_error("Cannot open SquashFS directories");
   }
+  Json metadata() const {
+    return {{"format", "SquashFS"},
+            {"version", {{"major", super.version_major}, {"minor", super.version_minor}}},
+            {"block_size", super.block_size}, {"inode_count", super.inode_count},
+            {"created_on", QDateTime::fromSecsSinceEpoch(super.modification_time).toUTC()
+                               .toString(Qt::ISODate).toStdString()}};
+  }
+
   Json entry(std::string const &path) const {
     auto node = lookup(path);
     if (!node) throw std::invalid_argument("Image entry not found");
@@ -516,6 +525,8 @@ void squashCommand(char **argv, int argc) {
   } else {
     const bool checksum = command == "squash-checksums";
     const bool inspect = command == "inspect";
+    const bool status = command == "squash-status";
+    uint64_t files = 0, directories = 0, bytes = 0;
     const std::string_view algo = checksum ? argv[3] : "";
     if (checksum && algo != "sha256" && algo != "sha512")
       throw std::invalid_argument("Unsupported SquashFS checksum");
@@ -531,7 +542,15 @@ void squashCommand(char **argv, int argc) {
       if (depth > 256) throw std::length_error("SquashFS tree too deep");
       auto name = row.at("path").get<std::string>();
       const bool dir = row.at("is_dir").get<bool>();
-      if (checksum && !row.at("size").is_null()) {
+      if (status) {
+        if (dir && depth) ++directories;
+        if (!row.at("size").is_null()) {
+          const auto size = row.at("size").get<uint64_t>();
+          if (size > INT64_MAX - bytes) throw std::overflow_error("Image size exceeds reporting limit");
+          bytes += size;
+          ++files;
+        }
+      } else if (checksum && !row.at("size").is_null()) {
         QCryptographicHash hash(algo == "sha256" ? QCryptographicHash::Sha256 : QCryptographicHash::Sha512);
         stream(name, UINT64_MAX, &hash);
         // GNU checksum lists escape unusual filenames and prefix the digest.
@@ -563,7 +582,13 @@ void squashCommand(char **argv, int argc) {
       if (inspect) row["inodes"] = std::move(children);
     };
     visit(visit, root, 0);
-    if (inspect) std::cout << Json{{"format", "SquashFS"}, {"root", std::move(root)}}.dump() << '\n';
+    if (status) {
+      auto summary = reader.metadata();
+      summary["original_filesystem_size"] = bytes;
+      summary["file_count"] = files;
+      summary["directory_count"] = directories;
+      std::cout << summary.dump() << '\n';
+    } else if (inspect) std::cout << Json{{"format", "SquashFS"}, {"root", std::move(root)}}.dump() << '\n';
     else if (!checksum) {
       std::sort(rows.begin(), rows.end(), [](Json const &a, Json const &b) { return a.at("path") < b.at("path"); });
       std::cout << Json{{"entries", std::move(rows)}}.dump() << '\n';

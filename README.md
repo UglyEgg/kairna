@@ -11,8 +11,8 @@
 </p>
 
 Kairna is a filesystem image manager for KDE Plasma, based on DwarFSctl
-1.5.0. With DwarFS images you can browse files, preview
-photos and text, compare images, or extract a selection without mounting.
+1.5.0. Browse DwarFS and SquashFS images, preview photos and text,
+or extract a selection without mounting.
 The native installation can also mount images read-only.
 
 To create a SquashFS image, right-click a folder in Dolphin and choose
@@ -61,9 +61,10 @@ SquashFS mounts are read-only. Programs cannot run directly from the
 volume. Absolute symbolic links and links containing `..` cannot be
 followed. Device files and other special files cannot be opened.
 
-For DwarFS, the same tools are available directly in Dolphin, with file previews, an image
-Properties page and mounted volumes in Places. A Plasma tray application gives
-you quick access to mounted images and shared settings.
+In Dolphin, right-click either format and choose **Browse Without Mounting**
+to open it as a read-only folder. **Properties** shows the image format,
+contents, storage savings and mount state. The Plasma tray gives you quick
+access to mounted images and shared settings.
 
 The application ships the DwarFS engine it was tested with, so installation
 does not require separate DwarFS command-line tools.
@@ -75,6 +76,11 @@ does not require separate DwarFS command-line tools.
 
 Manage images in a standalone workspace, using the same engine and settings as
 the Dolphin integration. Open **Kairna** from your application launcher.
+
+**Overview** shows image statistics. **Size Map** shows how much space the
+contents occupy before compression. In the native app, drag items from
+**Files** into Dolphin to copy them, or right-click a file and choose
+**Open in Default App**.
 
 Use **Files** to browse folders without mounting the image. Select files or
 folders, then choose **Extract Selected…**. Choose **Extract All…** for the whole
@@ -91,7 +97,7 @@ Press **Ctrl+F** to search filenames throughout the image. Filter by files
 or folders and use **Next** and **Previous** to browse results in pages
 of up to 500 matches. Select a result to reveal it in its folder or extract it.
 
-Choose **Image → Compare With…** in Kairna, or select two local images in
+For DwarFS, choose **Image → Compare With…** in Kairna, or select two local DwarFS images in
 Dolphin and choose **Compare DwarFS Images…**. Added and removed items are
 relative to the first image. The first pass compares file information.
 Choose **Verify Contents** to detect edits that leave file sizes and dates

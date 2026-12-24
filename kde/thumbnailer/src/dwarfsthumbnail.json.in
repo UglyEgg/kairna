@@ -2,7 +2,7 @@
     "CacheThumbnail": true,
     "ThumbnailerVersion": 1,
     "KPlugin": {
-        "Name": "DwarFS Images",
-        "MimeTypes": ["application/x-dwarfs", "application/x-dwarfs-image"]
+        "Name": "Kairna Filesystem Images",
+        "MimeTypes": ["application/x-dwarfs", "application/x-dwarfs-image", "application/vnd.squashfs"]
     }
 }

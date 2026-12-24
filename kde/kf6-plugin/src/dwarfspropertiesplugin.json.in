@@ -1,13 +1,13 @@
 {
   "KPlugin": {
-    "Name": "DwarFS Properties",
-    "Description": "Properties for DwarFS images",
+    "Name": "Kairna Properties",
+    "Description": "Properties for DwarFS and SquashFS images",
     "Version": "@KAIRNA_DOLPHIN_VERSION@",
     "License": "GPL-3.0-or-later",
     "EnabledByDefault": true,
     "Icon": "application-x-dwarfs",
-    "MimeTypes": ["application/x-dwarfs", "application/x-dwarfs-image"]
+    "MimeTypes": ["application/x-dwarfs", "application/x-dwarfs-image", "application/vnd.squashfs"]
   },
-  "MimeType": "application/x-dwarfs;application/x-dwarfs-image",
+  "MimeType": "application/x-dwarfs;application/x-dwarfs-image;application/vnd.squashfs",
   "X-KDE-Protocols": ["file"]
 }

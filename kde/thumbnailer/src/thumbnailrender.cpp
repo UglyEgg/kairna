@@ -5,9 +5,13 @@
 #include <QPainter>
 #include <QSvgRenderer>
 
-QImage renderDwarfsThumbnail(int sizePx)
+QImage renderImageThumbnail(int sizePx, bool squash)
 {
-    const auto icon = sizePx <= 16 ? QStringLiteral(":/kairna/mime/application-x-dwarfs-16.svg")
+    const auto icon = squash
+        ? (sizePx <= 16 ? QStringLiteral(":/kairna/mime/application-vnd.squashfs-16.svg")
+          : sizePx <= 24 ? QStringLiteral(":/kairna/mime/application-vnd.squashfs-22.svg")
+                         : QStringLiteral(":/kairna/mime/application-vnd.squashfs.svg"))
+        : sizePx <= 16 ? QStringLiteral(":/kairna/mime/application-x-dwarfs-16.svg")
                     : sizePx <= 24 ? QStringLiteral(":/kairna/mime/application-x-dwarfs-22.svg")
                                    : QStringLiteral(":/kairna/mime/application-x-dwarfs.svg");
     QSvgRenderer renderer(icon);

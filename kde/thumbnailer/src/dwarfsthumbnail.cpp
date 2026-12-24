@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "thumbnailrender.h"
+#include "../../../cpp/reader/imageformat.h"
 #include <KIO/ThumbnailCreator>
 #include <KPluginFactory>
 #include <QUrl>
@@ -22,7 +23,7 @@ public:
         // image. Render the shared, deterministic artwork directly in KIO's
         // thumbnail worker; transient mount state cannot live in its cache.
         const int size = qMin(4096, qMin(target.width(), target.height()));
-        const QImage image = renderDwarfsThumbnail(size);
+        const QImage image = renderImageThumbnail(size, isSquashImage(request.url().toLocalFile()));
         return image.isNull() ? KIO::ThumbnailResult::fail() : KIO::ThumbnailResult::pass(image);
     }
 };

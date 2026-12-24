@@ -4,6 +4,11 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 ## Unreleased
 
+- Show SquashFS statistics in Overview, Size Map and Dolphin Properties.
+- Browse unmounted SquashFS images in Dolphin, drag files out of Kairna
+  and open them in their default applications on native KDE installations.
+- Display format-specific thumbnails for DwarFS and SquashFS images.
+
 - Browse SquashFS with the CLI using ls, find, peek, usage and cat.
 - Export SHA-256 and SHA-512 checksums for SquashFS files.
 - Create SquashFS images with Zstandard, gzip, XZ or LZ4 in Dolphin or Kairna,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "../reader/imageformat.h"
 #include "core.h"
 #include <QDBusConnection>
 #include <QDBusError>
@@ -192,6 +193,12 @@ J diagnostics(Input const &in, Config const &) {
     }
   } catch (std::exception const &error) {
     details["mount_error"] = {{"message", error.what()}};
+  }
+  if (isSquashImage(qs(image.string()))) {
+    auto result = engine("squash-status", {image.string()});
+    require_success(result);
+    details["metadata"] = J::parse(result.out.toStdString());
+    return details;
   }
   auto r = engine("dwarfsck",
                   {"--no-check", "--detail=7", "--json", "-i", image.string()});

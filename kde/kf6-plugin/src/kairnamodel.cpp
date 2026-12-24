@@ -106,10 +106,13 @@ DecodeResult decodeStatus(const Envelope &env, StatusDetails *out)
         }
     }
 
-    const QJsonValue metadataValue = toolPayload.value(QStringLiteral("json"));
+    const QJsonValue metadataValue = env.details.contains(QStringLiteral("metadata"))
+        ? env.details.value(QStringLiteral("metadata")) : toolPayload.value(QStringLiteral("json"));
     if (metadataValue.isObject()) {
         const QJsonObject metadata = metadataValue.toObject();
         out->image_metadata_present = true;
+        out->file_count = metadata.value(QStringLiteral("file_count")).toInteger(-1);
+        out->directory_count = metadata.value(QStringLiteral("directory_count")).toInteger(-1);
         out->created_by = metadata.value(QStringLiteral("created_by")).toString();
         out->created_on = metadata.value(QStringLiteral("created_on")).toString();
         out->inode_count = static_cast<qint64>(metadata.value(QStringLiteral("inode_count")).toDouble(-1));
@@ -125,6 +128,8 @@ DecodeResult decodeStatus(const Envelope &env, StatusDetails *out)
             const int header = version.value(QStringLiteral("header")).toInt(-1);
             if (major >= 0 && minor >= 0) {
                 out->format_version = QStringLiteral("%1.%2").arg(major).arg(minor);
+                if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("SquashFS"))
+                    out->format_version.prepend(QStringLiteral("SquashFS "));
                 if (header >= 0) {
                     out->format_version += QStringLiteral(" (header %1)").arg(header);
                 }

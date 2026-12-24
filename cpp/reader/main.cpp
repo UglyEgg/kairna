@@ -277,7 +277,8 @@ static nlohmann::json squashBuildSummary(char const *path) {
 
 int main(int argc, char **argv) {
   try {
-    if (argc == 4 && std::string_view(argv[1]) == "squash-checksums") {
+    if ((argc == 4 && std::string_view(argv[1]) == "squash-checksums") ||
+        (argc == 3 && std::string_view(argv[1]) == "squash-status")) {
       image::squashCommand(argv, argc);
       return 0;
     }

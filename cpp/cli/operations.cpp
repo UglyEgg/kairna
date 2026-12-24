@@ -216,7 +216,7 @@ UsageNode summarize_usage(J const &node, std::string const &parent,
     path = parent.empty() ? "/" : parent + (parent == "/" ? "" : "/") + name;
   }
   UsageNode out;
-  out.files = directory ? 0 : 1;
+  out.files = directory || node.value("type", "") == "other" ? 0 : 1;
   out.directories = directory && depth > 0 ? 1 : 0;
   if (!directory && node.contains("size") && node["size"].is_number_unsigned())
     out.bytes = node["size"].get<uint64_t>();
@@ -523,7 +523,7 @@ J read_command(Input const &in, Config const &) {
         if (e["path"] != "/")
           ++dirs;
       } else {
-        ++files;
+        if (!isSquashImage(qs(image.string())) || !e["size"].is_null()) ++files;
         if (e["size"].is_number_unsigned())
           bytes += e["size"].get<uint64_t>();
       }

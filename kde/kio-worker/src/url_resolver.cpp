@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "url_resolver.h"
+#include "../../../cpp/reader/imageformat.h"
 
 #include <QStringList>
 #include <QFileInfo>
@@ -11,7 +12,6 @@ namespace DwarfsKio {
 namespace {
 
 constexpr auto kScheme = "dwarfs";
-constexpr auto kSuffix = ".dwarfs";
 
 // Splits a path into components, dropping empty ones so that "//" collapses.
 QStringList components(const QString &path)
@@ -55,7 +55,7 @@ ResolvedUrl resolve(const QUrl &url)
     // directories leading to the image; everything after is inside the image.
     int imageIndex = -1;
     for (int i = 0; i < parts.size(); ++i) {
-        if (parts.at(i).endsWith(QLatin1String(kSuffix), Qt::CaseInsensitive)) {
+        if (isBrowsableImage(parts.at(i))) {
             const QString candidate = QLatin1Char('/') + parts.mid(0, i + 1).join(QLatin1Char('/'));
             // A real containing directory may also have this suffix. Once an
             // image file is found, later suffixes belong to its inner paths.
@@ -66,7 +66,7 @@ ResolvedUrl resolve(const QUrl &url)
     }
 
     if (imageIndex < 0) {
-        out.error = QStringLiteral("no .dwarfs image in path; a dwarfs: URL must name an image file");
+        out.error = QStringLiteral("expected a .dwarfs, .squashfs, .sqfs, .sqsh or .sfs image in the path");
         return out;
     }
 

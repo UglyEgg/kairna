@@ -4,4 +4,4 @@
 #pragma once
 #include <QImage>
 
-QImage renderDwarfsThumbnail(int sizePx);
+QImage renderImageThumbnail(int sizePx, bool squash);

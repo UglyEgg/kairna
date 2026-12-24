@@ -52,7 +52,7 @@ KIO::WorkerResult refuseWrite(const QUrl &url)
 {
     return KIO::WorkerResult::fail(
         KIO::ERR_UNSUPPORTED_ACTION,
-        i18n("%1 is inside a DwarFS image, which is read-only by design; "
+        i18n("%1 is inside a filesystem image, which is read-only by design; "
              "extract it to a normal folder before making changes",
              url.toDisplayString()));
 }
@@ -280,7 +280,7 @@ KIO::WorkerResult DwarfsWorker::copy(const QUrl &src,
     if (!dest.isLocalFile()) {
         return KIO::WorkerResult::fail(
             KIO::ERR_UNSUPPORTED_ACTION,
-            i18n("DwarFS images can only copy directly to a local folder"));
+            i18n("Filesystem images can only copy directly to a local folder"));
     }
 
     const auto resolved = resolve(src);
