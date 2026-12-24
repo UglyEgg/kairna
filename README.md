@@ -26,7 +26,18 @@ For SquashFS, start with **Balanced** (Zstandard). Choose **Faster access**
 larger blocks) when saving space matters more than build time. Results vary
 with the files. **Custom** lets you choose the codec, compression level and
 block size for this image. Use legacy LZMA only if your reader supports it.
-DwarFS uses its own compression profiles.
+
+To reuse custom settings, choose **Save as Profile**. Pick the profile in
+**Settings → Image Creation → SquashFS default** to use it for new images
+in both Dolphin and Kairna. DwarFS keeps its own default. To delete a saved
+profile, first choose another default, then select the profile in the
+creation dialog and choose **Remove Profile**.
+
+**Automatic** looks at file types and sizes. It favors Faster access for
+folders dominated by already-compressed media and Balanced otherwise.
+Use **Test compression** to compare the savings from these two presets
+on up to 8 MiB of actual data. The test leaves the selection unchanged.
+For the exact size with your chosen settings, use **Preview**.
 
 After scanning, the progress window shows file totals, bytes
 read and written, and a provisional compression ratio. Cancel before saving
@@ -40,7 +51,7 @@ complete system backups.
 To explore a SquashFS image, open a `.squashfs`, `.sqfs`, `.sfs` or `.sqsh`
 file in Kairna. Browse folders, press **Ctrl+F** to search by name, or select
 a supported photo or text file and press **Space** to preview it. Kairna reads
-gzip, XZ, LZ4 and Zstandard images directly.
+gzip, XZ, LZ4, Zstandard and legacy LZMA images directly.
 
 Choose **Extract All** or select files and folders and choose **Extract
 Selected**. Kairna creates a new folder inside the destination you choose

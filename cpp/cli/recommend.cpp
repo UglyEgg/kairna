@@ -102,13 +102,23 @@ static J inspectSource(fs::path const &root, CompressionSample *sample = nullptr
   return p;
 }
 
+J squashRecommendation(fs::path const &root) {
+  auto p = inspectSource(root);
+  const auto bytes = number(p, "sampled_bytes");
+  const bool partial = p.at("truncated").get<bool>() || number(p, "unreadable");
+  const bool compressed = !partial && bytes &&
+      number(p, "precompressed_sample_bytes") >= 0.7L * bytes;
+  return {{"profile", compressed ? "fast" : "balanced"}, {"partial", partial},
+          {"sampled_files", number(p, "sampled_files")}};
+}
+
 J estimate(Input const &in) {
   fs::path root = in.positions[0];
   while (root.has_relative_path() && root.filename().empty())
     root = root.parent_path();
   CompressionSample sample(root);
   auto profile = inspectSource(root, &sample);
-  auto result = sample.measure();
+  auto result = sample.measure(in.command == "squashfs estimate");
   result["schema"] = "kairna.sample.v1";
   result["partial"] = profile.at("truncated").get<bool>() ||
                       number(profile, "unreadable") || number(profile, "skipped_special") ||

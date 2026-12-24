@@ -52,6 +52,7 @@ private:
     QCheckBox* m_advancedUser = nullptr;
     QCheckBox* m_useCustomProfile = nullptr;
     QWidget* m_profileControls = nullptr;
+    QComboBox* m_squashDefault = nullptr;
     QComboBox* m_defaultProfile = nullptr;
     QPushButton* m_manageProfiles = nullptr;
     QComboBox* m_recommendationGoal = nullptr;

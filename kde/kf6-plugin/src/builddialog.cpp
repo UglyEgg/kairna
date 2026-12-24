@@ -4,6 +4,7 @@
 #include "../../../cpp/reader/imageformat.h"
 #include "builddialog.h"
 #include <QComboBox>
+#include <QInputDialog>
 
 #include "bannerwidget.h"
 #include "kairnajob.h"
@@ -274,7 +275,8 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     codecLayout->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
     auto *preset = new QComboBox(codecPanel);
     preset->setObjectName(QStringLiteral("squashProfile"));
-    preset->addItem(i18n("Balanced (default)"), QStringLiteral("balanced"));
+    preset->addItem(i18n("Automatic"), QStringLiteral("auto"));
+    preset->addItem(i18n("Balanced"), QStringLiteral("balanced"));
     preset->addItem(i18n("Faster access"), QStringLiteral("fast"));
     preset->addItem(i18n("Smaller image"), QStringLiteral("small"));
     preset->addItem(i18n("Custom"), QStringLiteral("custom"));
@@ -313,9 +315,36 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         }
         level->setCurrentIndex(level->findData(squashDefaultLevel(method)));
     };
-    auto showProfile = [=, &dialog] {
+    auto *saveProfile = new QPushButton(i18n("Save as Profile…"), codecPanel);
+    saveProfile->setObjectName(QStringLiteral("saveSquashProfile"));
+    auto *removeProfile = new QPushButton(i18n("Remove Profile…"), codecPanel);
+    removeProfile->setObjectName(QStringLiteral("removeSquashProfile"));
+    codecLayout->addRow(QString(), saveProfile);
+    codecLayout->addRow(QString(), removeProfile);
+    description->setTextFormat(Qt::PlainText);
+    bool squashLoaded = false;
+    bool profileBusy = false;
+    QString automatic;
+    QString automaticReason;
+    auto selectedSettings = [=] {
+        return SquashSettings{codec->currentData().toString(), level->currentData().toInt(), block->currentData().toInt()};
+    };
+    auto showProfile = [&] {
         const auto key = preset->currentData().toString();
         const bool custom = key == QLatin1String("custom");
+        const bool saved = key.startsWith(QLatin1String("saved:"));
+        codecLayout->setRowVisible(saveProfile, custom);
+        codecLayout->setRowVisible(removeProfile, saved);
+        if (saved) {
+            const auto settings = parseSquashProfile(preset->currentData(Qt::UserRole + 1).toString());
+            codec->setCurrentIndex(codec->findData(settings.codec));
+            level->setCurrentIndex(level->findData(settings.level));
+            block->setCurrentIndex(block->findData(settings.blockKiB));
+            description->setText(i18n("%1 · %2 · %3", codec->currentText(), level->currentText(), block->currentText()));
+        }
+        if (key == QLatin1String("auto"))
+            description->setText(automatic.isEmpty() ? i18n("Checking file types…") : automaticReason);
+        if (updateCreate) updateCreate();
         for (auto *field : {codec, level, block}) codecLayout->setRowVisible(field, custom);
         codecLayout->setRowVisible(description, !custom);
         if (key == QLatin1String("balanced")) description->setText(i18n("Zstandard balances image size and speed."));
@@ -326,7 +355,8 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     QObject::connect(codec, &QComboBox::currentIndexChanged, &dialog, showLevels);
     QObject::connect(preset, &QComboBox::currentIndexChanged, &dialog, showProfile);
     showLevels();
-    showProfile();
+    preset->setCurrentIndex(preset->findData(QStringLiteral("balanced")));
+    codecPanel->setEnabled(false);
     codecPanel->hide();
     root->addWidget(codecPanel);
     auto *squashStatus = new QLabel(i18n("Save the image outside the source folder."), &dialog);
@@ -405,7 +435,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     sampleResult->setTextFormat(Qt::PlainText);
     sampleResult->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
     sampleResult->hide();
-    profileLayout->addWidget(sampleResult);
+    root->addWidget(sampleResult);
     QPointer<KairnaJob> sampling;
     QObject::connect(sampleButton, &QToolButton::clicked, &dialog, [&] {
         if (sampling) {
@@ -420,7 +450,8 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         QTimer::singleShot(0, &dialog, [&dialog] { dialog.adjustSize(); });
         KairnaJob::Request request;
         request.title = i18n("Test compression");
-        request.args = {QStringLiteral("mkdwarfs"), QStringLiteral("estimate"), sourceDir};
+        request.args = {squash() ? QStringLiteral("squashfs") : QStringLiteral("mkdwarfs"), QStringLiteral("estimate"), sourceDir};
+        format->setEnabled(false);
         request.timeout_ms = 30000;
         request.show_ui = false;
         request.responseLimit = BackendQuery::ResponseLimit;
@@ -428,13 +459,27 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         sampling = job;
         QObject::connect(job, &KJob::result, &dialog, [&, job] {
             sampling.clear();
+            format->setEnabled(!profileBusy);
             sampleButton->setEnabled(true);
             sampleButton->setText(i18n("Test again"));
             if (job->error() == KJob::KilledJobError) {
                 sampleResult->hide();
                 sampleButton->setText(i18n("Test compression"));
             } else {
-                sampleResult->setText(sampleDescription(job->error() ? QJsonObject{} : job->envelope().details));
+                const auto data = job->error() ? QJsonObject{} : job->envelope().details;
+                QString text = sampleDescription(data);
+                const int bytes = data.value(QStringLiteral("sampled_bytes")).toInt();
+                if (squash() && bytes >= 65536 && bytes <= 8 * 1024 * 1024
+                    && data.value(QStringLiteral("schema")).toString() == QLatin1String("kairna.sample.v1")) {
+                    const auto saving = [&](const QString &field) {
+                        return qBound(0, qRound(100.0 * (bytes - data.value(field).toInt(bytes)) / bytes), 99);
+                    };
+                    text = i18n("Savings on a %1 sample: Balanced %2%, Faster access %3%.",
+                                QLocale().formattedDataSize(bytes), saving(QStringLiteral("balanced_bytes")),
+                                saving(QStringLiteral("fast_bytes")));
+                    if (data.value(QStringLiteral("partial")).toBool()) text += i18n(" Some items were skipped.");
+                }
+                sampleResult->setText(text);
             }
             QTimer::singleShot(0, &dialog, [&dialog] { dialog.adjustSize(); });
         });
@@ -504,7 +549,88 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
             || (!outputDirectory.isEmpty() && name != QLatin1String(".") && name != QLatin1String("..")
                 && !name.contains(QLatin1Char('/'))));
     };
-    updateCreate = [&] { createButton->setEnabled((squash() || (ready && !loading)) && validOutput()); };
+    updateCreate = [&] {
+        const bool available = squash() ? squashLoaded && !profileBusy &&
+            (preset->currentData() != QStringLiteral("auto") || !automatic.isEmpty()) : ready && !loading;
+        createButton->setEnabled(available && validOutput());
+    };
+    auto addProfile = [&](const QString &name, const QString &encoded) {
+        preset->addItem(i18n("Saved: %1", name), QStringLiteral("saved:%1").arg(name));
+        preset->setItemData(preset->count() - 1, encoded, Qt::UserRole + 1);
+    };
+    auto changeProfile = [&](bool remove) {
+        QString name;
+        if (remove) {
+            name = preset->currentData().toString().mid(6);
+            if (QMessageBox::question(&dialog, i18n("Remove Profile"), i18n("Remove “%1” from your saved profiles?", name),
+                                      QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+        } else {
+            name = QInputDialog::getText(&dialog, i18n("Save SquashFS Profile"), i18n("Profile name:")).trimmed();
+            if (name.isEmpty()) return;
+        }
+        const auto settings = selectedSettings();
+        const auto encoded = remove ? QStringLiteral("remove") :
+            QStringLiteral("%1:%2:%3").arg(settings.codec).arg(settings.level).arg(settings.blockKiB);
+        profileBusy = true;
+        codecPanel->setEnabled(false);
+        format->setEnabled(false);
+        updateCreate();
+        BackendQuery::json(&dialog, {QStringLiteral("config"), QStringLiteral("set"),
+                                    QStringLiteral("squash_profiles.") + name, encoded},
+                           [&, remove, name, encoded](const BackendReply &reply) {
+            profileBusy = false;
+            codecPanel->setEnabled(true);
+            format->setEnabled(!sampling);
+            if (!reply.ok) {
+                QMessageBox::warning(&dialog, i18n("SquashFS Profiles"), reply.error);
+            } else if (remove) {
+                const int previous = preset->currentIndex();
+                preset->setCurrentIndex(preset->findData(QStringLiteral("custom")));
+                preset->removeItem(previous);
+            } else {
+                addProfile(name, encoded);
+                preset->setCurrentIndex(preset->count() - 1);
+            }
+            updateCreate();
+        });
+    };
+    QObject::connect(saveProfile, &QPushButton::clicked, &dialog, [&] { changeProfile(false); });
+    QObject::connect(removeProfile, &QPushButton::clicked, &dialog, [&] { changeProfile(true); });
+    bool requested = false;
+    auto loadSquash = [&] {
+        if (requested) return;
+        requested = true;
+        BackendQuery::json(&dialog, {QStringLiteral("config"), QStringLiteral("show")}, [&](const BackendReply &reply) {
+            const auto config = reply.envelope.details;
+            const auto profiles = config.value(QStringLiteral("squash_profiles")).toObject();
+            for (auto it = profiles.begin(); it != profiles.end(); ++it)
+                if (parseSquashProfile(it.value().toString()).valid()) addProfile(it.key(), it.value().toString());
+            const auto key = config.value(QStringLiteral("squashfs")).toObject().value(QStringLiteral("default_profile")).toString(QStringLiteral("balanced"));
+            const int index = preset->findData(key);
+            if (!reply.ok || index < 0)
+                squashStatus->setText(i18n("Saved settings unavailable. Using Balanced."));
+            squashLoaded = true;
+            preset->setCurrentIndex(index < 0 ? preset->findData(QStringLiteral("balanced")) : index);
+            codecPanel->setEnabled(true);
+            showProfile();
+        });
+    };
+    bool recommending = false;
+    auto recommendSquash = [&] {
+        if (!squash() || preset->currentData() != QStringLiteral("auto") || recommending || !automatic.isEmpty()) return;
+        recommending = true;
+        BackendQuery::json(&dialog, {QStringLiteral("squashfs"), QStringLiteral("recommend"), sourceDir},
+                           [&](const BackendReply &reply) {
+            const auto data = reply.envelope.details;
+            const bool fast = reply.ok && data.value(QStringLiteral("profile")).toString() == QLatin1String("fast");
+            automatic = fast ? QStringLiteral("fast") : QStringLiteral("balanced");
+            automaticReason = fast ? i18n("Faster access · Most sampled data appears to be compressed already.")
+                : !reply.ok || data.value(QStringLiteral("partial")).toBool() ? i18n("Balanced · Folder scan incomplete.")
+                : i18n("Balanced · A good starting point for general files.");
+            if (preset->currentData() == QStringLiteral("auto")) showProfile();
+        });
+    };
+    QObject::connect(preset, &QComboBox::currentIndexChanged, &dialog, recommendSquash);
     QObject::connect(outputEdit, &QLineEdit::textChanged, &dialog, [&](const QString &) { updateCreate(); });
     auto fail = [&](const QString &message) {
         loading = false;
@@ -525,7 +651,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     };
 
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&]() {
-        if ((!squash() && (!ready || loading)) || !validOutput()) return;
+        if (!createButton->isEnabled() || !validOutput()) return;
         result.accepted = true;
         const QString imageName = outputEdit->text().trimmed();
         result.outputPath = QDir::isAbsolutePath(imageName)
@@ -533,12 +659,12 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         result.squash = squash();
         if (result.squash) {
             const auto key = preset->currentData().toString();
-            if (key == QLatin1String("custom"))
+            if (key == QLatin1String("custom") || key.startsWith(QLatin1String("saved:")))
                 result.squashArgs = {QStringLiteral("--squash-codec"), codec->currentData().toString(),
                                      QStringLiteral("--squash-level"), level->currentData().toString(),
                                      QStringLiteral("--squash-block-kib"), block->currentData().toString()};
             else
-                result.squashArgs = {QStringLiteral("--squash-profile"), key};
+                result.squashArgs = {QStringLiteral("--squash-profile"), key == QLatin1String("auto") ? automatic : key};
         }
         if (!result.squash) {
             result.profileName = compressionName;
@@ -649,7 +775,12 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         }
         outputEdit->setText(name + (squash() ? QStringLiteral(".squashfs") : QStringLiteral(".dwarfs")));
         profilePanel->setVisible(!squash());
-        sampleButton->setVisible(!squash());
+        sampleResult->hide();
+        sampleButton->setText(i18n("Test compression"));
+        sampleButton->setEnabled(squash() || ready);
+        sampleButton->setToolTip(squash() ? i18n("Compare Balanced and Faster access on up to 8 MiB without changing your settings.")
+                                          : i18n("Compare two compression speeds on up to 8 MiB without changing your settings."));
+        if (squash()) loadSquash();
         codecPanel->setVisible(squash());
         squashStatus->setVisible(squash());
         retryButton->hide();

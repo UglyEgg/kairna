@@ -619,8 +619,13 @@ J build_command(Input const &in, Config const &cfg) {
     const auto relative = dest.lexically_relative(root);
     if (!relative.empty() && *relative.begin() != "..")
       throw Error(2, "save the SquashFS image outside its source folder");
-    auto settings = squashPreset(qs(in.get("squash-profile", "balanced")));
-    if (!settings.valid()) throw Error(2, "Choose a SquashFS profile: balanced, fast or small");
+    auto profile = in.get("squash-profile", manual || in.has("compression")
+        ? std::string("balanced") : cfg.value.at("squashfs").value("default_profile", "balanced"));
+    if (profile == "auto") profile = squashRecommendation(root).at("profile").get<std::string>();
+    auto settings = squashPreset(qs(profile));
+    if (profile.starts_with("saved:"))
+      settings = parseSquashProfile(qs(cfg.value.value("squash_profiles", J::object()).value(profile.substr(6), "")));
+    if (!settings.valid()) throw Error(2, "Unknown SquashFS compression profile");
     if (manual || in.has("compression")) {
       settings.codec = qs(in.get("squash-codec", in.get("compression", "zstd")));
       settings.level = squashDefaultLevel(settings.codec);

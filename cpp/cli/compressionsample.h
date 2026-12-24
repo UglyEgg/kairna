@@ -10,6 +10,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <zstd.h>
+#include <lz4.h>
 
 namespace ctl {
 // An opt-in probe of compressibility, independent of the selected build
@@ -84,7 +85,7 @@ public:
   }
   bool limited() const { return incomplete; }
 
-  J measure() {
+  J measure(bool squash = false) {
     constexpr size_t capacity = 128 * 1024;
     constexpr uint64_t windows = 64;
     std::vector<char> data(capacity), output(ZSTD_compressBound(capacity));
@@ -122,8 +123,18 @@ public:
           throw Error(9, "compression test failed");
         return std::min<uint64_t>(size, length);
       };
-      fast += probe(1);
-      balanced += probe(6);
+      if (squash) {
+        // Mirror the fast preset's 64 KiB block boundaries.
+        for (size_t pos = 0; pos < length; pos += 65536) {
+          int n = static_cast<int>(std::min<size_t>(65536, length - pos));
+          int size = LZ4_compress_default(data.data() + pos, output.data(), n, output.size());
+          if (!size) throw Error(9, "LZ4 compression test failed");
+          fast += std::min(size, n);
+        }
+      } else {
+        fast += probe(1);
+      }
+      balanced += probe(squash ? 15 : 6);
       sampled += length;
       if (last != file)
         ++files;

@@ -4,6 +4,10 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 ## Unreleased
 
+- Save named SquashFS profiles, choose a separate default for each format,
+  and compare compression on a small sample. Automatic uses file types and
+  sizes to choose between Balanced and Faster access.
+
 - Choose Balanced, Faster access or Smaller image when creating SquashFS
   images in Dolphin or Kairna. Custom settings and the CLI let you adjust
   the codec, compression level and block size.

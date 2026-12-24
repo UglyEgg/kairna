@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core.h"
+#include "../reader/imageformat.h"
 #include <algorithm>
 #include <cctype>
 #include <fstream>
@@ -15,6 +16,7 @@ J defaults() {
             {"dwarfsck", "dwarfsck"},
             {"dwarfsextract", "dwarfsextract"}}},
           {"mkdwarfs", {{"args", {"--compression=zstd:level=9"}}}},
+          {"squashfs", {{"default_profile", "balanced"}}},
           {"creation",
            {{"default_mode", "recommend"},
             {"default_profile", "default"},
@@ -31,6 +33,7 @@ J config_set_command(Input const &in) {
       {"ui.command_timeout_ms", "uint"},
       {"ui.build_timeout_ms", "uint"},
       {"creation.default_mode", "mode"},
+      {"squashfs.default_profile", "squash"},
       {"creation.default_profile", "string"},
       {"creation.recommendation_goal", "goal"},
   };
@@ -49,6 +52,31 @@ J config_set_command(Input const &in) {
   for (size_t i = 0; i < in.positions.size(); i += 2) {
     auto const &key = in.positions[i];
     auto const &text = in.positions[i + 1];
+    if (key.starts_with("squash_profiles.")) {
+      const auto name = key.substr(16);
+      auto label = qs(name);
+      if (label.isEmpty() || label.size() > 48 || label != label.trimmed() ||
+          !std::all_of(label.cbegin(), label.cend(), [](QChar c) {
+            return c.isLetterOrNumber() || QStringLiteral(" _-").contains(c);
+          }))
+        throw Error(2, "Use up to 48 letters, digits, spaces, underscores or hyphens");
+      if (!table.contains("squash_profiles"))
+        table.insert("squash_profiles", toml::table{});
+      auto profiles = table["squash_profiles"].as_table();
+      if (!profiles) throw Error(2, "Invalid SquashFS profile table");
+      if (text == "remove") {
+        if (table["squashfs"]["default_profile"].value_or(std::string{}) == "saved:" + name)
+          throw Error(2, "Choose a different SquashFS default in Settings before removing this profile");
+        if (!profiles->erase(name)) throw Error(2, "Profile no longer exists");
+      } else {
+        if (!parseSquashProfile(qs(text)).valid() || profiles->size() >= 64)
+          throw Error(2, "Invalid settings or too many SquashFS profiles");
+        if (profiles->contains(name)) throw Error(2, "Choose a new profile name");
+        profiles->insert(name, text);
+      }
+      written[key] = text;
+      continue;
+    }
     auto type = types.find(key);
     if (type == types.end())
       throw Error(2, "unsupported preference: " + key);
@@ -82,6 +110,9 @@ J config_set_command(Input const &in) {
         throw Error(2, "preference cannot be empty: " + key);
       if (type->second == "mode" && text != "recommend" && text != "profile")
         throw Error(2, "creation.default_mode must be recommend or profile");
+      if (type->second == "squash" && text != "auto" && !squashPreset(qs(text)).valid() &&
+          !(text.starts_with("saved:") && table["squash_profiles"][text.substr(6)].is_string()))
+        throw Error(2, "Unknown SquashFS profile");
       if (type->second == "goal") {
         static const std::set<std::string> goals{
             "balanced", "smallest", "fastest-browse", "fast-build"};
@@ -149,7 +180,7 @@ static void warn_unknown(J const &layer, J const &expected, J &warnings,
     return;
   for (auto const &[k, v] : layer.items()) {
     auto key = prefix.empty() ? k : prefix + '.' + k;
-    if (key == "mkdwarfs_profiles")
+    if (key == "mkdwarfs_profiles" || key == "squash_profiles")
       continue;
     if (!expected.contains(k))
       warnings.push_back(
@@ -201,7 +232,16 @@ Config::Config(std::string const &override_path) : value(defaults()) {
     warn_unknown(layer, defaults(), warnings, p.string());
     merge(value, layer);
   }
+  auto profiles = value.value("squash_profiles", J::object());
   validate_types(value, defaults());
+  if (profiles.is_object()) {
+    J valid = J::object();
+    for (auto const &[name, encoded] : profiles.items())
+      if (valid.size() < 64 && name.size() <= 192 && encoded.is_string() &&
+          parseSquashProfile(qs(encoded.get<std::string>())).valid())
+        valid[name] = encoded;
+    if (!valid.empty()) value["squash_profiles"] = std::move(valid);
+  }
   auto const mode = value["creation"]["default_mode"].get<std::string>();
   if (mode != "recommend" && mode != "profile")
     throw Error(2, "creation.default_mode must be recommend or profile");

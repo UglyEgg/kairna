@@ -12,7 +12,8 @@ add_executable(kairna
 target_include_directories(kairna PRIVATE "${CTL_SOURCE}")
 target_compile_features(kairna PRIVATE cxx_std_23)
 target_compile_options(kairna PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(kairna PRIVATE Qt6::Core Qt6::DBus tomlplusplus::tomlplusplus PkgConfig::ZSTD)
+find_library(KAIRNA_LZ4_LIBRARY NAMES lz4 REQUIRED)
+target_link_libraries(kairna PRIVATE ${KAIRNA_LZ4_LIBRARY} Qt6::Core Qt6::DBus tomlplusplus::tomlplusplus PkgConfig::ZSTD)
 install(TARGETS kairna RUNTIME DESTINATION bin COMPONENT kairna-reader)
 
 file(STRINGS "${CTL_SOURCE}/../../VERSION" CTL_VERSION LIMIT_COUNT 1)

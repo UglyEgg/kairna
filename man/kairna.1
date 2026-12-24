@@ -36,7 +36,7 @@ Show version and affiliation notice.
 .RB [ --dry-run ]
 .RB [ --preview ]
 .RI [ --format " dwarfs|squashfs"]
-.RI [ --squash-profile " balanced|fast|small"]
+.RI [ --squash-profile " balanced|fast|small|auto|saved:NAME"]
 .RI [ --squash-codec " zstd|gzip|xz|lz4|lzma"]
 .RI [ --squash-level " N"]
 .RI [ --squash-block-kib " N"]
@@ -48,7 +48,8 @@ Other names default to DwarFS. An explicit format must agree with a known
 extension. Save SquashFS images outside the source directory.
 .PP
 Use --squash-profile balanced (default, Zstandard level 15, 128 KiB),
-fast (LZ4 fast mode, 64 KiB) or small (XZ level 7, 1024 KiB).
+fast (LZ4 fast mode, 64 KiB), small (XZ level 7, 1024 KiB), auto or saved:NAME.
+With no explicit profile or manual settings, the SquashFS default applies.
 .PP
 For manual settings, omit --squash-profile. Choose a codec with
 --squash-codec or --compression. The --squash-level ranges are zstd 1–22,
@@ -203,6 +204,19 @@ Show resolved configuration, or one section. Unknown sections are usage errors.
 .PP
 Atomically update supported user preferences. Values are validated before the
 user configuration is replaced.
+For SquashFS, set squashfs.default_profile to balanced, fast, small,
+auto or saved:NAME. Add a profile with config set squash_profiles.NAME
+CODEC:LEVEL:BLOCK_KIB. Use remove in place of the encoded settings to
+delete a profile after changing the default. Quote arguments with spaces.
+.SS squashfs recommend DIR
+Examine extensions and sizes of up to 512 files within the bounded folder
+scan. Automatic chooses fast if commonly compressed types account for at
+least 70% of the sampled bytes. Otherwise it chooses balanced, including
+when traversal is truncated or unreadable entries are reported.
+.SS squashfs estimate DIR
+Read up to 8 MiB using the same sampling limits as mkdwarfs estimate.
+Compare LZ4 and Zstandard on sample blocks without creating an image.
+This test excludes metadata and duplicate elimination.
 .SS config mkdwarfs-profiles list
 .B config mkdwarfs-profiles list
 .RB [ --all ]

@@ -122,7 +122,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 
     QFormLayout* creationForm = nullptr;
     auto* creation = pageWithForm(
-        i18n("For DwarFS, choose a goal and Kairna will select settings for each folder. For SquashFS, choose compression when creating the image."),
+        i18n("Choose what to optimize for DwarFS. For SquashFS, select a preset or a profile saved from Custom."),
         &creationForm,
         this);
     m_recommendationGoal = new QComboBox(creation);
@@ -152,6 +152,9 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     m_manageProfiles->setToolTip(i18n("Create a starting point or tune the exact DwarFS controls."));
     profileForm->addRow(QString(), m_manageProfiles);
     creationForm->addRow(QString(), m_profileControls);
+    m_squashDefault = new QComboBox(creation);
+    m_squashDefault->setObjectName(QStringLiteral("squashDefault"));
+    creationForm->addRow(i18n("SquashFS default:"), m_squashDefault);
     auto* creationItem = addPage(creation, i18n("Image Creation"));
     creationItem->setIcon(QIcon::fromTheme(QStringLiteral("drive-harddisk")));
 
@@ -265,6 +268,19 @@ void SettingsDialog::loadSettings(bool preserveEdits)
                 showError(profiles.ok ? i18n("The compression profile list is invalid. Reload settings to try again.") : profiles.error);
                 return;
             }
+            const auto savedKey = config.value(QStringLiteral("squashfs")).toObject()
+                .value(QStringLiteral("default_profile")).toString(QStringLiteral("balanced"));
+            m_squashDefault->setProperty("loadedProfile", savedKey);
+            const auto selectionKey = preserveEdits ? m_squashDefault->currentData().toString() : savedKey;
+            m_squashDefault->clear();
+            m_squashDefault->addItem(i18n("Automatic"), QStringLiteral("auto"));
+            m_squashDefault->addItem(i18n("Balanced"), QStringLiteral("balanced"));
+            m_squashDefault->addItem(i18n("Faster access"), QStringLiteral("fast"));
+            m_squashDefault->addItem(i18n("Smaller image"), QStringLiteral("small"));
+            for (const auto &name : config.value(QStringLiteral("squash_profiles")).toObject().keys())
+                m_squashDefault->addItem(i18n("Saved: %1", name), QStringLiteral("saved:%1").arg(name));
+            const int selected = m_squashDefault->findData(selectionKey);
+            m_squashDefault->setCurrentIndex(selected < 0 ? 1 : selected);
             if (!preserveEdits) {
                 m_openAfterMount->setChecked(ui.value(QStringLiteral("open_after_mount")).toBool());
                 m_rememberDestination->setChecked(kairna_kde::ExtractionDestination().enabled());
@@ -282,6 +298,8 @@ void SettingsDialog::loadSettings(bool preserveEdits)
             m_message->animatedHide();
             if (preserveEdits) {
                 QStringList differences;
+                if (savedKey != m_squashDefault->currentData().toString())
+                    differences.append(i18n("SquashFS default: %1", savedKey));
                 if (ui.value(QStringLiteral("open_after_mount")).toBool() != m_openAfterMount->isChecked())
                     differences.append(i18n("Open after mounting: %1", ui.value(QStringLiteral("open_after_mount")).toBool() ? i18n("On") : i18n("Off")));
                 const auto timeoutText = [](double ms) { return ms == 0 ? i18n("No timeout") : i18n("%1 seconds", QString::number(ms / 1000.0, 'f', 3)); };
@@ -367,7 +385,7 @@ void SettingsDialog::openProfileEditor()
 void SettingsDialog::saveSettings()
 {
     if (!m_ready || m_busy || m_needsReload) return;
-    const QStringList arguments{
+    QStringList arguments{
         QStringLiteral("config"), QStringLiteral("set"),
         QStringLiteral("ui.open_after_mount"), m_openAfterMount->isChecked() ? QStringLiteral("true") : QStringLiteral("false"),
         QStringLiteral("ui.command_timeout_ms"), QString::number(qRound64(m_commandTimeout->value() * 1000.0)),
@@ -375,6 +393,8 @@ void SettingsDialog::saveSettings()
         QStringLiteral("creation.default_mode"), m_advancedUser->isChecked() && m_useCustomProfile->isChecked() ? QStringLiteral("profile") : QStringLiteral("recommend"),
         QStringLiteral("creation.default_profile"), m_defaultProfile->currentData().toString(),
         QStringLiteral("creation.recommendation_goal"), m_recommendationGoal->currentData().toString()};
+    if (m_squashDefault->currentData() != m_squashDefault->property("loadedProfile"))
+        arguments << QStringLiteral("squashfs.default_profile") << m_squashDefault->currentData().toString();
     QJsonObject expected;
     for (int i = 2; i < arguments.size(); i += 2) {
         const auto &key = arguments[i];
@@ -436,6 +456,7 @@ void SettingsDialog::updateCreationControls()
     const bool usable = m_ready && !m_busy;
     buttonBox()->button(QDialogButtonBox::Ok)->setEnabled(usable && !m_needsReload
         && (!profileMode || m_profiles.contains(m_defaultProfile->currentData().toString())));
+    m_squashDefault->setEnabled(usable);
     m_profileControls->setVisible(advanced);
     m_defaultProfile->setEnabled(usable && profileMode);
     m_manageProfiles->setEnabled(usable && advanced);

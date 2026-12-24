@@ -36,7 +36,7 @@ inline ImageCapabilities imageCapabilities(const QString &path)
     const bool dwarfs = !isSquashImage(path);
     QStringList algorithms{QStringLiteral("sha256"), QStringLiteral("sha512")};
     if (dwarfs) algorithms.append(QStringLiteral("sha512-256"));
-    return {true, true, dwarfs, algorithms};
+    return {true, true, true, algorithms};
 }
 
 inline QStringList squashCompressionMethods()
@@ -59,6 +59,15 @@ struct SquashSettings {
             && level >= 0 && level <= 9;
     }
 };
+
+inline SquashSettings parseSquashProfile(const QString &value)
+{
+    const auto fields = value.split(QLatin1Char(':'));
+    if (fields.size() != 3) return {};
+    bool levelOk, blockOk;
+    SquashSettings result{fields[0], fields[1].toInt(&levelOk), fields[2].toInt(&blockOk)};
+    return levelOk && blockOk && result.valid() ? result : SquashSettings{};
+}
 
 inline int squashDefaultLevel(const QString &codec)
 {
