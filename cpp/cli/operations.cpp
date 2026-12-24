@@ -471,8 +471,6 @@ J read_command(Input const &in, Config const &) {
     return details;
   }
   if (in.command == "fsck") {
-    if (!imageCapabilities(qs(image.string())).integrityCheck)
-      throw Error(2, "Filesystem integrity checks are unavailable for SquashFS");
     std::vector<std::string> args{"--json", "--detail=7", "-i", image.string()};
     for (const auto &option : in.many("arg")) {
       if (option != "--check-integrity")
@@ -481,7 +479,9 @@ J read_command(Input const &in, Config const &) {
         throw Error(2, "duplicate fsck option: " + option);
       args.push_back(option);
     }
-    auto r = engine("dwarfsck", args);
+    auto r = isSquashImage(qs(image.string()))
+        ? engine("squash-check", {image.string(), in.has("arg") ? "full" : "structure"})
+        : engine("dwarfsck", args);
     require_success(r);
     if (!r.out.isEmpty())
       r.payload["json"] = J::parse(r.out.toStdString());

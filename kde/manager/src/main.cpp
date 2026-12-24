@@ -29,7 +29,7 @@ int main(int argc, char **argv)
     parser.addVersionOption();
     const QCommandLineOption standalone(QStringLiteral("standalone"), i18n("Run without Dolphin or tray integration."));
     parser.addOption(standalone);
-    const QCommandLineOption compare(QStringLiteral("compare"), i18n("Compare exactly two local DwarFS images."));
+    const QCommandLineOption compare(QStringLiteral("compare"), i18n("Compare exactly two local filesystem images."));
     parser.addOption(compare);
     parser.addPositionalArgument(QStringLiteral("images"), i18n("DwarFS or SquashFS images to add"), QStringLiteral("[images…]"));
     app.setApplicationVersion(QStringLiteral(KAIRNA_MANAGER_VERSION));

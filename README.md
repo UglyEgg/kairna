@@ -46,7 +46,12 @@ retain the owner executable bit. Empty directories and simple relative
 symbolic links are preserved. Absolute links, links containing `..` and
 special files stop the extraction without publishing a partial folder.
 Ownership, timestamps, extended attributes and hard-link relationships are
-not restored. Comparison and integrity checks remain DwarFS-only.
+not restored.
+
+For SquashFS, **Verify** checks the directory tree and reads every regular
+file. This can reveal damaged metadata or unreadable data. A readable
+file can still contain changed bytes. Use a trusted checksum list to
+check an extracted copy against the original.
 
 In **Checksums**, export a SHA-256 or SHA-512 list for regular files in a
 SquashFS image. To check your extracted copy, select the list and the folder
@@ -97,8 +102,9 @@ Press **Ctrl+F** to search filenames throughout the image. Filter by files
 or folders and use **Next** and **Previous** to browse results in pages
 of up to 500 matches. Select a result to reveal it in its folder or extract it.
 
-For DwarFS, choose **Image → Compare With…** in Kairna, or select two local DwarFS images in
-Dolphin and choose **Compare DwarFS Images…**. Added and removed items are
+Choose **Image → Compare With…** in Kairna, or select two local images in
+Dolphin and choose **Compare Filesystem Images…**. You can compare two
+DwarFS images, two SquashFS images or one of each. Added and removed items are
 relative to the first image. The first pass compares file information.
 Choose **Verify Contents** to detect edits that leave file sizes and dates
 unchanged. Filter by change, then choose which image to preview or extract

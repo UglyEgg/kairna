@@ -4,6 +4,10 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 ## Unreleased
 
+- Compare DwarFS and SquashFS images in any pairing. Verify Contents checks
+  matching regular files byte for byte.
+- Check SquashFS structure and read all regular files to find unreadable data.
+
 - Show SquashFS statistics in Overview, Size Map and Dolphin Properties.
 - Browse unmounted SquashFS images in Dolphin, drag files out of Kairna
   and open them in their default applications on native KDE installations.

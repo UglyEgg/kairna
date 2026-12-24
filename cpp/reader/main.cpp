@@ -167,13 +167,34 @@ public:
   }
 };
 
-class DwarfsReader final : public image::Reader, public image::Search {
+class DwarfsReader final : public image::IndexedReader, public image::Search {
   comparison::Filesystem const &fs;
 
 public:
   explicit DwarfsReader(comparison::Filesystem const &fs) : fs(fs) {}
   nlohmann::json children(std::string const &path, size_t budget) const override {
     return listImage(fs, path, "children", &budget);
+  }
+  void walk(Visitor const &visit, bool dataOrder) const override {
+    auto emitEntry = [&](auto entry) {
+      auto inode = entry.inode();
+      auto attr = fs.getattr(inode);
+      image::Entry item;
+      item.mode = inode.mode();
+      item.uid = attr.uid();
+      item.gid = attr.gid();
+      item.seconds = attr.mtimespec().sec;
+      item.nanos = attr.mtimespec().nsec;
+      if (inode.is_regular_file()) {
+        if (attr.size() < 0) throw std::runtime_error("invalid file size");
+        item.size = attr.size();
+      }
+      if (inode.is_symlink()) item.target = fs.readlink(inode);
+      if (S_ISBLK(item.mode) || S_ISCHR(item.mode)) item.device = attr.rdev();
+      visit(entry.unix_path(), std::move(item));
+    };
+    if (dataOrder) fs.walk_data_order(emitEntry);
+    else fs.walk(emitEntry);
   }
   image::Search const *search() const override { return this; }
   nlohmann::json find(std::string const &term, size_t skip,
@@ -186,6 +207,22 @@ public:
     auto size = fs.getattr(entry->inode()).size();
     if (size < 0 || static_cast<uint64_t>(size) > limit) return {};
     return std::make_unique<DwarfsMember>(fs, entry->inode(), size);
+  }
+};
+
+// The adapter borrows the DwarFS filesystem for the lifetime of the reader.
+struct OpenImage {
+  std::optional<comparison::Filesystem> filesystem;
+  std::unique_ptr<image::IndexedReader> reader;
+
+  OpenImage(dwarfs::stream_logger &logger, dwarfs::os_access_generic &os, char const *path,
+            dwarfs::reader::filesystem_options const &options) {
+    if (isSquashImage(QString::fromLocal8Bit(path)))
+      reader = image::openSquash(path);
+    else {
+      filesystem.emplace(logger, os, path, options);
+      reader = std::make_unique<DwarfsReader>(*filesystem);
+    }
   }
 };
 
@@ -219,17 +256,16 @@ int metadataSession(char const *image, char const *other, bool verify) {
   dwarfs::reader::filesystem_options options;
   options.block_cache.max_bytes = 32U << 20;
   options.block_cache.num_workers = 2;
-  Filesystem left(logger, os, image, options);
-  DwarfsReader backend(left);
-  image::Reader const &reader = backend;
-  std::optional<Filesystem> right;
+  OpenImage left(logger, os, image, options);
+  auto const &reader = *left.reader;
+  std::optional<OpenImage> right;
   std::optional<Index> index;
   image::Page page;
   if (other) {
     page = [&](size_t skip, std::string const &filter) {
       if (!index) {
         right.emplace(logger, os, other, options);
-        index.emplace(left, *right, verify);
+        index.emplace(reader, *right->reader, verify);
       }
       return index->page(skip, filter);
     };
@@ -277,7 +313,7 @@ static nlohmann::json squashBuildSummary(char const *path) {
 
 int main(int argc, char **argv) {
   try {
-    if ((argc == 4 && std::string_view(argv[1]) == "squash-checksums") ||
+    if ((argc == 4 && (std::string_view(argv[1]) == "squash-checksums" || std::string_view(argv[1]) == "squash-check")) ||
         (argc == 3 && std::string_view(argv[1]) == "squash-status")) {
       image::squashCommand(argv, argc);
       return 0;
@@ -348,9 +384,9 @@ int main(int argc, char **argv) {
       dwarfs::reader::filesystem_options options;
       options.block_cache.max_bytes = 32U << 20;
       options.block_cache.num_workers = 2;
-      comparison::Filesystem left(logger, os, argv[2], options);
-      comparison::Filesystem right(logger, os, argv[3], options);
-      auto output = comparison::compare(left, right, mode == "content", offset, filter).dump();
+      OpenImage left(logger, os, argv[2], options);
+      OpenImage right(logger, os, argv[3], options);
+      auto output = comparison::Index(*left.reader, *right.reader, mode == "content").page(offset, filter).dump();
       if (a != comparison::identity(argv[2]) || b != comparison::identity(argv[3]))
         throw std::runtime_error("image changed during comparison");
       std::cout << output << std::endl;

@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 #include <cstdint>
 #include <memory>
+#include <functional>
 #include <span>
 #include <string>
 
@@ -31,5 +32,19 @@ struct Reader {
   // the reader. Operational errors propagate separately.
   virtual std::unique_ptr<Member> open(std::string const &path, uint64_t limit) const = 0;
   virtual Search const *search() const { return nullptr; }
+};
+
+// Stored metadata, before any mount or extraction permission policy.
+struct Entry {
+  uint32_t mode{}, uid{}, gid{};
+  int64_t seconds{};
+  uint32_t nanos{};
+  uint64_t size{}, device{};
+  std::string target;
+};
+
+struct IndexedReader : Reader {
+  using Visitor = std::function<void(std::string, Entry)>;
+  virtual void walk(Visitor const &visit, bool dataOrder) const = 0;
 };
 } // namespace image

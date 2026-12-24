@@ -52,7 +52,7 @@ public:
         : QDialog(parent), images{left, right}, extractFiles(std::move(extract))
     {
         setAttribute(Qt::WA_DeleteOnClose);
-        setWindowTitle(i18n("Compare DwarFS Images"));
+        setWindowTitle(i18n("Compare Filesystem Images"));
         resize(800, 520);
         auto *layout = new QVBoxLayout(this);
         auto *heading = new QHBoxLayout;
@@ -292,7 +292,7 @@ private:
             if (error == QProcess::FailedToStart) job->deleteLater();
         });
         connect(job, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-            if (error == QProcess::FailedToStart) fail(i18n("Could not start the DwarFS reader."));
+            if (error == QProcess::FailedToStart) fail(i18n("Could not start the image reader."));
         });
         connect(job, &QProcess::finished, this, [this, job](int code, QProcess::ExitStatus status) {
             worker = nullptr;
@@ -422,8 +422,8 @@ private:
 
 void DwarfsManagerWindow::compareImages(const QString &left, const QString &right)
 {
-    if (isSquashImage(left) || isSquashImage(right)) {
-        showInlineError(i18n("Comparison is available for DwarFS images only."));
+    if (!isBrowsableImage(left) || !isBrowsableImage(right)) {
+        showInlineError(i18n("Choose two DwarFS or SquashFS images."));
         return;
     }
     auto *dialog = new Comparison(this, left, right, [this](const QString &image, const QStringList &paths, const Identity &identity) {

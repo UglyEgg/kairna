@@ -104,7 +104,10 @@ Diagnose environment and tool availability.
 .B fsck IMAGE
 .RB [ --arg " " --check-integrity ]
 .PP
-Inspect a DwarFS image. Pass --arg --check-integrity to verify data integrity.
+Inspect image metadata. For SquashFS this walks the directory tree and checks
+the ID table. Pass --arg --check-integrity to read every regular file in
+SquashFS or run the bundled DwarFS integrity check. A successful SquashFS
+read does not establish that file contents match their originals.
 .SS ls
 .B ls IMAGE
 .RI [ --path " PATH"]

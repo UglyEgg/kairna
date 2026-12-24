@@ -13,6 +13,7 @@
 #include <sqfs/dir_reader.h>
 #include <sqfs/error.h>
 #include <sqfs/inode.h>
+#include <sqfs/id_table.h>
 #include <sqfs/io.h>
 #include <sqfs/super.h>
 
@@ -94,7 +95,7 @@ bool localLink(std::string const &target) {
          std::find(link.begin(), link.end(), "..") == link.end();
 }
 
-class SquashReader final : public Reader, public Search {
+class SquashReader final : public IndexedReader, public Search {
   sqfs_super_t super{};
   Object<sqfs_file_t> file{nullptr, sqfs_destroy};
   Object<sqfs_compressor_t> codec{nullptr, sqfs_destroy};
@@ -198,6 +199,60 @@ public:
     dirs.reset(sqfs_dir_reader_create(&super, codec.get(), file.get(), 0));
     if (!dirs) throw std::runtime_error("Cannot open SquashFS directories");
   }
+  void walk(Visitor const &visit, bool) const override {
+    if (super.bytes_used > file->get_size(file.get()) || super.bytes_used < sizeof(sqfs_super_t))
+      throw std::runtime_error("Invalid SquashFS image length");
+    Object<sqfs_id_table_t> ids(sqfs_id_table_create(0), sqfs_destroy);
+    if (!ids) throw std::runtime_error("Cannot allocate SquashFS ID table");
+    check(sqfs_id_table_read(ids.get(), file.get(), &super, codec.get()));
+    std::vector<std::string> pending{"/"};
+    size_t queued = 1;
+    std::set<uint32_t> directories;
+    auto describe = [&](auto const &inode) {
+      Entry item;
+      item.mode = inode->base.mode;
+      item.seconds = inode->base.mod_time;
+      check(sqfs_id_table_index_to_id(ids.get(), inode->base.uid_idx, &item.uid));
+      check(sqfs_id_table_index_to_id(ids.get(), inode->base.gid_idx, &item.gid));
+      if (S_ISREG(item.mode)) item.size = length(inode.get());
+      if (S_ISLNK(item.mode))
+        item.target.assign(reinterpret_cast<char const *>(inode->extra), inode->payload_bytes_used);
+      if (S_ISCHR(item.mode) || S_ISBLK(item.mode))
+        item.device = inode->base.type == SQFS_INODE_EXT_CDEV || inode->base.type == SQFS_INODE_EXT_BDEV
+                        ? inode->data.dev_ext.devno : inode->data.dev.devno;
+      return item;
+    };
+    while (!pending.empty()) {
+      auto parent = std::move(pending.back());
+      pending.pop_back();
+      queued -= parent.size();
+      auto dir = lookup(parent);
+      if (!dir || !S_ISDIR(dir->base.mode) || !directories.insert(dir->base.inode_number).second)
+        throw std::runtime_error("Invalid SquashFS directory tree");
+      if (parent == "/") describe(dir);
+      check(sqfs_dir_reader_open_dir(dirs.get(), dir.get(), 0));
+      // A visitor may open a file, which repositions the directory cursor.
+      std::vector<std::pair<std::string, Entry>> files;
+      size_t bytes = 0;
+      while (auto path = nextPath(parent)) {
+        sqfs_inode_generic_t *raw = nullptr;
+        check(sqfs_dir_reader_get_inode(dirs.get(), &raw));
+        Inode inode(raw, sqfs_free);
+        auto item = describe(inode);
+        if (S_ISDIR(item.mode)) {
+          queued += path->size();
+          if (queued > (16U << 20) || pending.size() >= 131072)
+            throw std::length_error("SquashFS directory queue too large");
+          pending.push_back(*path);
+        }
+        bytes += path->size() + item.target.size() + sizeof(Entry);
+        if (bytes > (64U << 20)) throw std::length_error("SquashFS directory too large");
+        files.emplace_back(std::move(*path), std::move(item));
+      }
+      for (auto &[path, item] : files) visit(std::move(path), std::move(item));
+    }
+  }
+
   Json metadata() const {
     return {{"format", "SquashFS"},
             {"version", {{"major", super.version_major}, {"minor", super.version_minor}}},
@@ -512,7 +567,34 @@ void squashCommand(char **argv, int argc) {
       pos += n;
     }
   };
-  if (command == "find") {
+  if (command == "squash-check") {
+    const bool full = std::string_view(argv[3]) == "full";
+    if (!full && std::string_view(argv[3]) != "structure")
+      throw std::invalid_argument("Invalid SquashFS check mode");
+    uint64_t files = 0, bytes = 0;
+    std::set<std::string> seen;
+    size_t pathBytes = 0;
+    std::array<char, 128 * 1024> buffer;
+    reader.walk([&](std::string path, Entry item) {
+      pathBytes += path.size();
+      if (pathBytes > (128U << 20) || seen.size() >= 1000000)
+        throw std::length_error("SquashFS check exceeds the entry limit");
+      if (!seen.insert(path).second) throw std::runtime_error("Duplicate SquashFS path");
+      if (!S_ISREG(item.mode)) return;
+      ++files;
+      if (!full) return;
+      auto member = reader.open(path, item.size);
+      if (!member || member->size() != item.size) throw std::runtime_error("Invalid SquashFS file");
+      for (uint64_t pos = 0; pos < item.size;) {
+        auto n = member->read(pos, buffer);
+        if (!n || n > item.size - pos || n > UINT64_MAX - bytes)
+          throw std::runtime_error("Incomplete SquashFS file read");
+        bytes += n;
+        pos += n;
+      }
+    }, false);
+    std::cout << Json{{"mode", argv[3]}, {"files", files}, {"bytes_read", bytes}}.dump() << '\n';
+  } else if (command == "find") {
     std::string filter = argc == 6 ? argv[5] : "all";
     if (filter != "all" && filter != "file" && filter != "folder")
       throw std::invalid_argument("Invalid search filter");
@@ -598,7 +680,7 @@ void squashCommand(char **argv, int argc) {
     throw std::runtime_error("Image changed or output failed");
 }
 
-std::unique_ptr<Reader> openSquash(char const *path) {
+std::unique_ptr<IndexedReader> openSquash(char const *path) {
   return std::make_unique<SquashReader>(path);
 }
 

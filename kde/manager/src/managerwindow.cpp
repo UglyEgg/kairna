@@ -178,7 +178,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     connect(m_compareAction, &QAction::triggered, this, [this] {
         const auto left = currentImage();
         const auto right = QFileDialog::getOpenFileName(this, i18n("Compare With"), QString(),
-                                                       i18n("DwarFS images (*.dwarfs)"));
+                                                       i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs)"));
         if (!right.isEmpty() && currentImage() == left) compareImages(left, right);
     });
 
@@ -710,7 +710,7 @@ void DwarfsManagerWindow::runHistoryWork(std::function<bool()> change,
         m_historyReady = true;
         if (completed) completed(result->ok);
         if (changed) refreshImages();
-        else { updateActions(); if (!isSquashImage(currentImage())) m_integrity->setImage(currentImage()); }
+        else { updateActions(); m_integrity->setImage(currentImage()); }
         const auto requested = std::exchange(m_pendingHistorySelection, QString{});
         if (!requested.isEmpty()) addImage(requested);
         startPendingHistoryWork();
@@ -899,9 +899,8 @@ void DwarfsManagerWindow::selectionChanged()
 {
     const QString path = currentImage();
     const bool squash = isSquashImage(path);
-    m_integrity->setImage(squash ? QString() : path);
+    m_integrity->setImage(path);
     m_imageIcon->setPixmap(QIcon::fromTheme(documentIcon(path)).pixmap(m_imageIcon->size()));
-    m_overviewForm->setRowVisible(m_integrity, !squash);
     m_overviewForm->setRowVisible(m_createdBy, !squash);
     if (m_readIntentPath != path) {
         m_statusRetry->cancel();

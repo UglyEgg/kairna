@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 #pragma once
 #include "imageidentity.h"
+#include "imagereader.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -22,50 +23,45 @@ using Json = nlohmann::json;
 using image::identity;
 using image::Identity;
 
-inline bool sameBytes(Filesystem const &left, Inode a, Filesystem const &right,
-                      Inode b, uint64_t size) {
+inline bool sameBytes(image::IndexedReader const &left, image::IndexedReader const &right,
+                      std::string const &path, uint64_t size) {
+  auto a = left.open(path, size);
+  auto b = right.open(path, size);
+  if (!a || !b || a->size() != size || b->size() != size)
+    throw std::runtime_error("invalid comparison member");
   std::array<char, 128 * 1024> x, y;
   for (uint64_t offset = 0; offset < size;) {
     auto count = std::min<uint64_t>(size - offset, x.size());
-    auto fill = [&](Filesystem const &fs, Inode inode, char *buffer) {
+    auto fill = [&](image::Member const &file, char *buffer) {
       for (size_t done = 0; done < count;) {
-        auto n = fs.read(inode.inode_num(), buffer + done, count - done,
-                         offset + done);
-        if (n <= 0 || static_cast<uint64_t>(n) > count - done)
-          throw std::runtime_error("incomplete comparison read");
+        auto n = file.read(offset + done, std::span(buffer + done, count - done));
+        if (!n || n > count - done) throw std::runtime_error("incomplete comparison read");
         done += n;
       }
     };
-    fill(left, a, x.data());
-    fill(right, b, y.data());
-    if (!std::equal(x.begin(), x.begin() + count, y.begin()))
-      return false;
+    fill(*a, x.data());
+    fill(*b, y.data());
+    if (!std::equal(x.begin(), x.begin() + count, y.begin())) return false;
     offset += count;
   }
   return true;
 }
 
-// Inode views borrow both open filesystems. Keep verification results only
-// for the lifetime of this pair, independently of filters and page offsets.
+// Keep only stored metadata and comparison outcomes across page requests.
 class Index {
-  Filesystem const &left;
-  Filesystem const &right;
   bool verify;
-  // Retain inode handles only while both readers live. Match exact stored
-  // names.
   struct Match {
-    std::array<std::optional<Inode>, 2> sides;
+    std::array<std::optional<image::Entry>, 2> sides;
     std::optional<bool> equal;
   };
   std::map<std::string, Match> paths;
 
 public:
-  Index(Filesystem const &lhs, Filesystem const &rhs, bool content)
-      : left(lhs), right(rhs), verify(content) {
+  Index(image::IndexedReader const &left, image::IndexedReader const &right, bool content)
+      : verify(content) {
     size_t pathBytes = 0;
-    auto index = [&](Filesystem const &fs, size_t side) {
-      auto visit = [&](auto entry) {
-        auto path = entry.unix_path();
+    auto index = [&](image::IndexedReader const &fs, size_t side) {
+      fs.walk([&](std::string path, image::Entry item) {
         if (path.empty() || path == "/")
           return;
         if (path.front() != '/')
@@ -76,27 +72,17 @@ public:
         auto [it, inserted] = paths.try_emplace(path);
         if (inserted)
           pathBytes += path.size();
+        pathBytes += item.target.size();
         if (paths.size() > 1000000 || pathBytes > 128 * 1024 * 1024)
           throw std::runtime_error("comparison index limit exceeded");
         auto &slot = it->second.sides[side];
         if (slot)
           throw std::runtime_error("duplicate image path");
-        slot = entry.inode();
-        if (!verify || side == 0)
-          return;
+        slot = std::move(item);
         auto const &a = it->second.sides[0];
-        if (a && a->is_regular_file() && slot->is_regular_file()) {
-          auto size = left.getattr(*a).size();
-          if (size >= 0 && size == right.getattr(*slot).size())
-            it->second.equal = sameBytes(left, *a, right, *slot, size);
-        }
-      };
-      // Read in physical order to avoid repeatedly decoding evicted blocks.
-      // Report in path order independently of how each image was built.
-      if (verify && side == 1)
-        fs.walk_data_order(visit);
-      else
-        fs.walk(visit);
+        if (verify && side == 1 && a && S_ISREG(a->mode) && S_ISREG(slot->mode) && a->size == slot->size)
+          it->second.equal = sameBytes(left, right, path, a->size);
+      }, verify && side == 1);
     };
     index(left, 0);
     index(right, 1);
@@ -115,13 +101,10 @@ public:
       else if (!b)
         ++removed;
       else {
-        auto x = left.getattr(*a), y = right.getattr(*b);
-        if ((a->mode() & S_IFMT) != (b->mode() & S_IFMT))
+        if ((a->mode & S_IFMT) != (b->mode & S_IFMT))
           reasons.push_back("type");
-        else if (a->is_regular_file()) {
-          if (x.size() < 0 || y.size() < 0)
-            throw std::runtime_error("invalid file size");
-          if (x.size() != y.size())
+        else if (S_ISREG(a->mode)) {
+          if (a->size != b->size)
             reasons.push_back("size");
           else if (!verify)
             ++unverified;
@@ -129,16 +112,16 @@ public:
             reasons.push_back("content");
           else
             ++verified;
-        } else if (a->is_symlink() && left.readlink(*a) != right.readlink(*b))
+        } else if (S_ISLNK(a->mode) && a->target != b->target)
           reasons.push_back("target");
-        else if ((S_ISBLK(a->mode()) || S_ISCHR(a->mode())) &&
-                 x.rdev() != y.rdev())
+        else if ((S_ISBLK(a->mode) || S_ISCHR(a->mode)) &&
+                 a->device != b->device)
           reasons.push_back("device");
-        if ((a->mode() & 07777) != (b->mode() & 07777))
+        if ((a->mode & 07777) != (b->mode & 07777))
           reasons.push_back("permissions");
-        if (x.uid() != y.uid() || x.gid() != y.gid())
+        if (a->uid != b->uid || a->gid != b->gid)
           reasons.push_back("ownership");
-        if (x.mtimespec() != y.mtimespec())
+        if (a->seconds != b->seconds || a->nanos != b->nanos)
           reasons.push_back("mtime");
         if (reasons.empty())
           continue;
@@ -156,11 +139,11 @@ public:
       auto kind = [](auto const &inode) {
         if (!inode)
           return "missing";
-        if (inode->is_regular_file())
+        if (S_ISREG(inode->mode))
           return "file";
-        if (inode->is_directory())
+        if (S_ISDIR(inode->mode))
           return "directory";
-        if (inode->is_symlink())
+        if (S_ISLNK(inode->mode))
           return "link";
         return "special";
       };
@@ -187,9 +170,4 @@ public:
   }
 };
 
-inline Json compare(Filesystem const &left, Filesystem const &right,
-                    bool verify, size_t skip, std::string_view filter) {
-  return Index(left, right, verify).page(skip, filter);
-
-}
 } // namespace comparison

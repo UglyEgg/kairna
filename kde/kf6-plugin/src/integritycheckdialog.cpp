@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "integritycheckdialog.h"
+#include "../../../cpp/reader/imageformat.h"
 #include "bannerwidget.h"
 #include "integrityhistory.h"
 #include "detailsdialog.h"
@@ -78,7 +79,7 @@ IntegrityCheckDialog::IntegrityCheckDialog(const QString &imagePath, QWidget *pa
     headerLayout->setContentsMargins(0, 0, 0, 0);
     headerLayout->setSpacing(kairna_kde::layoutSpacing(this));
     auto *icon = new QLabel(header);
-    icon->setPixmap(QIcon::fromTheme(QStringLiteral("application-x-dwarfs"),
+    icon->setPixmap(QIcon::fromTheme(documentIcon(imagePath),
         QIcon::fromTheme(QStringLiteral("drive-harddisk"))).pixmap(48, 48));
     headerLayout->addWidget(icon, 0, Qt::AlignTop);
     auto *heading = new QWidget(header);
@@ -86,7 +87,7 @@ IntegrityCheckDialog::IntegrityCheckDialog(const QString &imagePath, QWidget *pa
     headingLayout->setContentsMargins(0, 0, 0, 0);
     headingLayout->setSpacing(2);
     const QFileInfo image(imagePath);
-    auto *name = new QLabel(image.fileName().isEmpty() ? i18n("DwarFS image") : image.fileName(), heading);
+    auto *name = new QLabel(image.fileName().isEmpty() ? i18n("Filesystem image") : image.fileName(), heading);
     name->setObjectName(QStringLiteral("integrityImageName"));
     name->setTextFormat(Qt::PlainText);
     name->setFont(kairna_kde::headingFont(name->font()));
@@ -94,7 +95,9 @@ IntegrityCheckDialog::IntegrityCheckDialog(const QString &imagePath, QWidget *pa
     name->setToolTip(image.absoluteFilePath());
     name->setTextInteractionFlags(Qt::TextSelectableByMouse);
     headingLayout->addWidget(name);
-    auto *intro = new QLabel(i18n("Check this image for errors. Large images may take longer."), heading);
+    auto *intro = new QLabel(isSquashImage(imagePath)
+        ? i18n("Check the directory structure and read every file. To confirm the contents match the original, use a trusted checksum list.")
+        : i18n("Check this image for errors. Large images may take longer."), heading);
     intro->setTextFormat(Qt::PlainText);
     intro->setWordWrap(true);
     headingLayout->addWidget(intro);
@@ -202,7 +205,9 @@ void IntegrityCheckDialog::launch(const kairna_kde::IntegrityHistory &history)
                     m_resultDetail->show();
                 }
             } else {
-                m_status->succeed(i18n("Integrity check passed."));
+                m_status->succeed(isSquashImage(m_imagePath)
+                    ? i18n("Structure checked. All files were readable.")
+                    : i18n("Integrity check passed."));
             }
             const auto warnings = warningMessages(m_lastEnv);
             if (!warnings.isEmpty()) {

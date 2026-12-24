@@ -124,7 +124,7 @@ static QString localPathFromSingleUrl(const KFileItemListProperties &props)
     return url.toLocalFile();
 }
 
-static bool allSelectedAreLocalAndHaveSuffix(const KFileItemListProperties &props, const QString &suffix)
+static bool allSelectedAreLocalImages(const KFileItemListProperties &props)
 {
     const auto urls = props.urlList();
     if (urls.isEmpty()) {
@@ -134,7 +134,7 @@ static bool allSelectedAreLocalAndHaveSuffix(const KFileItemListProperties &prop
         if (!u.isLocalFile()) {
             return false;
         }
-        if (!u.toLocalFile().endsWith(suffix, Qt::CaseInsensitive)) {
+        if (!isBrowsableImage(u.toLocalFile())) {
             return false;
         }
     }
@@ -372,14 +372,14 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
 {
     const auto urls = fileItemInfos.urlList();
     if (urls.size() == 2 && urls.first() != urls.last() && fileItemInfos.isFile()
-        && allSelectedAreLocalAndHaveSuffix(fileItemInfos, QStringLiteral(".dwarfs"))) {
+        && allSelectedAreLocalImages(fileItemInfos)) {
         auto *compare = new QAction(QIcon::fromTheme(QStringLiteral("edit-select-invert")),
-                                    i18n("Compare DwarFS Images…"), parentWidget);
+                                    i18n("Compare Filesystem Images…"), parentWidget);
         connect(compare, &QAction::triggered, compare, [urls, parent = QPointer<QWidget>(parentWidget)] {
             if (!QProcess::startDetached(QStringLiteral("kairna-manager"),
                                          {QStringLiteral("--compare"), QStringLiteral("--"),
                                           urls.first().toLocalFile(), urls.last().toLocalFile()}))
-                QMessageBox::critical(parent, i18n("Compare DwarFS Images"), i18n("Could not start Kairna."));
+                QMessageBox::critical(parent, i18n("Compare Filesystem Images"), i18n("Could not start Kairna."));
         });
         return {compare};
     }

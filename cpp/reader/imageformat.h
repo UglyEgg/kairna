@@ -36,7 +36,7 @@ inline ImageCapabilities imageCapabilities(const QString &path)
     const bool dwarfs = !isSquashImage(path);
     QStringList algorithms{QStringLiteral("sha256"), QStringLiteral("sha512")};
     if (dwarfs) algorithms.append(QStringLiteral("sha512-256"));
-    return {dwarfs, dwarfs, dwarfs, algorithms};
+    return {true, true, dwarfs, algorithms};
 }
 
 inline QStringList squashCompressionMethods()
