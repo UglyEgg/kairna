@@ -39,7 +39,7 @@
 namespace image {
 namespace {
 using namespace std::chrono;
-constexpr size_t blockSize = 128 * 1024;
+constexpr size_t inputChunk = 128 * 1024;
 
 void check(int code) {
   if (code < 0)
@@ -203,7 +203,7 @@ void writeFile(int root, Node &node, sqfs_block_processor_t *processor,
   auto fd = node.open(root, O_RDONLY | O_NONBLOCK);
   node.validate(fd);
   check(sqfs_block_processor_begin_file(processor, &node.inode, nullptr, 0));
-  std::array<char, blockSize> buffer;
+  std::array<char, inputChunk> buffer;
   for (off_t left = node.st.st_size; left > 0;) {
     auto n =
         ::read(fd.value, buffer.data(), std::min<off_t>(left, buffer.size()));
@@ -313,7 +313,7 @@ void writeTree(int root, std::deque<Node> &nodes, sqfs_file_t *out,
 }
 } // namespace
 
-void buildSquash(char const *source, char const *stagingFile, char const *compression) {
+void buildSquash(char const *source, char const *stagingFile, const SquashSettings &settings) {
   // Only the supervising CLI publishes an image. On cancellation it stops
   // this process, waits for exit, then unlinks the private staging file.
   Descriptor target(
@@ -334,18 +334,26 @@ void buildSquash(char const *source, char const *stagingFile, char const *compre
   auto fdPath = "/proc/self/fd/" + std::to_string(target.value);
   auto out = own(sqfs_open_file(fdPath.c_str(), SQFS_FILE_OPEN_OVERWRITE));
   sqfs_super_t super{};
-  const std::string_view name(compression);
+  if (!settings.valid()) throw std::invalid_argument("Invalid SquashFS compression settings");
+  const auto blockSize = static_cast<sqfs_u32>(settings.blockKiB * 1024);
+  const auto name = settings.codec.toStdString();
   SQFS_COMPRESSOR method;
   if (name == "zstd") method = SQFS_COMP_ZSTD;
   else if (name == "gzip") method = SQFS_COMP_GZIP;
+  else if (name == "lzma") method = SQFS_COMP_LZMA;
   else if (name == "xz") method = SQFS_COMP_XZ;
   else if (name == "lz4") method = SQFS_COMP_LZ4;
   else throw std::invalid_argument("Unknown SquashFS compression");
   check(sqfs_super_init(&super, blockSize, std::time(nullptr), method));
   check(sqfs_super_write(&super, out.get()));
-  auto compressor = [method](int flags) {
+  auto compressor = [&](int flags) {
     sqfs_compressor_config_t cfg{};
     check(sqfs_compressor_config_init(&cfg, method, blockSize, flags));
+    if (method == SQFS_COMP_LZ4) {
+      if (!flags && settings.level) cfg.flags |= SQFS_COMP_FLAG_LZ4_HC;
+    } else {
+      cfg.level = settings.level;
+    }
     sqfs_compressor_t *result = nullptr;
     check(sqfs_compressor_create(&cfg, &result));
     return own(result);

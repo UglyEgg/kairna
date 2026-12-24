@@ -318,8 +318,20 @@ int main(int argc, char **argv) {
       image::squashCommand(argv, argc);
       return 0;
     }
-    if ((argc == 4 || argc == 5) && std::string_view(argv[1]) == "build-squashfs") {
-      image::buildSquash(argv[2], argv[3], argc == 5 ? argv[4] : "zstd");
+    if ((argc == 4 || argc == 5 || argc == 7) && std::string_view(argv[1]) == "build-squashfs") {
+      auto settings = squashPreset(QStringLiteral("balanced"));
+      if (argc >= 5) {
+        settings.codec = QString::fromLatin1(argv[4]);
+        settings.level = squashDefaultLevel(settings.codec);
+      }
+      if (argc == 7) {
+        bool levelOk, blockOk;
+        settings.level = QString::fromLatin1(argv[5]).toInt(&levelOk);
+        settings.blockKiB = QString::fromLatin1(argv[6]).toInt(&blockOk);
+        if (!levelOk || !blockOk || !settings.valid())
+          throw std::invalid_argument("Invalid SquashFS settings");
+      }
+      image::buildSquash(argv[2], argv[3], settings);
       return 0;
     }
     if (argc == 3 && std::string_view(argv[1]) == "squash-build-summary") {

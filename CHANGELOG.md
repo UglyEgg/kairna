@@ -4,6 +4,10 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 ## Unreleased
 
+- Choose Balanced, Faster access or Smaller image when creating SquashFS
+  images in Dolphin or Kairna. Custom settings and the CLI let you adjust
+  the codec, compression level and block size.
+
 - Compare DwarFS and SquashFS images in any pairing. Verify Contents checks
   matching regular files byte for byte.
 - Check SquashFS structure and read all regular files to find unreadable data.
@@ -15,7 +19,7 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 - Browse SquashFS with the CLI using ls, find, peek, usage and cat.
 - Export SHA-256 and SHA-512 checksums for SquashFS files.
-- Create SquashFS images with Zstandard, gzip, XZ or LZ4 in Dolphin or Kairna,
+- Create SquashFS images with Zstandard, gzip, XZ, LZ4 or legacy LZMA,
   using the bundled writer, with live progress, cancellation and optional
   measurement before saving.
 - Mount SquashFS images read-only and access them through Dolphin’s Places.

@@ -1532,7 +1532,7 @@ void DwarfsManagerWindow::createFromFolder(const QString &source)
     if (!options.accepted) return;
     QStringList arguments{QStringLiteral("build"), QStringLiteral("--output"), options.outputPath};
     if (options.squash) arguments << QStringLiteral("--format") << QStringLiteral("squashfs")
-        << QStringLiteral("--squash-codec") << options.squashCompression;
+        << options.squashArgs;
     for (const QString &argument : options.profileArgs) {
         const QString trimmed = argument.trimmed();
         if (!trimmed.isEmpty()) arguments << QStringLiteral("--mkdwarfs-arg") << trimmed;

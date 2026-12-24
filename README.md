@@ -21,8 +21,13 @@ To create a SquashFS image, right-click a folder in Dolphin and choose
 folder. Choose **More options → Measure image size before creating** to
 preview the result and keep the measured image without rebuilding it.
 
-Kairna uses Zstandard by default. You can also choose gzip, XZ or LZ4 in the
-creation dialog. DwarFS compression profiles apply only to DwarFS.
+For SquashFS, start with **Balanced** (Zstandard). Choose **Faster access**
+(LZ4 with smaller blocks) for frequent reads or **Smaller image** (XZ with
+larger blocks) when saving space matters more than build time. Results vary
+with the files. **Custom** lets you choose the codec, compression level and
+block size for this image. Use legacy LZMA only if your reader supports it.
+DwarFS uses its own compression profiles.
+
 After scanning, the progress window shows file totals, bytes
 read and written, and a provisional compression ratio. Cancel before saving
 to discard the unfinished image and leave any existing image untouched.
@@ -167,7 +172,7 @@ The command-line interface exposes the same engine for scripts:
 
 ```sh
 kairna build ./folder --output ./archive.dwarfs
-kairna build ./folder --format squashfs --output ./archive.squashfs
+kairna build ./folder --format squashfs --output ./archive.squashfs --squash-profile fast
 kairna status ./archive.dwarfs
 kairna mount ./archive.dwarfs
 kairna extract ./archive.dwarfs ./restored

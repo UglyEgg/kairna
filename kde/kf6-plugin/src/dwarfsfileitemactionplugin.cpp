@@ -458,7 +458,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
             args << QStringLiteral("build")
                  << QStringLiteral("--output") << res.outputPath;
             if (res.squash) args << QStringLiteral("--format") << QStringLiteral("squashfs")
-                << QStringLiteral("--squash-codec") << res.squashCompression;
+                << res.squashArgs;
             for (const QString &a : res.profileArgs) {
                 // Avoid emitting a bare "--mkdwarfs-arg" with an empty value; this
                 // produces a Clap parse error that looks like a plugin bug (it is).

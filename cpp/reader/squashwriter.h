@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "imageformat.h"
+
 namespace image {
-void buildSquash(char const *source, char const *stagingFile, char const *compression);
+void buildSquash(char const *source, char const *stagingFile, const SquashSettings &settings);
 }

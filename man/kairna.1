@@ -36,14 +36,26 @@ Show version and affiliation notice.
 .RB [ --dry-run ]
 .RB [ --preview ]
 .RI [ --format " dwarfs|squashfs"]
-.RI [ --squash-codec " zstd|gzip|xz|lz4"]
+.RI [ --squash-profile " balanced|fast|small"]
+.RI [ --squash-codec " zstd|gzip|xz|lz4|lzma"]
+.RI [ --squash-level " N"]
+.RI [ --squash-block-kib " N"]
 .RI [ --compression " ALGO"]
 .RI [ --mkdwarfs-arg " TOKEN"]
 .PP
 Choose SquashFS with a .squashfs, .sqfs, .sqsh or .sfs output name.
 Other names default to DwarFS. An explicit format must agree with a known
-extension. Save SquashFS images outside the source directory. Choose zstd
-(the default), gzip, xz or lz4 using --squash-codec or --compression. DwarFS
+extension. Save SquashFS images outside the source directory.
+.PP
+Use --squash-profile balanced (default, Zstandard level 15, 128 KiB),
+fast (LZ4 fast mode, 64 KiB) or small (XZ level 7, 1024 KiB).
+.PP
+For manual settings, omit --squash-profile. Choose a codec with
+--squash-codec or --compression. The --squash-level ranges are zstd 1–22,
+gzip 1–9, xz 0–9, legacy lzma 0–9 and lz4 0 (fast) or 1 (high compression).
+Set --squash-block-kib to 64, 128, 256, 512 or 1024.
+.PP
+DwarFS
 profiles and --mkdwarfs-arg apply only to DwarFS.
 .PP
 Create an image using the bundled engine. An existing output requires explicit

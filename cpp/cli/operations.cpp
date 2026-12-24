@@ -567,6 +567,11 @@ J build_command(Input const &in, Config const &cfg) {
   const bool squash = format == "squashfs";
   if (in.has("squash-codec") && (!squash || in.has("compression")))
     throw Error(2, "Use --squash-codec only for SquashFS and without --compression");
+  const bool manual = in.has("squash-codec") || in.has("squash-level") || in.has("squash-block-kib");
+  if ((!squash && (manual || in.has("squash-profile"))) ||
+      (in.has("squash-profile") && (manual || in.has("compression"))) ||
+      (squash && in.has("publish-preview") && (manual || in.has("squash-profile") || in.has("compression"))))
+    throw Error(2, "Use a SquashFS profile or manual settings only when creating a SquashFS image");
   if (!squash && format != "dwarfs")
     throw Error(2, "expected --format dwarfs or squashfs");
   if (isBrowsableImage(qs(dest.string())) && squash != isSquashImage(qs(dest.string())))
@@ -614,10 +619,25 @@ J build_command(Input const &in, Config const &cfg) {
     const auto relative = dest.lexically_relative(root);
     if (!relative.empty() && *relative.begin() != "..")
       throw Error(2, "save the SquashFS image outside its source folder");
-    auto codec = in.get("squash-codec", in.get("compression", "zstd"));
-    if (!squashCompressionMethods().contains(qs(codec)))
-      throw Error(2, "Unsupported SquashFS compression method");
-    actual = {root, dest.string(), codec};
+    auto settings = squashPreset(qs(in.get("squash-profile", "balanced")));
+    if (!settings.valid()) throw Error(2, "Choose a SquashFS profile: balanced, fast or small");
+    if (manual || in.has("compression")) {
+      settings.codec = qs(in.get("squash-codec", in.get("compression", "zstd")));
+      settings.level = squashDefaultLevel(settings.codec);
+      auto readNumber = [&](const char *key, int &value) {
+        if (!in.has(key)) return;
+        const auto raw = in.get(key);
+        const auto end = raw.data() + raw.size();
+        const auto parsed = std::from_chars(raw.data(), end, value);
+        if (parsed.ec != std::errc() || parsed.ptr != end)
+          throw Error(2, "Invalid number for --" + std::string(key));
+      };
+      readNumber("squash-level", settings.level);
+      readNumber("squash-block-kib", settings.blockKiB);
+      if (!settings.valid()) throw Error(2, "Unsupported SquashFS codec, level or block size");
+    }
+    actual = {root, dest.string(), str(settings.codec), std::to_string(settings.level),
+              std::to_string(settings.blockKiB)};
   } else {
     args = cfg.value["mkdwarfs"]["args"].get<std::vector<std::string>>();
     auto extra = in.many("mkdwarfs-arg");

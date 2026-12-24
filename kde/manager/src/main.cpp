@@ -62,10 +62,21 @@ int main(int argc, char **argv)
                 if (++i >= args.size() - 1 || args.at(i) != QLatin1String("squashfs")) return 2;
                 continue;
             }
-            if (args.at(i) == QLatin1String("--squash-codec")) {
+            if (args.at(i).startsWith(QLatin1String("--squash-"))) {
                 if (i < 5 || args.at(i - 2) != QLatin1String("--format")
-                    || args.at(i - 1) != QLatin1String("squashfs")
-                    || ++i >= args.size() - 1 || !squashCompressionMethods().contains(args.at(i))) return 2;
+                    || args.at(i - 1) != QLatin1String("squashfs") || i + 1 >= args.size() - 1) return 2;
+                if (args.at(i) == QLatin1String("--squash-profile")) {
+                    if (!squashPreset(args.at(++i)).valid()) return 2;
+                    continue;
+                }
+                if (args.at(i) != QLatin1String("--squash-codec") || i + 5 >= args.size() - 1
+                    || args.at(i + 2) != QLatin1String("--squash-level")
+                    || args.at(i + 4) != QLatin1String("--squash-block-kib")) return 2;
+                bool levelOk, blockOk;
+                const SquashSettings settings{args.at(i + 1), args.at(i + 3).toInt(&levelOk),
+                                              args.at(i + 5).toInt(&blockOk)};
+                if (!levelOk || !blockOk || !settings.valid()) return 2;
+                i += 5;
                 continue;
             }
             if (args.at(i) != QLatin1String("--mkdwarfs-arg") || ++i >= args.size() - 1) return 2;

@@ -24,6 +24,7 @@
 #include <QFileInfo>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QFormLayout>
 #include <QIcon>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -268,16 +269,64 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
 
     addDivider();
     auto *codecPanel = new QWidget(&dialog);
-    auto *codecLayout = new QHBoxLayout(codecPanel);
+    auto *codecLayout = new QFormLayout(codecPanel);
     codecLayout->setContentsMargins(0, 0, 0, 0);
+    codecLayout->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
+    auto *preset = new QComboBox(codecPanel);
+    preset->setObjectName(QStringLiteral("squashProfile"));
+    preset->addItem(i18n("Balanced (default)"), QStringLiteral("balanced"));
+    preset->addItem(i18n("Faster access"), QStringLiteral("fast"));
+    preset->addItem(i18n("Smaller image"), QStringLiteral("small"));
+    preset->addItem(i18n("Custom"), QStringLiteral("custom"));
+    codecLayout->addRow(i18n("Compression:"), preset);
+    auto *description = new QLabel(codecPanel);
+    description->setWordWrap(true);
+    codecLayout->addRow(QString(), description);
     auto *codec = new QComboBox(codecPanel);
     codec->setObjectName(QStringLiteral("squashCompression"));
-    for (const auto &method : squashCompressionMethods())
-        codec->addItem(method == QLatin1String("zstd") ? i18n("Zstandard (default)") : method.toUpper(), method);
-    auto *codecLabel = new QLabel(i18n("Compression:"), codecPanel);
-    codecLabel->setBuddy(codec);
-    codecLayout->addWidget(codecLabel);
-    codecLayout->addWidget(codec, 1);
+    for (const auto &method : squashCompressionMethods()) {
+        auto label = method.toUpper();
+        if (method == QLatin1String("zstd")) label = QStringLiteral("Zstandard");
+        if (method == QLatin1String("lzma")) label = i18n("LZMA (legacy)");
+        codec->addItem(label, method);
+    }
+    auto *level = new QComboBox(codecPanel);
+    level->setObjectName(QStringLiteral("squashLevel"));
+    auto *block = new QComboBox(codecPanel);
+    block->setObjectName(QStringLiteral("squashBlockKiB"));
+    for (int size : {64, 128, 256, 512, 1024})
+        block->addItem(i18n("%1 KiB", size), size);
+    block->setCurrentIndex(1);
+    block->setToolTip(i18n("Larger blocks may compress better. Smaller blocks can make individual files faster to open."));
+    codecLayout->addRow(i18n("Method:"), codec);
+    codecLayout->addRow(i18n("Level:"), level);
+    codecLayout->addRow(i18n("Block size:"), block);
+    auto showLevels = [=] {
+        level->clear();
+        const QString method = codec->currentData().toString();
+        if (method == QLatin1String("lz4")) {
+            level->addItem(i18n("Fast"), 0);
+            level->addItem(i18n("High compression"), 1);
+        } else {
+            for (int n = 0; n <= 22; ++n)
+                if (SquashSettings{method, n, 128}.valid()) level->addItem(QString::number(n), n);
+        }
+        level->setCurrentIndex(level->findData(squashDefaultLevel(method)));
+    };
+    auto showProfile = [=, &dialog] {
+        const auto key = preset->currentData().toString();
+        const bool custom = key == QLatin1String("custom");
+        for (auto *field : {codec, level, block}) codecLayout->setRowVisible(field, custom);
+        codecLayout->setRowVisible(description, !custom);
+        if (key == QLatin1String("balanced")) description->setText(i18n("Zstandard balances image size and speed."));
+        if (key == QLatin1String("fast")) description->setText(i18n("LZ4 favors quick reads and may use more space."));
+        if (key == QLatin1String("small")) description->setText(i18n("XZ favors smaller images and takes longer to create."));
+        QTimer::singleShot(0, &dialog, [&dialog] { dialog.adjustSize(); });
+    };
+    QObject::connect(codec, &QComboBox::currentIndexChanged, &dialog, showLevels);
+    QObject::connect(preset, &QComboBox::currentIndexChanged, &dialog, showProfile);
+    showLevels();
+    showProfile();
     codecPanel->hide();
     root->addWidget(codecPanel);
     auto *squashStatus = new QLabel(i18n("Save the image outside the source folder."), &dialog);
@@ -482,7 +531,15 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         result.outputPath = QDir::isAbsolutePath(imageName)
             ? imageName : QDir(outputDirectory).filePath(imageName);
         result.squash = squash();
-        if (result.squash) result.squashCompression = codec->currentData().toString();
+        if (result.squash) {
+            const auto key = preset->currentData().toString();
+            if (key == QLatin1String("custom"))
+                result.squashArgs = {QStringLiteral("--squash-codec"), codec->currentData().toString(),
+                                     QStringLiteral("--squash-level"), level->currentData().toString(),
+                                     QStringLiteral("--squash-block-kib"), block->currentData().toString()};
+            else
+                result.squashArgs = {QStringLiteral("--squash-profile"), key};
+        }
         if (!result.squash) {
             result.profileName = compressionName;
             result.profileArgs = compressionArgs;
