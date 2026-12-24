@@ -23,4 +23,4 @@ $XGETTEXT "${options[@]}" --from-code=UTF-8 --language=C++ \
     --flag=i18n:1:kde-format --flag=i18nc:2:kde-format \
     --flag=i18np:1:kde-format --flag=i18np:2:kde-format \
     --flag=i18ncp:2:kde-format --flag=i18ncp:3:kde-format \
-    --package-name=DwarFSctl --output="$podir/dwarfsctl.pot" "${sources[@]}"
+    --package-name=Kairna --output="$podir/kairna.pot" "${sources[@]}"

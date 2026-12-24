@@ -8,7 +8,7 @@ with tempfile.TemporaryDirectory() as tmp:
     backend=root/'forbidden-backend'
     backend.write_text('#!/usr/bin/python3\nfrom pathlib import Path\nPath(__file__).with_suffix(".called").touch()\n')
     backend.chmod(0o700)
-    env['DWARFSCTL_BIN']=str(backend)
+    env['KAIRNA_BIN']=str(backend)
     env.pop('QT_QPA_PLATFORM',None)
     result=subprocess.run([sys.argv[1],str(image),str(output),'128'],env=env,capture_output=True,timeout=10)
     assert result.returncode==0,(result.returncode,result.stderr)

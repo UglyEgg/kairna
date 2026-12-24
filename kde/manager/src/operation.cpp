@@ -3,7 +3,7 @@
 #include "operation.h"
 #include "buildfeedback.h"
 #include "extractionfeedback.h"
-#include "dwarfsctljob.h"
+#include "kairnajob.h"
 #include <KLocalizedString>
 #include <KUiServerV2JobTracker>
 #include <QApplication>
@@ -18,7 +18,7 @@
 
 using namespace dwarfsplugin;
 
-static const QString tray = QStringLiteral("org.quest.entropy.dwarfsctl.Tray");
+static const QString tray = QStringLiteral("quest.entropy.kairna.Tray");
 
 ImageOperation::ImageOperation(QDialog *dialog)
     : QObject(dialog), m_dialog(dialog)
@@ -28,7 +28,7 @@ ImageOperation::ImageOperation(QDialog *dialog)
 void ImageOperation::announce(bool active)
 {
     if (m_path.isEmpty()) return;
-    auto request = QDBusMessage::createMethodCall(tray, QStringLiteral("/org/quest/entropy/dwarfsctl/Tray"),
+    auto request = QDBusMessage::createMethodCall(tray, QStringLiteral("/quest/entropy/kairna/Tray"),
                                                   tray, QStringLiteral("UpdateOperation"));
     request.setAutoStartService(false);
     request << m_path << (active ? m_label : QString{});
@@ -61,20 +61,20 @@ ImageOperation *ImageOperation::start(const QStringList &args, int timeout, bool
     auto *op = new ImageOperation(dialog);
     op->m_label = build ? i18n("Creating %1", name) : i18n("Extracting %1", name);
     dialog->setWindowTitle(op->m_label);
-    auto *job = new DwarfsctlJob({op->m_label, args, timeout, false}, op);
+    auto *job = new KairnaJob({op->m_label, args, timeout, false}, op);
     op->m_job = job;
 
     auto *background = dialog->findChild<QDialogButtonBox *>()->addButton(
         i18n("Run in Background"), QDialogButtonBox::ActionRole);
     connect(background, &QPushButton::clicked, dialog, &QWidget::showMinimized);
-    connect(job, &DwarfsctlJob::cancellationPending, dialog, [=] {
+    connect(job, &KairnaJob::cancellationPending, dialog, [=] {
         background->setEnabled(false);
         if (creation) creation->cancelling();
         else extraction->cancelling();
     });
     if (creation) {
-        connect(job, &DwarfsctlJob::buildMetrics, creation, &BuildFeedback::progressSample);
-        connect(job, &DwarfsctlJob::buildPhase, creation, &BuildFeedback::phase);
+        connect(job, &KairnaJob::buildMetrics, creation, &BuildFeedback::progressSample);
+        connect(job, &KairnaJob::buildPhase, creation, &BuildFeedback::phase);
         connect(creation, &BuildFeedback::cancelRequested, op, &ImageOperation::Cancel);
     } else {
         connect(extraction, &ExtractionFeedback::cancelRequested, op, &ImageOperation::Cancel);

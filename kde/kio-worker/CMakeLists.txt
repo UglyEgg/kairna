@@ -4,14 +4,14 @@
 # KIO worker for DwarFS images: makes a .dwarfs image browsable as a first-class
 # location (dwarfs:/path/to/image.dwarfs/inner/path) without mounting it.
 #
-# All image access goes through the C++ dwarfsctl backend and its pinned engine.
+# All image access goes through the C++ kairna backend and its pinned engine.
 
 cmake_minimum_required(VERSION 3.24)
 
-file(READ "${CMAKE_CURRENT_LIST_DIR}/VERSION" DWARFSCTL_KIO_WORKER_VERSION)
-string(STRIP "${DWARFSCTL_KIO_WORKER_VERSION}" DWARFSCTL_KIO_WORKER_VERSION)
+file(READ "${CMAKE_CURRENT_LIST_DIR}/VERSION" KAIRNA_KIO_WORKER_VERSION)
+string(STRIP "${KAIRNA_KIO_WORKER_VERSION}" KAIRNA_KIO_WORKER_VERSION)
 
-project(dwarfsctl_kio_worker VERSION "${DWARFSCTL_KIO_WORKER_VERSION}" LANGUAGES CXX)
+project(kairna_kio_worker VERSION "${KAIRNA_KIO_WORKER_VERSION}" LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,10 +39,10 @@ set(WORKER_SOURCES
     src/main.cpp
     src/dwarfs_worker.cpp
     src/dwarfs_worker.h
-    src/dwarfsctl_cat.cpp
-    src/dwarfsctl_cat.h
-    src/dwarfsctl_ls.cpp
-    src/dwarfsctl_ls.h
+    src/kairna_cat.cpp
+    src/kairna_cat.h
+    src/kairna_ls.cpp
+    src/kairna_ls.h
     src/error_mapping.cpp
     src/error_mapping.h
     src/url_resolver.cpp
@@ -63,7 +63,7 @@ kcoreaddons_add_plugin(dwarfs
 )
 
 target_compile_definitions(dwarfs PRIVATE
-    DWARFSCTL_KIO_JSON="${CMAKE_CURRENT_BINARY_DIR}/dwarfs.json"
+    KAIRNA_KIO_JSON="${CMAKE_CURRENT_BINARY_DIR}/dwarfs.json"
 )
 
 target_link_libraries(dwarfs PRIVATE
@@ -78,10 +78,10 @@ target_link_libraries(dwarfs PRIVATE
 # on any machine -- including CI, which has no DwarFS tools:
 #
 #   tst_url_resolver  URL parsing plus local directory checks; no KIO/processes.
-#   tst_dwarfsctl_ls  parses recorded backend envelopes; runs no process.
+#   tst_kairna_ls  parses recorded backend envelopes; runs no process.
 #
 # A third suite that drives real images belongs here only behind the
-# DWARFSCTL_INTEGRATION=1 gate, so it cannot pass silently where tools are absent.
+# KAIRNA_INTEGRATION=1 gate, so it cannot pass silently where tools are absent.
 # i18n: install translations if provided (gettext via KI18n), mirroring the plugin.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/po")
     if(COMMAND ki18n_install)
@@ -100,26 +100,26 @@ if(BUILD_TESTING)
     target_include_directories(tst_url_resolver PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(tst_url_resolver PRIVATE Qt6::Core Qt6::Test)
 
-    add_executable(tst_dwarfsctl_ls
-        tests/tst_dwarfsctl_ls.cpp
-        src/dwarfsctl_ls.cpp
-        src/dwarfsctl_ls.h
+    add_executable(tst_kairna_ls
+        tests/tst_kairna_ls.cpp
+        src/kairna_ls.cpp
+        src/kairna_ls.h
     )
-    target_include_directories(tst_dwarfsctl_ls PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(tst_dwarfsctl_ls PRIVATE Qt6::Core Qt6::Test)
+    target_include_directories(tst_kairna_ls PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(tst_kairna_ls PRIVATE Qt6::Core Qt6::Test)
 
     # The F4 regression suite: a fake backend counts real invocations, proving a
     # browse is one listing plus cached lookups rather than a re-list per stat.
     add_executable(tst_listing_lookup
         tests/tst_listing_lookup.cpp
-        src/dwarfsctl_ls.cpp
-        src/dwarfsctl_ls.h
+        src/kairna_ls.cpp
+        src/kairna_ls.h
     )
     target_include_directories(tst_listing_lookup PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(tst_listing_lookup PRIVATE Qt6::Core Qt6::Test)
 
-    # End-to-end suite: runs the real `dwarfsctl ls` against a real image. Gated on
-    # DWARFSCTL_INTEGRATION=1 at runtime -- it prints a loud SKIP and passes when
+    # End-to-end suite: runs the real `kairna ls` against a real image. Gated on
+    # KAIRNA_INTEGRATION=1 at runtime -- it prints a loud SKIP and passes when
     # the gate is off, so it never fails a machine without DwarFS, and never
     # silently pretends to have run.
     # The mapping uses i18n(), so this target links KF6::I18n as well as Qt.
@@ -132,20 +132,20 @@ if(BUILD_TESTING)
     # KIOCore is needed for the KIO error codes, not just I18n for the messages.
     target_link_libraries(tst_error_mapping PRIVATE Qt6::Core Qt6::Test KF6::I18n KF6::KIOCore)
 
-    add_executable(tst_dwarfsctl_cat
-        tests/tst_dwarfsctl_cat.cpp
-        src/dwarfsctl_cat.cpp
-        src/dwarfsctl_cat.h
+    add_executable(tst_kairna_cat
+        tests/tst_kairna_cat.cpp
+        src/kairna_cat.cpp
+        src/kairna_cat.h
     )
-    target_include_directories(tst_dwarfsctl_cat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(tst_dwarfsctl_cat PRIVATE Qt6::Core Qt6::Test)
+    target_include_directories(tst_kairna_cat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(tst_kairna_cat PRIVATE Qt6::Core Qt6::Test)
 
     add_executable(tst_image_reader_integration
         tests/tst_image_reader_integration.cpp
-        src/dwarfsctl_cat.cpp
-        src/dwarfsctl_cat.h
-        src/dwarfsctl_ls.cpp
-        src/dwarfsctl_ls.h
+        src/kairna_cat.cpp
+        src/kairna_cat.h
+        src/kairna_ls.cpp
+        src/kairna_ls.h
     )
     target_include_directories(tst_image_reader_integration PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(tst_image_reader_integration PRIVATE Qt6::Core Qt6::Test)
@@ -155,8 +155,8 @@ if(BUILD_TESTING)
 
     enable_testing()
     add_test(NAME tst_url_resolver COMMAND tst_url_resolver)
-    add_test(NAME tst_dwarfsctl_ls COMMAND tst_dwarfsctl_ls)
-    add_test(NAME tst_dwarfsctl_cat COMMAND tst_dwarfsctl_cat)
+    add_test(NAME tst_kairna_ls COMMAND tst_kairna_ls)
+    add_test(NAME tst_kairna_cat COMMAND tst_kairna_cat)
     add_test(NAME tst_error_mapping COMMAND tst_error_mapping)
     add_test(NAME tst_listing_lookup COMMAND tst_listing_lookup)
     add_test(NAME tst_image_reader_integration COMMAND tst_image_reader_integration)

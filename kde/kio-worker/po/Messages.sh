@@ -17,5 +17,5 @@ cpp_files=$(find ../src ../tests -type f \( -name '*.cpp' -o -name '*.h' \) -pri
 # shellcheck disable=SC2086
 $XGETTEXT --from-code=UTF-8 -kI18N_NOOP -kI18N_NOOP2 -kI18N_NOOP2_NOSTRIP \
   -ki18n -ki18nc:1c,2 -ki18np -ki18ncp:1c,2 \
-  -o "${podir}/dwarfsctl-kio-worker.pot" \
+  -o "${podir}/kairna-kio-worker.pot" \
   ${cpp_files}

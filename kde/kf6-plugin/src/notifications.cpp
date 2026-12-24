@@ -5,7 +5,7 @@
 
 #include "notifications.h"
 
-#include "dwarfsctljson.h"
+#include "kairnajson.h"
 
 #include <KNotification>
 
@@ -30,13 +30,13 @@ static QString eventIdForKind(NotifyKind kind)
 {
     switch (kind) {
     case NotifyKind::Info:
-        return QStringLiteral("dwarfsctl-info");
+        return QStringLiteral("kairna-info");
     case NotifyKind::Warning:
-        return QStringLiteral("dwarfsctl-warning");
+        return QStringLiteral("kairna-warning");
     case NotifyKind::Error:
-        return QStringLiteral("dwarfsctl-error");
+        return QStringLiteral("kairna-error");
     }
-    return QStringLiteral("dwarfsctl-info");
+    return QStringLiteral("kairna-info");
 }
 
 void notifyResult(QObject *parent, NotifyKind kind, const QString &title, const QString &message, const QString &mountpoint)

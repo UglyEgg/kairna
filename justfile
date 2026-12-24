@@ -10,4 +10,4 @@ guard:
     python3 tests/guards.py
 docs:
     python3 tests/docs_check.py
-    groff -man -Tutf8 -z man/dwarfsctl.1
+    groff -man -Tutf8 -z man/kairna.1

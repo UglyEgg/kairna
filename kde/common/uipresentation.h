@@ -6,7 +6,7 @@
 #include <QStyle>
 #include <QWidget>
 
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 
 inline int layoutSpacing(const QWidget *widget)
 {
@@ -28,4 +28,4 @@ inline QFont headingFont(QFont font)
     return font;
 }
 
-} // namespace dwarfsctl_kde
+} // namespace kairna_kde

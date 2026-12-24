@@ -6,7 +6,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 #include <KLocalizedString>
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 OperationStatus::OperationStatus(QWidget *parent, const QString &textObjectName) : QWidget(parent)
 {
     setObjectName(QStringLiteral("operationStatus"));

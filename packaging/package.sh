@@ -12,14 +12,14 @@ if [[ "$ID" == fedora ]]; then
   trap 'rm -rf "$work"' EXIT
   mkdir -p "$work"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
   cat > "$work/SPECS/package.spec" <<SPEC
-Name: dwarfs-dolphin
+Name: kairna
 Version: $version
 Release: 1%{?dist}
-Summary: Native DwarFS CLI and KDE integration
+Summary: Kairna filesystem image manager for KDE Plasma
 License: GPL-3.0-or-later AND MIT AND BSL-1.0 AND Apache-2.0 AND CC0-1.0
-URL: https://github.com/UglyEgg/dwarfsctl
+URL: https://github.com/UglyEgg/kairna
 Provides: bundled(dwarfs) = 0.15.10
-Provides: dwarfsctl = $version
+Conflicts: dwarfs-dolphin, dwarfsctl, dwarfsctl-integration
 Requires: fuse3, coreutils, shared-mime-info, desktop-file-utils, qt6-qtwayland, dbus-daemon
 Recommends: dolphin
 %description
@@ -32,12 +32,12 @@ cp -a $stage/. %{buildroot}/
 chown -R root:root %{buildroot}
 %files
 /usr/bin/*
-/usr/libexec/dwarfsctl-engine
+/usr/libexec/kairna-engine
 /usr/lib*/qt6/plugins/*
 /usr/lib/systemd/user/*
 /usr/share/*
-%config(noreplace) /etc/dwarfs-dolphin/config.toml
-/etc/xdg/autostart/dwarfsctl-tray.desktop
+%config(noreplace) /etc/kairna/config.toml
+/etc/xdg/autostart/kairna-tray.desktop
 %changelog
 * Fri Dec 04 2026 Richard Majewski <uglyegg@entropy.quest> - $version-1
 - Improve Dolphin recovery, native thumbnails and portal folder selection.
@@ -51,19 +51,19 @@ else
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   cp -a "$stage" "$work/payload"
-  install -Dm644 "$(dirname "$0")/debian/copyright" "$work/payload/usr/share/doc/dwarfs-dolphin/copyright"
+  install -Dm644 "$(dirname "$0")/debian/copyright" "$work/payload/usr/share/doc/kairna/copyright"
   mkdir -p "$work/debian" "$work/payload/DEBIAN"
   cat > "$work/debian/control" <<CTRL
-Source: dwarfs-dolphin
+Source: kairna
 Section: utils
 Priority: optional
 Maintainer: UglyEgg <uglyegg@users.noreply.github.com>
-Homepage: https://github.com/UglyEgg/dwarfsctl
-Vcs-Git: https://github.com/UglyEgg/dwarfsctl.git
+Homepage: https://github.com/UglyEgg/kairna
+Vcs-Git: https://github.com/UglyEgg/kairna.git
 
-Package: dwarfs-dolphin
+Package: kairna
 Architecture: any
-Description: Native DwarFS CLI and KDE integration
+Description: Kairna filesystem image manager for KDE Plasma
 CTRL
   binaries=()
   while IFS= read -r -d '' file; do
@@ -74,27 +74,25 @@ CTRL
   [[ -n "$deps" ]] || { echo 'No shared-library dependencies found' >&2; exit 1; }
   arch=$(dpkg --print-architecture)
   cat > "$work/payload/DEBIAN/control" <<CTRL
-Package: dwarfs-dolphin
+Package: kairna
 Version: $version-1+$ID$VERSION_ID
 Section: utils
 Priority: optional
 Architecture: $arch
 Maintainer: UglyEgg <uglyegg@users.noreply.github.com>
-Homepage: https://github.com/UglyEgg/dwarfsctl
+Homepage: https://github.com/UglyEgg/kairna
 Depends: $deps, fuse3, coreutils, shared-mime-info, desktop-file-utils, qt6-qpa-plugins, qt6-wayland, dbus-daemon
-Provides: dwarfsctl (= $version)
-Breaks: dwarfsctl (<< 0.12.0), dwarfs-dolphin-integration (<< 0.12.0)
-Replaces: dwarfsctl (<< 0.12.0), dwarfs-dolphin-integration (<< 0.12.0)
+Conflicts: dwarfs-dolphin, dwarfsctl, dwarfsctl-integration
 Recommends: dolphin
-Description: Native DwarFS CLI and KDE integration
+Description: Kairna filesystem image manager for KDE Plasma
  C++ backend, pinned DwarFS engine, Dolphin actions, KIO browsing, tray and thumbnails.
 CTRL
-  echo /etc/dwarfs-dolphin/config.toml > "$work/payload/DEBIAN/conffiles"
-  dpkg-deb --root-owner-group --build "$work/payload" "$out/dwarfs-dolphin_${version}-1_${ID}${VERSION_ID}_${arch}.deb"
+  echo /etc/kairna/config.toml > "$work/payload/DEBIAN/conffiles"
+  dpkg-deb --root-owner-group --build "$work/payload" "$out/kairna_${version}-1_${ID}${VERSION_ID}_${arch}.deb"
 fi
 
 bash "$(dirname "$0")/source-release.sh" "$out"
-cp "$stage/usr/share/dwarfsctl/sources/dwarfs-0.15.10.tar.xz" "$out/"
-if [[ -f "$stage/usr/share/dwarfsctl/sources/fmt-12.1.0.tar.gz" ]]; then
-  cp "$stage/usr/share/dwarfsctl/sources/fmt-12.1.0.tar.gz" "$out/"
+cp "$stage/usr/share/kairna/sources/dwarfs-0.15.10.tar.xz" "$out/"
+if [[ -f "$stage/usr/share/kairna/sources/fmt-12.1.0.tar.gz" ]]; then
+  cp "$stage/usr/share/kairna/sources/fmt-12.1.0.tar.gz" "$out/"
 fi

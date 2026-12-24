@@ -8,15 +8,15 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace dwarfsctl {
-inline constexpr char previewMarkerName[] = ".dwarfsctl-preview-lease";
+namespace kairna {
+inline constexpr char previewMarkerName[] = ".kairna-preview-lease";
 inline std::string previewMarkerContents(int directory)
 {
     struct stat info {};
     if (::fstat(directory, &info) != 0 || !S_ISDIR(info.st_mode)) return {};
     // Locks on portal aliases and native paths need not share an inode. Bind
     // recovery to this view so another alias cannot reclaim a live preview.
-    return "DwarFSctl preview lease v1\n"
+    return "Kairna preview lease v1\n"
         + std::to_string(static_cast<unsigned long long>(info.st_dev)) + ":"
         + std::to_string(static_cast<unsigned long long>(info.st_ino)) + "\n";
 }

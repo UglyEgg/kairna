@@ -86,7 +86,7 @@ struct Lock {
   explicit Lock(fs::path const &path);
   Lock(Lock const &) = delete;
 private:
-  dwarfsctl::OperationFileLock lock;
+  kairna::OperationFileLock lock;
 };
 J envelope(std::string const &, J const &image, J const &details,
            J const &warnings = J::array(), Error const *error = nullptr);

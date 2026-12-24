@@ -2,18 +2,18 @@
 #include "imagemenuentry.h"
 #include <KLocalizedString>
 #include <QtTest>
-using namespace dwarfsctl_tray;
+using namespace kairna_tray;
 class ImageMenuTest final : public QObject {
     Q_OBJECT
 private Q_SLOTS:
-    void initTestCase() { KLocalizedString::setApplicationDomain("dwarfsctl"); }
+    void initTestCase() { KLocalizedString::setApplicationDomain("kairna"); }
     void duplicateBasenamesIncludeTheirParentFolders()
     {
         const QString first = QStringLiteral("/one/backups/archive.dwarfs");
         const QString second = QStringLiteral("/two/backups/archive.dwarfs");
         const QStringList peers{first, second};
-        QCOMPARE(dwarfsctl_kde::imageParentHint(first, peers), QStringLiteral("one/backups"));
-        QCOMPARE(dwarfsctl_kde::imageParentHint(second, peers), QStringLiteral("two/backups"));
+        QCOMPARE(kairna_kde::imageParentHint(first, peers), QStringLiteral("one/backups"));
+        QCOMPARE(kairna_kde::imageParentHint(second, peers), QStringLiteral("two/backups"));
         QVERIFY(imageMenuLabel(first, peers).contains(QStringLiteral("one/backups")));
         QVERIFY(imageMenuLabel(second, peers).contains(QStringLiteral("two/backups")));
         QVERIFY(imageMenuLabel(first, peers) != imageMenuLabel(second, peers));
@@ -22,15 +22,15 @@ private Q_SLOTS:
     void parentHintsStayShortAndDistinguishNestedSuffixCollisions()
     {
         const QStringList simple{QStringLiteral("/a/sourceX/archive.dwarfs"), QStringLiteral("/a/sourceY/archive.dwarfs")};
-        QCOMPARE(dwarfsctl_kde::imageParentHint(simple.at(0), simple), QStringLiteral("sourceX"));
-        QCOMPARE(dwarfsctl_kde::imageParentHint(simple.at(1), simple), QStringLiteral("sourceY"));
+        QCOMPARE(kairna_kde::imageParentHint(simple.at(0), simple), QStringLiteral("sourceX"));
+        QCOMPARE(kairna_kde::imageParentHint(simple.at(1), simple), QStringLiteral("sourceY"));
         const QStringList nested{QStringLiteral("/a/docs/archive.dwarfs"), QStringLiteral("/b/a/docs/archive.dwarfs"),
             QStringLiteral("/c/b/a/docs/archive.dwarfs")};
-        QCOMPARE(dwarfsctl_kde::imageParentHint(nested.at(0), nested), QStringLiteral("a/docs"));
-        QCOMPARE(dwarfsctl_kde::imageParentHint(nested.at(1), nested), QStringLiteral("b/a/docs"));
-        QCOMPARE(dwarfsctl_kde::imageParentHint(nested.at(2), nested), QStringLiteral("c/b/a/docs"));
-        QVERIFY(dwarfsctl_kde::imageParentHint(simple.at(0), {simple.at(0), simple.at(0)}).isEmpty());
-        QCOMPARE(dwarfsctl_kde::imageParentHint(QStringLiteral("/archive.dwarfs"),
+        QCOMPARE(kairna_kde::imageParentHint(nested.at(0), nested), QStringLiteral("a/docs"));
+        QCOMPARE(kairna_kde::imageParentHint(nested.at(1), nested), QStringLiteral("b/a/docs"));
+        QCOMPARE(kairna_kde::imageParentHint(nested.at(2), nested), QStringLiteral("c/b/a/docs"));
+        QVERIFY(kairna_kde::imageParentHint(simple.at(0), {simple.at(0), simple.at(0)}).isEmpty());
+        QCOMPARE(kairna_kde::imageParentHint(QStringLiteral("/archive.dwarfs"),
             {QStringLiteral("/archive.dwarfs"), QStringLiteral("/nested/archive.dwarfs")}), QStringLiteral("/"));
     }
     void sameFolderCaseDistinctExtensionsRemainDistinctAcrossTheWholeGroup()

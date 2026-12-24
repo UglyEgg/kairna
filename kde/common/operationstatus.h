@@ -5,7 +5,7 @@
 class QLabel;
 class QProgressBar;
 class QTimer;
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 // Shared presentation only: the owning job controls when cleanup is complete.
 class OperationStatus final : public QWidget {
     Q_OBJECT

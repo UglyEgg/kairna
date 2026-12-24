@@ -37,7 +37,7 @@ QString firstLineFromToolPayload(const Envelope &env)
         }
     }
 
-    // Fallback: DwarfsctlJob also attaches raw io under details._stdout/_stderr.
+    // Fallback: KairnaJob also attaches raw io under details._stdout/_stderr.
     const QString rawErr = env.details.value(QStringLiteral("_stderr")).toString();
     const QString rawOut = env.details.value(QStringLiteral("_stdout")).toString();
     const QString fromErr = firstNonEmptyLine(rawErr);

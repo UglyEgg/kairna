@@ -18,7 +18,7 @@
 #include <cstdio>
 #include <vector>
 
-using namespace dwarfsctl_kde;
+using namespace kairna_kde;
 class ImageHistoryTest final : public QObject {
     Q_OBJECT
     QTemporaryDir home;
@@ -150,7 +150,7 @@ private Q_SLOTS:
         QVERIFY(recentImages().isEmpty());
         QVERIFY(!rememberImage(image("new")));
         QVERIFY(!clearRecentImages());
-        QVERIFY(!dwarfsctl_tray::clearRecentlyMountedImages());
+        QVERIFY(!kairna_tray::clearRecentlyMountedImages());
         QSettings tray(imageHistoryPath(), QSettings::IniFormat);
         QVERIFY(!tray.value(QStringLiteral("recent/manager-migrated-v1"), false).toBool());
         QCOMPARE(tray.value(QStringLiteral("recent/images")).toStringList(), QStringList{kept});

@@ -66,7 +66,7 @@ QString profileLabel(const QString& name)
 SettingsDialog::SettingsDialog(QWidget* parent)
     : KPageDialog(parent)
 {
-    setWindowTitle(i18n("DwarFSctl Settings"));
+    setWindowTitle(i18n("Kairna Settings"));
     setFaceType(KPageDialog::List);
     setStandardButtons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     setMinimumSize(660, 480);
@@ -109,7 +109,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     generalForm->addRow(QString(), m_openAfterMount);
     m_rememberDestination = new QCheckBox(i18n("Remember the last extraction folder"), general);
     m_rememberDestination->setObjectName(QStringLiteral("rememberExtractionFolder"));
-    m_rememberDestination->setToolTip(i18n("Use the last folder chosen in Dolphin or DwarFS Utility. Turn off to forget it."));
+    m_rememberDestination->setToolTip(i18n("Use the last folder chosen in Dolphin or Kairna. Turn off to forget it."));
     generalForm->addRow(QString(), m_rememberDestination);
     m_recentLimit = new QSpinBox(general);
     m_recentLimit->setToolTip(i18n("Turning this off also clears integrity check history."));
@@ -122,7 +122,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 
     QFormLayout* creationForm = nullptr;
     auto* creation = pageWithForm(
-        i18n("Choose the result you want. DwarFSctl examines each selected folder and chooses the technical settings automatically."),
+        i18n("Choose the result you want. Kairna examines each selected folder and chooses the technical settings automatically."),
         &creationForm,
         this);
     m_recommendationGoal = new QComboBox(creation);
@@ -158,7 +158,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     auto* diagnostics = new QWidget(this);
     auto* diagnosticsLayout = new QVBoxLayout(diagnostics);
     auto* diagnosticsIntro = new QLabel(
-        i18n("Control how long DwarFSctl waits for operations before reporting a timeout."),
+        i18n("Control how long Kairna waits for operations before reporting a timeout."),
         diagnostics);
     diagnosticsIntro->setWordWrap(true);
     diagnosticsLayout->addWidget(diagnosticsIntro);
@@ -233,14 +233,14 @@ void SettingsDialog::loadSettings(bool preserveEdits)
         const auto config = reply.envelope.details;
         const auto ui = config.value(QStringLiteral("ui"));
         const auto creation = config.value(QStringLiteral("creation"));
-        dwarfsctl_kde::UiConfig parsed;
+        kairna_kde::UiConfig parsed;
         const QJsonObject envelope{{QStringLiteral("ok"), reply.ok}, {QStringLiteral("details"), ui}};
         const auto values = creation.toObject();
         const auto mode = values.value(QStringLiteral("default_mode"));
         const auto profile = values.value(QStringLiteral("default_profile"));
         const auto goal = values.value(QStringLiteral("recommendation_goal"));
         const bool valid = reply.ok && ui.isObject() && creation.isObject()
-            && dwarfsctl_kde::parseUiConfig(QJsonDocument(envelope).toJson(), &parsed)
+            && kairna_kde::parseUiConfig(QJsonDocument(envelope).toJson(), &parsed)
             && mode.isString() && (mode == QJsonValue(QStringLiteral("recommend")) || mode == QJsonValue(QStringLiteral("profile")))
             && ui.toObject().value(QStringLiteral("command_timeout_ms")).toDouble() <= 4294967295.0
             && ui.toObject().value(QStringLiteral("build_timeout_ms")).toDouble() <= 4294967295.0
@@ -267,12 +267,12 @@ void SettingsDialog::loadSettings(bool preserveEdits)
             }
             if (!preserveEdits) {
                 m_openAfterMount->setChecked(ui.value(QStringLiteral("open_after_mount")).toBool());
-                m_rememberDestination->setChecked(dwarfsctl_kde::ExtractionDestination().enabled());
-                m_recentLimit->setValue(dwarfsctl_tray::recentlyMountedLimit());
+                m_rememberDestination->setChecked(kairna_kde::ExtractionDestination().enabled());
+                m_recentLimit->setValue(kairna_tray::recentlyMountedLimit());
                 m_commandTimeout->setValue(ui.value(QStringLiteral("command_timeout_ms")).toDouble() / 1000.0);
                 m_buildTimeout->setValue(ui.value(QStringLiteral("build_timeout_ms")).toDouble() / 1000.0);
                 const bool profileMode = creation.value(QStringLiteral("default_mode")).toString() == QLatin1String("profile");
-                m_advancedUser->setChecked(dwarfsctl_tray::advancedUserEnabled() || profileMode);
+                m_advancedUser->setChecked(kairna_tray::advancedUserEnabled() || profileMode);
                 m_useCustomProfile->setChecked(profileMode);
                 m_recommendationGoal->setCurrentIndex(m_recommendationGoal->findData(creation.value(QStringLiteral("recommendation_goal")).toString()));
             }
@@ -401,15 +401,15 @@ void SettingsDialog::saveSettings()
             return;
         }
         setBusy(false);
-        if (!dwarfsctl_kde::setRecentImageLimit(recent)) {
+        if (!kairna_kde::setRecentImageLimit(recent)) {
             showError(i18n("Image behavior and creation defaults were saved, but the history limit could not be saved. Your changes are still shown."));
             return;
         }
-        if (!dwarfsctl_tray::setAdvancedUserEnabled(advanced)) {
+        if (!kairna_tray::setAdvancedUserEnabled(advanced)) {
             showError(i18n("Image behavior and history settings were saved, but the Advanced User preference could not be saved. Your changes are still shown."));
             return;
         }
-        if (!dwarfsctl_kde::ExtractionDestination().setEnabled(remember)) {
+        if (!kairna_kde::ExtractionDestination().setEnabled(remember)) {
             showError(i18n("Other settings were saved, but the extraction folder preference could not be saved."));
             return;
         }

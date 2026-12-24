@@ -26,14 +26,14 @@ ExtractionFeedback::ExtractionFeedback(const QString &destination, bool selected
     setWindowModality(Qt::WindowModal);
     setMinimumWidth(480);
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(dwarfsctl_kde::contentMargins(this));
-    layout->setSpacing(dwarfsctl_kde::layoutSpacing(this));
+    layout->setContentsMargins(kairna_kde::contentMargins(this));
+    layout->setSpacing(kairna_kde::layoutSpacing(this));
     auto *name = new QLabel(QFileInfo(destination).fileName(), this);
     name->setTextFormat(Qt::PlainText);
     name->setWordWrap(true);
-    name->setFont(dwarfsctl_kde::headingFont(name->font()));
+    name->setFont(kairna_kde::headingFont(name->font()));
     layout->addWidget(name);
-    m_status = new dwarfsctl_kde::OperationStatus(this, QStringLiteral("extractionStatus"));
+    m_status = new kairna_kde::OperationStatus(this, QStringLiteral("extractionStatus"));
     m_status->begin(i18n("Extracting…"));
     layout->addWidget(m_status);
     auto *path = new QLabel(QDir::toNativeSeparators(destination), this);

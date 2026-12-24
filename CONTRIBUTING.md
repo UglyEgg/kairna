@@ -1,6 +1,6 @@
-# Contributing to DwarFSctl
+# Contributing to Kairna
 
-DwarFSctl combines a C++ backend with KDE Plasma integration. Changes should
+Kairna combines a C++ backend with KDE Plasma integration. Changes should
 keep the desktop interface approachable while preserving the command-line and
 D-Bus contracts used by each component.
 
@@ -50,12 +50,12 @@ gate because it exercises the bundled DwarFS engine and KDE components together.
 - `kde/thumbnailer/` and `kde/mime/` provide file previews and identification.
 - `packaging/` contains container builds and native package assembly.
 
-All image operations pass through `dwarfsctl`. KDE components do not parse the
+All image operations pass through `kairna`. KDE components do not parse the
 configuration file, reproduce DwarFS option tables or invoke a shell. Mount and
 unmount requests use the tray's Mounts1 service; the tray is the only process
 that changes mount state.
 
-The [command manual](man/dwarfsctl.1) defines the compatibility policy for
+The [command manual](man/kairna.1) defines the compatibility policy for
 the CLI, settings, profiles and images. Preserve documented commands, exit
 codes and JSON fields, as well as the [Mounts1 interface](docs/DBUS_API.md).
 Update the corresponding contract tests when extending those interfaces.
@@ -93,7 +93,7 @@ DwarFS 0.15.10 is downloaded from its upstream release using the checksum in the
 build scripts. Packages ship the exact source archive and applicable licenses.
 Before changing the pin, review upstream's format and codec compatibility,
 licenses and supported options. Run the [reference image tests](tests/reader/run.sh)
-and compare the packaged candidate with the preceding DwarFSctl release. Check
+and compare the packaged candidate with the preceding Kairna release. Check
 reading and extraction in each direction supported by upstream, and include any
 upstream limits that affect users in the release notes. Check that saved
 preferences and profiles still load and that changed upstream options are
@@ -112,9 +112,9 @@ not product documentation.
 
 ## Desktop translations
 
-DwarFS Utility and the tray use the same KDE translation domain. Run
+Kairna and the tray use the same KDE translation domain. Run
 `podir=/absolute/output/path ./Messages.sh` with GNU gettext to extract
-`dwarfsctl.pot`. Put a translated catalog at `po/<language>/dwarfsctl.po`.
+`kairna.pot`. Put a translated catalog at `po/<language>/kairna.po`.
 With gettext installed, building and installing either desktop component
 compiles and installs the catalog into the system locale directory. The source
 archive includes the catalogs when supplied by the translation workflow.
@@ -131,7 +131,7 @@ requires. Use GCC 14 for the DwarFS engine’s C++23 standard-library support:
 
 ```sh
 stage_root=$(mktemp -d)
-CC=gcc-14 CXX=g++-14 DWARFSCTL_DWARFS_ARCHIVE=/absolute/path/to/dwarfs-0.15.10.tar.xz \
+CC=gcc-14 CXX=g++-14 KAIRNA_DWARFS_ARCHIVE=/absolute/path/to/dwarfs-0.15.10.tar.xz \
   bash packaging/build-all.sh build/neon "$stage_root/payload"
 ```
 

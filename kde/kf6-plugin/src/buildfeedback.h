@@ -2,14 +2,14 @@
 #pragma once
 #include <QDialog>
 #include <memory>
-#include "dwarfsctljson.h"
+#include "kairnajson.h"
 class QLabel;
 class QPushButton;
 class QFrame;
 class QGridLayout;
 class QProgressBar;
 class QTemporaryDir;
-namespace dwarfsctl_kde { class OperationStatus; }
+namespace kairna_kde { class OperationStatus; }
 namespace dwarfsplugin {
 class BuildFeedback final : public QDialog {
     Q_OBJECT
@@ -46,7 +46,7 @@ private:
     std::unique_ptr<QTemporaryDir> m_stage;
     int m_stageFd = -1;
     Envelope m_envelope;
-    dwarfsctl_kde::OperationStatus *m_status;
+    kairna_kde::OperationStatus *m_status;
     QLabel *m_summary;
     QFrame *m_liveMetrics;
     QLabel *m_filesProcessed;

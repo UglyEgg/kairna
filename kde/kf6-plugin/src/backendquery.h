@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "dwarfsctljob.h"
+#include "kairnajob.h"
 #include "uiconfig.h"
 
 #include <KLocalizedString>
@@ -29,27 +29,27 @@ public:
     static constexpr int DeadlineMs = 5000;
     static constexpr qsizetype ResponseLimit = 1024 * 1024;
     using Reply = std::function<void(const BackendReply &)>;
-    using UiReply = std::function<void(bool, const dwarfsctl_kde::UiConfig &, const QString &)>;
+    using UiReply = std::function<void(bool, const kairna_kde::UiConfig &, const QString &)>;
 
-    static DwarfsctlJob *json(QObject *context, const QStringList &args, Reply complete)
+    static KairnaJob *json(QObject *context, const QStringList &args, Reply complete)
     {
-        return start(context, args, DwarfsctlJob::OutputFormat::Json, std::move(complete));
+        return start(context, args, KairnaJob::OutputFormat::Json, std::move(complete));
     }
 
-    static DwarfsctlJob *text(QObject *context, const QStringList &args, Reply complete)
+    static KairnaJob *text(QObject *context, const QStringList &args, Reply complete)
     {
-        return start(context, args, DwarfsctlJob::OutputFormat::Text, std::move(complete));
+        return start(context, args, KairnaJob::OutputFormat::Text, std::move(complete));
     }
 
-    static DwarfsctlJob *ui(QObject *context, UiReply complete)
+    static KairnaJob *ui(QObject *context, UiReply complete)
     {
         return json(context, {QStringLiteral("config"), QStringLiteral("show"),
                               QStringLiteral("--section"), QStringLiteral("ui")},
                     [complete = std::move(complete)](const BackendReply &reply) {
-            dwarfsctl_kde::UiConfig config;
+            kairna_kde::UiConfig config;
             const QJsonObject envelope{{QStringLiteral("ok"), reply.ok},
                                        {QStringLiteral("details"), reply.envelope.details}};
-            const bool valid = reply.ok && dwarfsctl_kde::parseUiConfig(QJsonDocument(envelope).toJson(), &config);
+            const bool valid = reply.ok && kairna_kde::parseUiConfig(QJsonDocument(envelope).toJson(), &config);
             complete(valid, config, valid ? QString() : reply.ok
                 ? i18n("The DwarFS settings response is invalid. Retry after checking the backend.")
                 : reply.error);
@@ -57,17 +57,17 @@ public:
     }
 
 private:
-    static DwarfsctlJob *start(QObject *context, const QStringList &args,
-                               DwarfsctlJob::OutputFormat format, Reply complete)
+    static KairnaJob *start(QObject *context, const QStringList &args,
+                               KairnaJob::OutputFormat format, Reply complete)
     {
         Q_ASSERT(context);
-        DwarfsctlJob::Request request;
+        KairnaJob::Request request;
         request.args = args;
         request.timeout_ms = DeadlineMs;
         request.show_ui = false;
         request.outputFormat = format;
         request.responseLimit = ResponseLimit;
-        auto *job = new DwarfsctlJob(request, context);
+        auto *job = new KairnaJob(request, context);
         job->setUiDelegate(nullptr);
         QObject::connect(job, &KJob::result, context, [job, complete = std::move(complete)] {
             BackendReply reply;

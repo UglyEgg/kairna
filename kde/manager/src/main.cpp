@@ -16,10 +16,10 @@ int main(int argc, char **argv)
 {
     KIconTheme::initTheme();
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("dwarfsctl-manager"));
-    KLocalizedString::setApplicationDomain("dwarfsctl");
-    app.setApplicationDisplayName(i18n("DwarFS Utility"));
-    app.setDesktopFileName(QStringLiteral("org.quest.entropy.dwarfsctl.Manager"));
+    app.setApplicationName(QStringLiteral("kairna-manager"));
+    KLocalizedString::setApplicationDomain("kairna");
+    app.setApplicationDisplayName(i18n("Kairna"));
+    app.setDesktopFileName(QStringLiteral("quest.entropy.kairna.Manager"));
     app.setOrganizationDomain(QStringLiteral("entropy.quest"));
 
     QCommandLineParser parser;
@@ -31,7 +31,7 @@ int main(int argc, char **argv)
     const QCommandLineOption compare(QStringLiteral("compare"), i18n("Compare exactly two local DwarFS images."));
     parser.addOption(compare);
     parser.addPositionalArgument(QStringLiteral("images"), i18n("DwarFS images to add"), QStringLiteral("[images…]"));
-    app.setApplicationVersion(QStringLiteral(DWARFSCTL_MANAGER_VERSION));
+    app.setApplicationVersion(QStringLiteral(KAIRNA_MANAGER_VERSION));
     QCommandLineOption operation(QStringLiteral("image-operation"), QString(), QStringLiteral("timeout"));
     operation.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(operation);
@@ -41,11 +41,11 @@ int main(int argc, char **argv)
     const bool portable = parser.isSet(standalone);
     if (portable) {
         app.setDesktopFileName(qEnvironmentVariableIsSet("APPIMAGE")
-            ? QStringLiteral("org.quest.entropy.dwarfsctl.Utility.AppImage")
-            : QStringLiteral("org.quest.entropy.dwarfsctl.Utility"));
+            ? QStringLiteral("quest.entropy.kairna.Utility.AppImage")
+            : QStringLiteral("quest.entropy.kairna.Utility"));
     }
-    const QIcon bundledIcon(QStringLiteral(":/dwarfsctl/branding/dwarfsctl-app.svg"));
-    app.setWindowIcon(portable ? bundledIcon : QIcon::fromTheme(QStringLiteral("dwarfsctl"), bundledIcon));
+    const QIcon bundledIcon(QStringLiteral(":/kairna/branding/kairna-app.svg"));
+    app.setWindowIcon(portable ? bundledIcon : QIcon::fromTheme(QStringLiteral("kairna"), bundledIcon));
     if (parser.isSet(operation)) {
         const auto args = parser.positionalArguments();
         bool ok = false;

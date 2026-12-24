@@ -35,7 +35,7 @@ fs::path checked_preview_stage(fs::path const &raw, fs::path const &dest)
 {
   const auto stage = fs::absolute(raw).lexically_normal();
   struct stat info {};
-  if (!stage.filename().string().starts_with(".dwarfsctl-preview-") ||
+  if (!stage.filename().string().starts_with(".kairna-preview-") ||
       ::lstat(stage.c_str(), &info) != 0 || !S_ISDIR(info.st_mode) ||
       info.st_uid != ::geteuid() || (info.st_mode & 077) != 0)
     throw Error(4, "preview staging directory must be private and owned by the caller");
@@ -55,7 +55,7 @@ public:
     struct stat info {};
     if (fd >= 0 && (::fstat(fd, &info) != 0 || info.st_uid != ::geteuid() ||
         (info.st_mode & 0777) != 0700 ||
-        (dwarfsctl::hasPreviewMarker(fd) ? !dwarfsctl::validPreviewMarker(fd)
+        (kairna::hasPreviewMarker(fd) ? !kairna::validPreviewMarker(fd)
                                          : !(info.st_mode & S_ISVTX)) ||
         ::flock(fd, mode | LOCK_NB) != 0)) {
       ::close(fd);
@@ -76,8 +76,8 @@ void reclaim_abandoned_previews(fs::path const &parent, fs::path const &current)
   for (fs::directory_iterator it(parent, ec), end; !ec && it != end; it.increment(ec)) {
     cancellation_point();
     const auto path = it->path();
-    if (path == current || !path.filename().string().starts_with(".dwarfsctl-preview-") ||
-        path.filename().string().size() != sizeof(".dwarfsctl-preview-") - 1 + 6)
+    if (path == current || !path.filename().string().starts_with(".kairna-preview-") ||
+        path.filename().string().size() != sizeof(".kairna-preview-") - 1 + 6)
       continue;
     PreviewLease lease(path, LOCK_EX);
     const int fd = lease.descriptor();
@@ -85,14 +85,14 @@ void reclaim_abandoned_previews(fs::path const &parent, fs::path const &current)
 
     // Walk the pinned directory and unlink only files created by the preview flow.
     const auto pinned = fs::path("/proc/self/fd") / std::to_string(fd);
-    const bool marker = dwarfsctl::validPreviewMarker(fd);
+    const bool marker = kairna::validPreviewMarker(fd);
     std::error_code scanError;
     bool unexpected = false;
     for (fs::directory_iterator items(pinned, scanError), done;
          !scanError && items != done; items.increment(scanError)) {
       const auto name = items->path().filename().string();
-      if (marker && name == dwarfsctl::previewMarkerName) continue;
-      const bool temporary = name.starts_with(".dwarfsctl-") && name.size() == 17;
+      if (marker && name == kairna::previewMarkerName) continue;
+      const bool temporary = name.starts_with(".kairna-") && name.size() == 17;
       struct stat file {};
       if ((!temporary && name != preview_candidate) ||
           ::fstatat(fd, name.c_str(), &file, AT_SYMLINK_NOFOLLOW) != 0 ||
@@ -101,7 +101,7 @@ void reclaim_abandoned_previews(fs::path const &parent, fs::path const &current)
         unexpected = true;
     }
     if (scanError || unexpected) continue;
-    if (marker && ::unlinkat(fd, dwarfsctl::previewMarkerName, 0) != 0) continue;
+    if (marker && ::unlinkat(fd, kairna::previewMarkerName, 0) != 0) continue;
     struct stat held {}, named {};
     if (::fstat(fd, &held) == 0 && ::lstat(path.c_str(), &named) == 0 &&
         held.st_dev == named.st_dev && held.st_ino == named.st_ino)
@@ -114,7 +114,7 @@ void reclaim_abandoned_previews(fs::path const &parent, fs::path const &current)
 class CopyStaging {
 public:
   explicit CopyStaging(fs::path const &parent) : directory(parent) {
-    const char *value = std::getenv("DWARFSCTL_COPY_STAGING_DIR");
+    const char *value = std::getenv("KAIRNA_COPY_STAGING_DIR");
     if (!value) return;
     const fs::path rawPath(value);
     const auto name = rawPath.filename();
@@ -188,7 +188,7 @@ std::vector<std::string> extractionArguments(std::vector<std::string> const &raw
         throw Error(2, "extraction uses one secure filesystem writer (--num-disk-writers=0)");
       result.push_back(option + "=" + value);
     } else {
-      throw Error(2, "unsupported extraction option: " + option + "; input, output, integrity and operation mode are owned by dwarfsctl");
+      throw Error(2, "unsupported extraction option: " + option + "; input, output, integrity and operation mode are owned by kairna");
     }
   }
   return result;
@@ -279,7 +279,7 @@ J usage_summary(J const &tree) {
   if (!tree.contains("root"))
     throw Error(9, "image metadata has no root");
   auto root = summarize_usage(tree["root"], "", 0);
-  return {{"schema", "dwarfsctl.usage.v1"},
+  return {{"schema", "kairna.usage.v1"},
           {"total_size", root.bytes},
           {"files", root.files},
           {"directories", root.directories},
@@ -397,7 +397,7 @@ J read_command(Input const &in, Config const &) {
     if (path_exists(dest))
       throw Error(4, "extraction destination already exists: " + dest.string(), {{"reason", "destination_exists"}});
     auto staging = std::make_unique<QTemporaryDir>(
-        qs((dest.parent_path() / ".dwarfsctl-extract-XXXXXX").string()));
+        qs((dest.parent_path() / ".kairna-extract-XXXXXX").string()));
     if (!staging->isValid()) {
       const char *reason = storage_full(dest.parent_path()) ? "destination_full" : "destination_unavailable";
       throw Error(9, "cannot create extraction staging directory beside " +

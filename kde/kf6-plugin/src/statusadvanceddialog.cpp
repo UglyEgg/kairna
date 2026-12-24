@@ -96,7 +96,7 @@ StatusAdvancedDialog::StatusAdvancedDialog(const Envelope &env,
     {
         QVBoxLayout *layout = nullptr;
         auto *page = scrollPage(
-            i18n("Diagnostic state reported by dwarfsctl for this image."),
+            i18n("Diagnostic state reported by kairna for this image."),
             this, &layout);
         layout->addWidget(formGroup(i18n("Backend Request"), {
             {i18n("Image:"), env.image},

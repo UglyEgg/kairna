@@ -43,18 +43,18 @@ assert magic.attrib['offset']=='0' and magic.attrib['value']=='DWARFS'
 assert Path(f'kde/mime/icons/{icon}.svg').is_file()
 ET.parse(f'kde/mime/icons/{icon}.svg')
 entry=configparser.ConfigParser(interpolation=None)
-entry.read('kde/open-image/dwarfsctl-open.desktop')
+entry.read('kde/open-image/kairna-open.desktop')
 assert type_node.attrib['type'] in entry['Desktop Entry']['MimeType'].split(';')
-assert entry['Desktop Entry']['Exec']=='dwarfsctl-open %f'
-assert entry['Desktop Entry']['Icon']=='dwarfsctl'
-assert Path('kde/tray/resources/dwarfsctl-app.svg').is_file()
-assert Path('kde/tray/resources/dwarfsctl-volume.svg').is_file()
-ET.parse('kde/tray/resources/dwarfsctl-app.svg')
+assert entry['Desktop Entry']['Exec']=='kairna-open %f'
+assert entry['Desktop Entry']['Icon']=='kairna'
+assert Path('kde/tray/resources/kairna-app.svg').is_file()
+assert Path('kde/tray/resources/kairna-volume.svg').is_file()
+ET.parse('kde/tray/resources/kairna-app.svg')
 tray_cmake = Path('kde/tray/CMakeLists.txt').read_text()
 tray_qrc = Path('kde/tray/tray.qrc').read_text()
-assert 'install(FILES resources/dwarfsctl-app.svg' in tray_cmake
-assert 'RENAME "dwarfsctl.svg"' in tray_cmake
-assert '<file>resources/dwarfsctl-app.svg</file>' in tray_qrc
+assert 'install(FILES resources/kairna-app.svg' in tray_cmake
+assert 'RENAME "kairna.svg"' in tray_cmake
+assert '<file>resources/kairna-app.svg</file>' in tray_qrc
 print('MIME icon and open-handler contract passed')
 
 # The pinned engine supplies mount, inspection, and extraction. Compact tray
@@ -74,25 +74,25 @@ print('Pinned-engine action enablement contract passed')
 manager_cmake = Path('kde/manager/CMakeLists.txt').read_text()
 manager_source = Path('kde/manager/src/managerwindow.cpp').read_text()
 manager_entry = configparser.ConfigParser(interpolation=None)
-manager_entry.read('kde/manager/org.quest.entropy.dwarfsctl.Manager.desktop')
+manager_entry.read('kde/manager/quest.entropy.kairna.Manager.desktop')
 manager_desktop = manager_entry['Desktop Entry']
-assert manager_desktop['Exec'] == 'dwarfsctl-manager %F'
-assert manager_desktop['Icon'] == 'dwarfsctl'
+assert manager_desktop['Exec'] == 'kairna-manager %F'
+assert manager_desktop['Icon'] == 'kairna'
 assert 'MimeType' not in manager_desktop, 'manager competes with the DwarFS default opener'
-assert entry['Desktop Entry']['Exec'] == 'dwarfsctl-open %f', 'manager replaced the default mount handler'
+assert entry['Desktop Entry']['Exec'] == 'kairna-open %f', 'manager replaced the default mount handler'
 for shared_source in ['builddialog.cpp', 'integritycheckdialog.cpp',
                       'checksumdialog.cpp', 'settingsdialog.cpp',
                       'mountscache.cpp', 'trayagentjob.cpp']:
     assert shared_source in manager_cmake, f'manager forked shared component: {shared_source}'
-assert 'TrayAgentJob' in manager_source and 'DwarfsctlJob' in manager_source
+assert 'TrayAgentJob' in manager_source and 'KairnaJob' in manager_source
 visualizations = Path('kde/manager/src/visualizationwidgets.cpp').read_text()
 operations = Path('cpp/cli/operations.cpp').read_text()
 assert 'QStringLiteral("usage")' in manager_source
-assert 'dwarfsctl.usage.v1' in operations and 'kUsageMaxChildren' in operations
+assert 'kairna.usage.v1' in operations and 'kUsageMaxChildren' in operations
 assert 'Whole-image compression' in visualizations and 'Content Rings' in visualizations
 assert 'category' not in visualizations.lower(), 'manager invented per-category compression attribution'
 assert 'for part in tray kf6-plugin manager thumbnailer' in Path('packaging/build-all.sh').read_text()
-print('Additive DwarFS Utility component-sharing contract passed')
+print('Additive Kairna component-sharing contract passed')
 
 # Dolphin Properties remains the contextual information surface. Keep the
 # context menu operational, the advanced dialog diagnostic, and the tray on one
@@ -137,17 +137,17 @@ print('Unified settings and polished diagnostics contract passed')
 # the ornamental divider that competed with the standard dialog layout.
 about = Path('kde/tray/src/aboutdialog.cpp').read_text()
 about_qrc = Path('kde/tray/tray.qrc').read_text()
-assert 'dwarfsctl-divider' not in about and 'dwarfsctl-divider' not in about_qrc
-assert not Path('kde/tray/resources/about/dwarfsctl-divider.png').exists()
-assert 'dwarfsctl_about.png' in about and 'dwarfsctl_about.png' in about_qrc
-for resource in ['homepage-icon.png', 'repository-icon.png', 'opendesktop-icon.png', 'gplv3plus-icon.png']:
-    assert f':/dwarfsctl/{resource}' in about and f'alias="{resource}"' in about_qrc
+assert 'kairna-divider' not in about and 'kairna-divider' not in about_qrc
+assert not Path('kde/tray/resources/about/kairna-divider.png').exists()
+assert ':/kairna-tray/resources/kairna-app.svg' in about and 'resources/kairna-app.svg' in about_qrc
+for resource in ['homepage-icon.png', 'repository-icon.png', 'gplv3plus-icon.png']:
+    assert f':/kairna/{resource}' in about and f'alias="{resource}"' in about_qrc
     assert Path('kde/tray/resources/about', resource).is_file()
 assert 'DellaRespira-Regular.ttf' not in about and 'DellaRespira-Regular.ttf' not in about_qrc
 assert not Path('kde/tray/resources/about/DellaRespira-Regular.ttf').exists()
 assert 'QPixmap artwork(resourcePath)' in about and 'button->setText(accessibleName)' in about
 assert 'setAccessibleName' in about
-assert 'https://github.com/UglyEgg/dwarfsctl' in about
+assert 'https://github.com/UglyEgg/kairna' in about
 assert 'setCurrentPage(licenseItem)' in about
 print('About artwork and link controls contract passed')
 
@@ -158,16 +158,21 @@ icon_assets = {
     if path.is_file() and path.suffix.lower() in {'.png', '.svg'}
 }
 expected_icon_assets = {
-    'kde/mime/icons/dwarfsctlimage.svg',
-    'kde/tray/resources/about/dwarfsctl_about.png',
+    'kde/mime/icons/application-x-dwarfs.svg',
     'kde/tray/resources/about/repository-icon.png',
     'kde/tray/resources/about/homepage-icon.png',
-    'kde/tray/resources/about/opendesktop-icon.png',
     'kde/tray/resources/about/gplv3plus-icon.png',
-    'kde/tray/resources/dwarfsctl-app.svg',
-    'kde/tray/resources/dwarfsctl-volume.svg',
-    'kde/tray/resources/helmet-mounted.svg',
-    'kde/tray/resources/helmet-unmounted.svg',
+    'kde/tray/resources/kairna-app.svg',
+    'kde/mime/icons/application-vnd.squashfs-16.svg',
+    'kde/mime/icons/application-vnd.squashfs-22.svg',
+    'kde/mime/icons/application-vnd.squashfs.svg',
+    'kde/mime/icons/application-x-dwarfs-16.svg',
+    'kde/mime/icons/application-x-dwarfs-22.svg',
+    'kde/tray/resources/kairna-app-16.svg',
+    'kde/tray/resources/kairna-app-22.svg',
+    'kde/tray/resources/kairna-volume.svg',
+    'kde/tray/resources/kairna-mounted.svg',
+    'kde/tray/resources/kairna-unmounted.svg',
 }
 assert icon_assets == expected_icon_assets, (
     f'unaccounted icon assets: added={sorted(icon_assets - expected_icon_assets)}, '
@@ -183,7 +188,7 @@ for retired_control in ['ProfileEditorDialog', 'recommendAuto', 'recommendGoal',
                         'recommendUse', 'recommendSummary', 'View…', 'Edit…']:
     assert retired_control not in build_dialog, f'creation control returned: {retired_control}'
 assert 'compressionStatus' in build_dialog
-assert 'Change this default in DwarFS tray Settings.' in build_dialog
+assert 'Change this default in Kairna tray Settings.' in build_dialog
 assert 'Optimized for %1' in build_dialog and 'confidence' not in build_dialog.split('compressionStatus->setText', 1)[-1]
 assert 'ProfileEditorDialog editor' in settings
 assert 'Create or Edit Profiles…' in settings
@@ -226,7 +231,7 @@ assert 'INSTALL_NAMESPACE "kf6/kpropertiesdialog"' not in plugin_cmake
 properties_metadata = json.loads(
     Path('kde/kf6-plugin/src/dwarfspropertiesplugin.json.in')
     .read_text()
-    .replace('@DWARFSCTL_DOLPHIN_VERSION@', '0.0.0')
+    .replace('@KAIRNA_DOLPHIN_VERSION@', '0.0.0')
 )
 assert set(properties_metadata['KPlugin']['MimeTypes']) == {
     'application/x-dwarfs', 'application/x-dwarfs-image'
@@ -238,5 +243,12 @@ thumbnail = (Path('kde/thumbnailer/src/main.cpp').read_text()
              + Path('kde/thumbnailer/src/thumbnailrender.cpp').read_text())
 assert 'QFont' not in thumbnail and 'drawText' not in thumbnail
 build_all = Path('packaging/build-all.sh').read_text()
-assert 'hicolor/${size}x${size}/mimetypes/dwarfsctlimage.svg' in build_all
-print('D-Mark thumbnail and fixed-size icon fallback contract passed')
+assert 'hicolor/${size}x${size}/mimetypes/application-x-dwarfs.svg' in build_all
+for asset in ('kde/tray/resources/kairna-app', 'kde/mime/icons/application-x-dwarfs',
+              'kde/mime/icons/application-vnd.squashfs'):
+    for suffix, size in [('', 128), ('-16', 16), ('-22', 22)]:
+        svg = ET.parse(f'{asset}{suffix}.svg').getroot()
+        assert svg.get('viewBox') == f'0 0 {size} {size}'
+        assert not any(e.tag.endswith(('}image', '}text')) for e in svg.iter())
+assert ':/kairna/mime/application-x-dwarfs.svg' in thumbnail
+print('Kairna thumbnail and fixed-size icon fallback contract passed')

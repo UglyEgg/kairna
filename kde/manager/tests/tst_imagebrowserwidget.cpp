@@ -43,9 +43,9 @@ private:
 private Q_SLOTS:
     void initTestCase()
     {
-        KLocalizedString::setApplicationDomain("dwarfsctl");
+        KLocalizedString::setApplicationDomain("kairna");
         QVERIFY(m_directory.isValid());
-        m_original = qgetenv("DWARFSCTL_BIN");
+        m_original = qgetenv("KAIRNA_BIN");
         QFile script(m_directory.filePath(QStringLiteral("backend")));
         QVERIFY(script.open(QIODevice::WriteOnly));
         script.write(R"PY(#!/usr/bin/python3
@@ -94,9 +94,9 @@ print(json.dumps(dict(ok=True,command='ls',details=dict(entries=entries))))
 )PY");
         script.close();
         QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-        qputenv("DWARFSCTL_BIN", script.fileName().toUtf8());
+        qputenv("KAIRNA_BIN", script.fileName().toUtf8());
     }
-    void cleanupTestCase() { qputenv("DWARFSCTL_BIN", m_original); }
+    void cleanupTestCase() { qputenv("KAIRNA_BIN", m_original); }
     void previewNavigationUsesSortedRegularPhotos()
     {
         ImageBrowserWidget browser;
@@ -145,7 +145,7 @@ print(json.dumps(dict(ok=True,command='ls',details=dict(entries=entries))))
         corrupt.close();
         QString extracted;
         const QStringList photos{QStringLiteral("/first.png"), QStringLiteral("/bad.png"), QStringLiteral("/last.jpg")};
-        showPhotoPreview(&parent, archive, photos, photos.first(), *dwarfsctl_kde::fileIdentity(archive),
+        showPhotoPreview(&parent, archive, photos, photos.first(), *kairna_kde::fileIdentity(archive),
                          [&extracted](const QString &path) { extracted = path; });
         auto *dialog = parent.findChild<QDialog *>();
         QVERIFY(dialog);
@@ -219,7 +219,7 @@ print(json.dumps(dict(ok=True,command='ls',details=dict(entries=entries))))
         QString result;
         auto resolve = [&](const QString &folder) {
             result.clear();
-            dwarfsctl_kde::ExtractionDestination::resolve(this, folder, QStringLiteral("/fallback"),
+            kairna_kde::ExtractionDestination::resolve(this, folder, QStringLiteral("/fallback"),
                 [&](const QString &path) { result = path; });
         };
         resolve(m_directory.path());
@@ -253,7 +253,7 @@ print(json.dumps(dict(ok=True,command='ls',details=dict(entries=entries))))
         QCOMPARE(file.write(bytes), bytes.size());
         file.close();
         const auto path = QStringLiteral("/test.txt");
-        showPhotoPreview(&parent, archive, {path}, path, *dwarfsctl_kde::fileIdentity(archive), [](const QString &) {});
+        showPhotoPreview(&parent, archive, {path}, path, *kairna_kde::fileIdentity(archive), [](const QString &) {});
         auto *dialog = parent.findChild<QDialog *>();
         QVERIFY(dialog);
         auto *text = dialog->findChild<QPlainTextEdit *>();

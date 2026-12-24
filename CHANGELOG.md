@@ -1,6 +1,6 @@
 # Changelog
 
-This file records release changes.
+Kairna continues the DwarFSctl project. The entries below describe the inherited development and release history.
 
 ## 1.5.0 (unreleased)
 

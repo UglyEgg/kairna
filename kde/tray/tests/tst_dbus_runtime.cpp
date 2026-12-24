@@ -21,9 +21,9 @@
 #include <memory>
 
 static QString trayBinary;
-static const QString service = QStringLiteral("org.quest.entropy.dwarfsctl.Tray");
-static const QString path = QStringLiteral("/org/quest/entropy/dwarfsctl/Mounts");
-static const QString interface = QStringLiteral("org.quest.entropy.dwarfsctl.Mounts1");
+static const QString service = QStringLiteral("quest.entropy.kairna.Tray");
+static const QString path = QStringLiteral("/quest/entropy/kairna/Mounts");
+static const QString interface = QStringLiteral("quest.entropy.kairna.Mounts1");
 
 class RuntimeContract : public QObject {
     Q_OBJECT
@@ -75,7 +75,7 @@ class RuntimeContract : public QObject {
     }
 
     void registry(const QJsonArray &mounts) {
-        QSaveFile file(home.filePath(QStringLiteral("runtime/dwarfsctl/mounts.json")));
+        QSaveFile file(home.filePath(QStringLiteral("runtime/kairna/mounts.json")));
         QVERIFY(file.open(QIODevice::WriteOnly));
         QVERIFY(file.write(QJsonDocument(QJsonObject{{QStringLiteral("mounts"), mounts}}).toJson()) > 0);
         QVERIFY(file.commit());
@@ -101,14 +101,14 @@ private Q_SLOTS:
         // Refuse to share a bus with an existing tray; CTest uses dbus-run-session.
         QVERIFY(!bus.interface()->isServiceRegistered(service).value());
         const QString runtime = home.filePath(QStringLiteral("runtime"));
-        QVERIFY(QDir().mkpath(runtime + QStringLiteral("/dwarfsctl")));
+        QVERIFY(QDir().mkpath(runtime + QStringLiteral("/kairna")));
         QVERIFY(QFile::setPermissions(runtime, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
         auto env = QProcessEnvironment::systemEnvironment();
         for (const auto &name : {"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"})
             env.insert(QString::fromLatin1(name), home.path());
         env.insert(QStringLiteral("XDG_RUNTIME_DIR"), runtime);
         env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
-        startupLock = std::make_unique<QLockFile>(runtime + QStringLiteral("/dwarfsctl/mounts.lock"));
+        startupLock = std::make_unique<QLockFile>(runtime + QStringLiteral("/kairna/mounts.lock"));
         QVERIFY(startupLock->tryLock());
         tray.setProcessEnvironment(env);
         tray.start(trayBinary, {});
@@ -141,8 +141,8 @@ private Q_SLOTS:
     }
 
     void cliForwarding() {
-        const QString cli = qEnvironmentVariable("DWARFSCTL_BIN");
-        if (cli.isEmpty()) QSKIP("Set DWARFSCTL_BIN to test the public CLI client");
+        const QString cli = qEnvironmentVariable("KAIRNA_BIN");
+        if (cli.isEmpty()) QSKIP("Set KAIRNA_BIN to test the public CLI client");
         for (const QStringList args : {QStringList{"mount", "list"}, QStringList{"mount", "status", home.filePath("absent.dwarfs")}, QStringList{"unmount", "all"}, QStringList{"unmount", "last"}}) {
             QProcess proc;
             proc.setProcessEnvironment(tray.processEnvironment());
@@ -171,7 +171,7 @@ private Q_SLOTS:
         // mount, engine helper, or instrumentation in the service.
         QVERIFY(call(QStringLiteral("ListMounts")).value(QStringLiteral("ok")).toBool());
         QTest::qWait(100);
-        QLockFile lock(home.filePath(QStringLiteral("runtime/dwarfsctl/mounts.lock")));
+        QLockFile lock(home.filePath(QStringLiteral("runtime/kairna/mounts.lock")));
         bool acquired = false;
         QTRY_VERIFY_WITH_TIMEOUT((acquired = acquired || lock.tryLock()), 7000);
         QDBusInterface proxy(service, path, interface, QDBusConnection::sessionBus());
@@ -227,7 +227,7 @@ private Q_SLOTS:
         QCOMPARE(snapshots.last(), mounted);
         QTRY_VERIFY_WITH_TIMEOUT(placesContents().contains("proc"), 10000);
         QVERIFY(!placesContents().contains("(DwarFS volume)"));
-        QVERIFY(placesContents().contains("dwarfsctl-volume"));
+        QVERIFY(placesContents().contains("kairna-volume"));
         QVERIFY(placesContents().contains("file:///proc"));
         result = call(QStringLiteral("ListMounts"));
         envelope(result, QStringLiteral("mount_list"), true);
@@ -249,7 +249,7 @@ private Q_SLOTS:
             {QStringLiteral("mountpoint"), QStringLiteral("/proc")}}};
         registry(mounted);
         QTRY_VERIFY_WITH_TIMEOUT(!snapshots.isEmpty() && snapshots.last() == mounted, 10000);
-        QVERIFY(QFile::remove(home.filePath(QStringLiteral("runtime/dwarfsctl/mounts.json"))));
+        QVERIFY(QFile::remove(home.filePath(QStringLiteral("runtime/kairna/mounts.json"))));
         QTRY_VERIFY_WITH_TIMEOUT(!snapshots.isEmpty() && snapshots.last().isEmpty(), 10000);
         registry(mounted);
         QTRY_VERIFY_WITH_TIMEOUT(!snapshots.isEmpty() && snapshots.last() == mounted, 10000);

@@ -27,7 +27,7 @@ class SettingsDialogTest : public QObject {
 
     struct Backend {
         QTemporaryDir directory;
-        QByteArray oldBackend = qgetenv("DWARFSCTL_BIN"), oldConfig = qgetenv("XDG_CONFIG_HOME");
+        QByteArray oldBackend = qgetenv("KAIRNA_BIN"), oldConfig = qgetenv("XDG_CONFIG_HOME");
         QString path(const char *name) const { return directory.filePath(QString::fromLatin1(name)); }
         void mode(const QByteArray &value) { QFile file(path("mode")); if (!file.open(QIODevice::WriteOnly)) qFatal("Cannot set test mode"); file.write(value); }
         bool prepare()
@@ -77,12 +77,12 @@ print(json.dumps(dict(ok=True,details=details)))
 )PY");
             backend.close();
             if (!backend.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner)) return false;
-            qputenv("DWARFSCTL_BIN", backend.fileName().toUtf8());
+            qputenv("KAIRNA_BIN", backend.fileName().toUtf8());
             qputenv("XDG_CONFIG_HOME", path("config").toUtf8());
             mode("normal");
             return true;
         }
-        ~Backend() { if (oldBackend.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", oldBackend); if (oldConfig.isNull()) qunsetenv("XDG_CONFIG_HOME"); else qputenv("XDG_CONFIG_HOME", oldConfig); }
+        ~Backend() { if (oldBackend.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", oldBackend); if (oldConfig.isNull()) qunsetenv("XDG_CONFIG_HOME"); else qputenv("XDG_CONFIG_HOME", oldConfig); }
         int writes() const {
             QFile calls(path("calls")); if (!calls.open(QIODevice::ReadOnly)) return 0;
             int count=0;for(const auto &line:calls.readAll().split('\n')) if(const auto row=QJsonDocument::fromJson(line).array(); row.size()>1 && row.at(1).toString()==QLatin1String("set")) ++count;
@@ -91,7 +91,7 @@ print(json.dumps(dict(ok=True,details=details)))
     };
     static QPushButton *saveButton(SettingsDialog &dialog) { return dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok); }
 private Q_SLOTS:
-    void initTestCase() { KLocalizedString::setApplicationDomain("dwarfsctl"); }
+    void initTestCase() { KLocalizedString::setApplicationDomain("kairna"); }
 
     void asyncPrerequisitesRecover_data()
     {
@@ -203,11 +203,11 @@ esac
         backend.close();
         QVERIFY(backend.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
 
-        const QByteArray oldBackend = qgetenv("DWARFSCTL_BIN");
+        const QByteArray oldBackend = qgetenv("KAIRNA_BIN");
         const QByteArray oldConfigHome = qgetenv("XDG_CONFIG_HOME");
-        qputenv("DWARFSCTL_BIN", backend.fileName().toUtf8());
+        qputenv("KAIRNA_BIN", backend.fileName().toUtf8());
         qputenv("XDG_CONFIG_HOME", dir.filePath(QStringLiteral("config")).toUtf8());
-        const auto restore = qScopeGuard([&] { qputenv("DWARFSCTL_BIN", oldBackend); qputenv("XDG_CONFIG_HOME", oldConfigHome); });
+        const auto restore = qScopeGuard([&] { qputenv("KAIRNA_BIN", oldBackend); qputenv("XDG_CONFIG_HOME", oldConfigHome); });
         SettingsDialog dialog;
         QTRY_VERIFY_WITH_TIMEOUT(dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->isEnabled(), 5000);
 

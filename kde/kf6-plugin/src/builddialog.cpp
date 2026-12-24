@@ -4,8 +4,8 @@
 #include "builddialog.h"
 
 #include "bannerwidget.h"
-#include "dwarfsctljob.h"
-#include "dwarfsctljson.h"
+#include "kairnajob.h"
+#include "kairnajson.h"
 #include "backendquery.h"
 #include "logging.h"
 #include "recommendation.h"
@@ -113,7 +113,7 @@ QString sampleDescription(const QJsonObject &data)
     const auto fast = data.value(QStringLiteral("fast_bytes")).toInt(-1);
     const auto balanced = data.value(QStringLiteral("balanced_bytes")).toInt(-1);
     const auto partial = data.value(QStringLiteral("partial"));
-    if (data.value(QStringLiteral("schema")).toString() != QLatin1String("dwarfsctl.sample.v1")
+    if (data.value(QStringLiteral("schema")).toString() != QLatin1String("kairna.sample.v1")
         || !partial.isBool() || bytes < 0 || bytes > 8 * 1024 * 1024 || files < 0 || files > 64
         || fast < 0 || fast > bytes || balanced < 0 || balanced > bytes
         || (bytes > 0 && (!files || !fast || !balanced))) {
@@ -152,8 +152,8 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     dialog.setMinimumWidth(580);
 
     auto *root = new QVBoxLayout(&dialog);
-    root->setContentsMargins(dwarfsctl_kde::contentMargins(&dialog));
-    root->setSpacing(dwarfsctl_kde::layoutSpacing(&dialog));
+    root->setContentsMargins(kairna_kde::contentMargins(&dialog));
+    root->setSpacing(kairna_kde::layoutSpacing(&dialog));
     const QFileInfo sourceInfo(QDir::cleanPath(sourceDir));
     auto *header = new QWidget(&dialog);
     auto *headerLayout = new QHBoxLayout(header);
@@ -167,7 +167,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     sourceTextLayout->setContentsMargins(0, 0, 0, 0);
     sourceTextLayout->setSpacing(2);
     auto *sourceName = new QLabel(sourceInfo.fileName(), sourceText);
-    sourceName->setFont(dwarfsctl_kde::headingFont(sourceName->font()));
+    sourceName->setFont(kairna_kde::headingFont(sourceName->font()));
     sourceName->setWordWrap(true);
     auto *sourcePath = new QLabel(sourceDir, sourceText);
     sourcePath->setWordWrap(true);
@@ -326,7 +326,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     sampleResult->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
     sampleResult->hide();
     root->addWidget(sampleResult);
-    QPointer<DwarfsctlJob> sampling;
+    QPointer<KairnaJob> sampling;
     QObject::connect(sampleButton, &QToolButton::clicked, &dialog, [&] {
         if (sampling) {
             sampleButton->setEnabled(false);
@@ -338,13 +338,13 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         sampleResult->show();
         sampleButton->setText(i18n("Stop test"));
         QTimer::singleShot(0, &dialog, [&dialog] { dialog.adjustSize(); });
-        DwarfsctlJob::Request request;
+        KairnaJob::Request request;
         request.title = i18n("Test compression");
         request.args = {QStringLiteral("mkdwarfs"), QStringLiteral("estimate"), sourceDir};
         request.timeout_ms = 30000;
         request.show_ui = false;
         request.responseLimit = BackendQuery::ResponseLimit;
-        auto *job = new DwarfsctlJob(request, &dialog);
+        auto *job = new KairnaJob(request, &dialog);
         sampling = job;
         QObject::connect(job, &KJob::result, &dialog, [&, job] {
             sampling.clear();
@@ -468,7 +468,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         detailsPanel->hide();
         whyButton->setText(i18n("Why this setting?"));
         compressionStatus->setText(i18n("Loading image creation settings…"));
-        BackendQuery::ui(&dialog, [&](bool valid, const dwarfsctl_kde::UiConfig &, const QString &error) {
+        BackendQuery::ui(&dialog, [&](bool valid, const kairna_kde::UiConfig &, const QString &error) {
             if (!valid) { fail(error); return; }
             BackendQuery::json(&dialog, {QStringLiteral("config"), QStringLiteral("show"),
                                          QStringLiteral("--section"), QStringLiteral("creation")},
@@ -509,14 +509,14 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
                         return;
                     }
                     compressionStatus->setText(i18n("Choosing the best settings for this folder…"));
-                    DwarfsctlJob::Request request;
+                    KairnaJob::Request request;
                     request.title = i18n("Choose compression settings automatically");
                     request.args = {QStringLiteral("mkdwarfs"), QStringLiteral("recommend"), sourceDir,
                                     QStringLiteral("--goal"), defaults.goal};
                     request.timeout_ms = 30000;
                     request.show_ui = false;
                     request.responseLimit = BackendQuery::ResponseLimit;
-                    auto *job = new DwarfsctlJob(request, &dialog);
+                    auto *job = new KairnaJob(request, &dialog);
                     QObject::connect(job, &KJob::result, &dialog, [&, job, defaults] {
                         const auto recommendation = parseRecommendation(job->envelope().details);
                         if (job->error() || !recommendation.valid) {
@@ -530,7 +530,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
                         QStringList explanation = recommendation.reasons;
                         explanation.append(recommendation.notes);
                         if (mode == BuildDialogMode::Integrated)
-                            explanation.append(i18n("Change this default in DwarFS tray Settings."));
+                            explanation.append(i18n("Change this default in Kairna tray Settings."));
                         recommendationDetails->setText(explanation.join(QStringLiteral("\n\n")));
                         whyButton->show();
                         if (!recommendation.warnings.isEmpty()) {

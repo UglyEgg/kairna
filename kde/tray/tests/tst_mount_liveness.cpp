@@ -35,13 +35,13 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-using namespace dwarfsctl_tray;
+using namespace kairna_tray;
 
 namespace {
 
 bool integrationEnabled()
 {
-    return qEnvironmentVariable("DWARFSCTL_INTEGRATION") == QLatin1String("1");
+    return qEnvironmentVariable("KAIRNA_INTEGRATION") == QLatin1String("1");
 }
 
 QString findTool(const QString &name)
@@ -281,7 +281,7 @@ private Q_SLOTS:
     //
     // This is the only test that reproduces the actual reported failure. It needs
     // a real FUSE mount and the `dwarfs` tool, so it is gated on
-    // DWARFSCTL_INTEGRATION=1 and prints a loud SKIP otherwise -- a silent skip
+    // KAIRNA_INTEGRATION=1 and prints a loud SKIP otherwise -- a silent skip
     // reads as a pass, which is how a suite rots without anyone noticing.
 
     /// The heart of the finding, reproduced: kill the daemon, and the mountpoint
@@ -290,7 +290,7 @@ private Q_SLOTS:
     void aDeadFuseMountIsListedButNotUsable()
     {
         if (!integrationEnabled()) {
-            qWarning() << "SKIP: needs DWARFSCTL_INTEGRATION=1 (real FUSE mount)";
+            qWarning() << "SKIP: needs KAIRNA_INTEGRATION=1 (real FUSE mount)";
             return;
         }
         if (findTool(QStringLiteral("mkdwarfs")).isEmpty()

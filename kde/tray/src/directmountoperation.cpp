@@ -14,7 +14,7 @@
 #include <exception>
 #include <memory>
 
-namespace dwarfsctl_tray {
+namespace kairna_tray {
 namespace {
 class Feedback final : public QDialog {
 public:
@@ -25,8 +25,8 @@ public:
         setWindowTitle(title);
         setMinimumWidth(440);
         auto *layout = new QVBoxLayout(this);
-        layout->setContentsMargins(dwarfsctl_kde::contentMargins(this));
-        status = new dwarfsctl_kde::OperationStatus(this);
+        layout->setContentsMargins(kairna_kde::contentMargins(this));
+        status = new kairna_kde::OperationStatus(this);
         status->begin(running);
         layout->addWidget(status);
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
@@ -41,7 +41,7 @@ public:
     {
         if (status->isActive()) event->ignore(); else QDialog::closeEvent(event);
     }
-    dwarfsctl_kde::OperationStatus *status;
+    kairna_kde::OperationStatus *status;
     QPushButton *closeButton;
 };
 QByteArray failedResult(const QString &message)

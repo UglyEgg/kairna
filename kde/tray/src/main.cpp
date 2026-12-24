@@ -53,7 +53,7 @@
 #include <KLocalizedString>
 #include <KIconTheme>
 
-#include "dwarfsctl_exec.h"
+#include "kairna_exec.h"
 
 #include "aboutdialog.h"
 #include "backendquery.h"
@@ -70,7 +70,7 @@
 #include <sys/stat.h>
 #include <cerrno>
 
-using dwarfsctl_kde::dwarfsctlExe;
+using kairna_kde::kairnaExe;
 
 struct MountRecord {
     QString image;
@@ -88,7 +88,7 @@ static void showAboutDialog(QWidget* parent)
 static QString registryPath()
 {
     // Do NOT trust environment variables here: when started via D-Bus activation,
-    // XDG_RUNTIME_DIR may be missing, which would cause dwarfsctl to fall back
+    // XDG_RUNTIME_DIR may be missing, which would cause kairna to fall back
     // to XDG_STATE_HOME and the tray would miss mounts created from Dolphin.
     //
     // Use Qt's runtime location if available; otherwise fall back to /run/user/<uid>.
@@ -96,7 +96,7 @@ static QString registryPath()
     if (run.isEmpty()) {
         run = QDir(QStringLiteral("/run/user/%1")).filePath(QString::number(getuid()));
     }
-    return QDir(run + "/dwarfsctl").filePath("mounts.json");
+    return QDir(run + "/kairna").filePath("mounts.json");
 }
 
 // The registry is a small local runtime file. Observe only its identity;
@@ -111,16 +111,16 @@ static QByteArray registryFileIdentity(const QString &path)
         + QByteArray::number(value.st_ctim.tv_nsec);
 }
 
-static constexpr const char* kTrayDbusService = "org.quest.entropy.dwarfsctl.Tray";
-static constexpr const char* kTrayDbusPath = "/org/quest/entropy/dwarfsctl/Tray";
-static constexpr const char* kTrayDbusInterface = "org.quest.entropy.dwarfsctl.Tray";
+static constexpr const char* kTrayDbusService = "quest.entropy.kairna.Tray";
+static constexpr const char* kTrayDbusPath = "/quest/entropy/kairna/Tray";
+static constexpr const char* kTrayDbusInterface = "quest.entropy.kairna.Tray";
 
-static constexpr const char* kMountsDbusPath = "/org/quest/entropy/dwarfsctl/Mounts";
-static constexpr const char* kMountsDbusInterface = "org.quest.entropy.dwarfsctl.Mounts1";
+static constexpr const char* kMountsDbusPath = "/quest/entropy/kairna/Mounts";
+static constexpr const char* kMountsDbusInterface = "quest.entropy.kairna.Mounts1";
 
 class TrayDbus final : public QObject, protected QDBusContext {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.quest.entropy.dwarfsctl.Tray")
+    Q_CLASSINFO("D-Bus Interface", "quest.entropy.kairna.Tray")
 
 public:
     explicit TrayDbus(QObject* parent = nullptr)
@@ -187,7 +187,7 @@ public:
         , m_item(new KStatusNotifierItem(this))
         , m_menu(new QMenu())
         , m_watch(new KDirWatch(this))
-        , m_directOperation(new dwarfsctl_tray::DirectMountOperation(this))
+        , m_directOperation(new kairna_tray::DirectMountOperation(this))
     {
         m_operationWatch.setConnection(QDBusConnection::sessionBus());
         m_operationWatch.setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
@@ -240,7 +240,7 @@ public:
         connect(m_watch, &KDirWatch::created, this, registryChanged);
         connect(m_watch, &KDirWatch::deleted, this, registryChanged);
 
-        connect(m_directOperation, &dwarfsctl_tray::DirectMountOperation::finished, this,
+        connect(m_directOperation, &kairna_tray::DirectMountOperation::finished, this,
                 [this](const QByteArray &result) {
             m_authorityBusy = false;
             runMountAgent(result, false);
@@ -315,15 +315,15 @@ private slots:
             auto envelope = QJsonDocument::fromJson(list).object();
             const auto resolve = [](const QString &path) {
                 if (path.isEmpty() || path.contains(QChar::Null)) return QString{};
-                const auto canonical = dwarfsctl_tray::boundedCanonicalFilePath(path);
+                const auto canonical = kairna_tray::boundedCanonicalFilePath(path);
                 return canonical.isEmpty() ? QDir::cleanPath(QFileInfo(path).absoluteFilePath()) : canonical;
             };
-            const auto images = dwarfsctl_kde::recentImages(resolve);
+            const auto images = kairna_kde::recentImages(resolve);
             QJsonObject available;
             for (const auto &image : images) {
                 struct stat source {};
                 int error = 0;
-                const bool exists = dwarfsctl_tray::boundedFileStat(image, &source, &error);
+                const bool exists = kairna_tray::boundedFileStat(image, &source, &error);
                 // Unknown availability stays actionable; the executor reports
                 // a bounded failure if mounting cannot establish the source.
                 available.insert(image, exists ? QJsonValue(S_ISREG(source.st_mode))
@@ -334,18 +334,18 @@ private slots:
                 const auto point = MountExecutor::managedMountpoint(image);
                 if (!point.isEmpty()) knownPlaces.append(QJsonObject{
                     {QStringLiteral("image"), image}, {QStringLiteral("mountpoint"), point},
-                    {QStringLiteral("icon"), QStringLiteral("dwarfsctl-volume")}});
+                    {QStringLiteral("icon"), QStringLiteral("kairna-volume")}});
             }
             envelope.insert(QStringLiteral("known_places"), knownPlaces);
             QJsonObject icons;
             for (const auto &row : envelope.value(QStringLiteral("details")).toObject().value(QStringLiteral("mounts")).toArray()) {
                 const auto mount = row.toObject();
                 const auto image = mount.value(QStringLiteral("image")).toString();
-                icons.insert(mount.value(QStringLiteral("mountpoint")).toString(), dwarfsctl_tray::placesIconForImage(image));
+                icons.insert(mount.value(QStringLiteral("mountpoint")).toString(), kairna_tray::placesIconForImage(image));
             }
             envelope.insert(QStringLiteral("places_icons"), icons);
             envelope.insert(QStringLiteral("recent_images"), QJsonArray::fromStringList(images));
-            envelope.insert(QStringLiteral("recent_limit"), dwarfsctl_kde::recentImageLimit(resolve));
+            envelope.insert(QStringLiteral("recent_limit"), kairna_kde::recentImageLimit(resolve));
             envelope.insert(QStringLiteral("recent_available"), available);
             return QJsonDocument(envelope).toJson();
         }, [this](const QByteArray &raw) {
@@ -380,9 +380,9 @@ private slots:
         m_mounts = mounts;
         updateIcon();
 
-        QList<dwarfsctl_tray::ImagePlace> places;
+        QList<kairna_tray::ImagePlace> places;
         for (const auto &record : m_mounts) places.append({record.image, record.mountpoint, record.icon});
-        if (!dwarfsctl_tray::reconcilePlacesEntries(places, m_knownPlaces))
+        if (!kairna_tray::reconcilePlacesEntries(places, m_knownPlaces))
             qWarning("Could not save DwarFS Places entries");
 
         auto keyset = [](const QList<MountRecord>& v) {
@@ -416,7 +416,7 @@ private slots:
                     auto *entry = m_menu->addMenu(menuLabel(job.value()));
                     const auto invoke = [owner = user.key(), path = job.key()](const QString &method) {
                         const auto call = QDBusMessage::createMethodCall(owner, path,
-                            QStringLiteral("org.quest.entropy.dwarfsctl.Operation1"), method);
+                            QStringLiteral("quest.entropy.kairna.Operation1"), method);
                         QDBusConnection::sessionBus().call(call, QDBus::NoBlock);
                     };
                     entry->addAction(i18n("Show Progress"), this, [invoke] { invoke(QStringLiteral("Show")); });
@@ -441,7 +441,7 @@ private slots:
             auto* mountedMenu = m_menu->addMenu(i18n("Mounted Volumes"));
             mountedMenu->setToolTipsVisible(true);
             for (const auto& r : m_mounts) {
-                auto* volume = mountedMenu->addMenu(menuLabel(dwarfsctl_tray::imageMenuLabel(r.image, peers)));
+                auto* volume = mountedMenu->addMenu(menuLabel(kairna_tray::imageMenuLabel(r.image, peers)));
                 volume->menuAction()->setToolTip(tooltip(r.image));
 
                 auto* open = volume->addAction(i18n("Open in Dolphin"));
@@ -470,7 +470,7 @@ private slots:
 
         m_menu->addSeparator();
 
-        auto* utility = m_menu->addAction(i18n("Open DwarFS Utility…"));
+        auto* utility = m_menu->addAction(i18n("Open Kairna…"));
         connect(utility, &QAction::triggered, this, [this]() { openUtility(); });
 
         // Shared image history is refreshed each time this menu opens.
@@ -495,15 +495,15 @@ private slots:
                             break;
                         }
                     }
-                    const auto entry = dwarfsctl_tray::recentImageMenuEntry(img, peers, mountpoint,
+                    const auto entry = kairna_tray::recentImageMenuEntry(img, peers, mountpoint,
                         m_recentAvailable.value(img, true));
                     auto* a = recentMenu->addAction(menuLabel(entry.label));
                     a->setToolTip(tooltip(entry.tooltip));
                     a->setEnabled(!m_directOperation->isActive());
                     connect(a, &QAction::triggered, this, [this, img, entry]() {
-                        if (entry.action == dwarfsctl_tray::ImageMenuAction::OpenMountedFolder) {
+                        if (entry.action == kairna_tray::ImageMenuAction::OpenMountedFolder) {
                             QDesktopServices::openUrl(QUrl::fromLocalFile(entry.target));
-                        } else if (entry.action == dwarfsctl_tray::ImageMenuAction::LocateInUtility) {
+                        } else if (entry.action == kairna_tray::ImageMenuAction::LocateInUtility) {
                             openUtility(img);
                         } else {
                             startDirectOperation(i18n("Mount Image"), i18n("Mounting %1…", QFileInfo(img).fileName()), i18n("Image mounted."),
@@ -515,18 +515,18 @@ private slots:
 
             recentMenu->addSeparator();
             auto* clear = recentMenu->addAction(i18n("Clear Recent Image History"));
-            clear->setToolTip(i18n("Remove saved image paths from Utility and tray history. Image files and mounted volumes are kept."));
+            clear->setToolTip(i18n("Remove saved image paths from Kairna history. Image files and mounted volumes are kept."));
             clear->setEnabled(!images.isEmpty());
             connect(clear, &QAction::triggered, this, [this]() {
                 if (!dispatch([] {
-                    return QJsonDocument(QJsonObject{{QStringLiteral("ok"), dwarfsctl_tray::clearRecentlyMountedImages()}}).toJson();
+                    return QJsonDocument(QJsonObject{{QStringLiteral("ok"), kairna_tray::clearRecentlyMountedImages()}}).toJson();
                 }, [this](const QByteArray &raw) {
                     if (!QJsonDocument::fromJson(raw).object().value(QStringLiteral("ok")).toBool())
                         m_item->showMessage(i18n("Could Not Clear Recent Images"),
                             i18n("The image history could not be fully cleared. Check that preferences are available, then try again."),
                             QStringLiteral("dialog-error"), 5000);
                     refresh();
-                })) m_item->showMessage(i18n("DwarFSctl"), i18n("The mount state is being checked. Try again shortly."),
+                })) m_item->showMessage(i18n("Kairna"), i18n("The mount state is being checked. Try again shortly."),
                     QStringLiteral("dialog-information"), 3000);
             });
         }
@@ -539,12 +539,12 @@ private slots:
             dialog.exec();
         });
 
-        auto* about = m_menu->addAction(i18n("About DwarFSctl"));
+        auto* about = m_menu->addAction(i18n("About Kairna"));
         connect(about, &QAction::triggered, this, [this]() { showAboutDialog(m_menu); });
 
         if (m_directOperation->isActive()) {
             auto *current = m_menu->addAction(i18n("Show Current Operation…"));
-            connect(current, &QAction::triggered, m_directOperation, &dwarfsctl_tray::DirectMountOperation::showCurrent);
+            connect(current, &QAction::triggered, m_directOperation, &kairna_tray::DirectMountOperation::showCurrent);
         }
         auto* quit = m_menu->addAction(i18n("Quit"));
         quit->setEnabled(!m_directOperation->isActive());
@@ -558,22 +558,22 @@ private:
     void openUtility(const QString &image = {})
     {
         const QStringList arguments = image.isEmpty() ? QStringList{} : QStringList{image};
-        if (!QProcess::startDetached(QStringLiteral("dwarfsctl-manager"), arguments)) {
-            m_item->showMessage(i18n("Could Not Open DwarFS Utility"),
+        if (!QProcess::startDetached(QStringLiteral("kairna-manager"), arguments)) {
+            m_item->showMessage(i18n("Could Not Open Kairna"),
                 i18n("The application could not be started."), QStringLiteral("dialog-error"), 5000);
         }
     }
 
     void startDirectOperation(const QString &title, const QString &running, const QString &success,
-                              dwarfsctl_tray::DirectMountOperation::Work work)
+                              kairna_tray::DirectMountOperation::Work work)
     {
         if (m_directOperation->isActive()) { m_directOperation->showCurrent(); return; }
         if (m_authorityBusy) {
-            m_item->showMessage(i18n("DwarFSctl"), i18n("The mount state is being checked. Try again shortly."), QStringLiteral("dialog-information"), 3000);
+            m_item->showMessage(i18n("Kairna"), i18n("The mount state is being checked. Try again shortly."), QStringLiteral("dialog-information"), 3000);
             return;
         }
         m_authorityBusy = true;
-        if (m_directOperation->start(title, running, success, std::move(work), dwarfsctl_tray::finishPlacesUnmount)) rebuildMenu();
+        if (m_directOperation->start(title, running, success, std::move(work), kairna_tray::finishPlacesUnmount)) rebuildMenu();
         else m_authorityBusy = false;
     }
 
@@ -606,7 +606,7 @@ private:
 
     // Admission is owned by the GUI thread. All filesystem and process work,
     // including refresh, shares this one slot; repeated refresh requests coalesce.
-    bool dispatch(dwarfsctl_tray::DirectMountOperation::Work work,
+    bool dispatch(kairna_tray::DirectMountOperation::Work work,
                   std::function<void(const QByteArray &)> completed, bool refreshing = false)
     {
         if (m_authorityBusy) return false;
@@ -660,7 +660,7 @@ private:
         }
 
         if (!msg.isEmpty() && notify) {
-            m_item->showMessage(i18n("DwarFSctl"), msg, QStringLiteral("dialog-error"), 5000);
+            m_item->showMessage(i18n("Kairna"), msg, QStringLiteral("dialog-error"), 5000);
         }
 
         // Refresh state first.
@@ -678,16 +678,16 @@ private:
         // Some StatusNotifier hosts load hicolor SVGs without applying KDE's
         // symbolic color classes. Render with the foreground in the current
         // KDE/Qt palette so the mark follows light/dark mode reliably.
-        const QString path = active ? QStringLiteral(":/dwarfsctl-tray/resources/helmet-mounted.svg")
-                                    : QStringLiteral(":/dwarfsctl-tray/resources/helmet-unmounted.svg");
+        const QString path = active ? QStringLiteral(":/kairna-tray/resources/kairna-mounted.svg")
+                                    : QStringLiteral(":/kairna-tray/resources/kairna-unmounted.svg");
         const int logicalSz = KIconLoader::global()->currentSize(KIconLoader::Panel);
         const qreal dpr = qApp->devicePixelRatio();
         const QSize pxSz(int(logicalSz * dpr), int(logicalSz * dpr));
         const QColor foreground = qApp->palette().color(QPalette::WindowText);
-        const QImage image = dwarfsctl_tray::renderSymbolicIcon(path, foreground, pxSz);
+        const QImage image = kairna_tray::renderSymbolicIcon(path, foreground, pxSz);
         if (image.isNull()) {
-            const QString iconName = active ? QStringLiteral("dwarfsctl-tray-mounted-symbolic")
-                                            : QStringLiteral("dwarfsctl-tray-symbolic");
+            const QString iconName = active ? QStringLiteral("kairna-tray-mounted-symbolic")
+                                            : QStringLiteral("kairna-tray-symbolic");
             m_item->setIconByName(iconName);
             m_item->setOverlayIconByName(QString());
             return;
@@ -716,13 +716,13 @@ private:
     QMenu* m_menu;
     KDirWatch* m_watch;
     QList<MountRecord> m_mounts;
-    QList<dwarfsctl_tray::ImagePlace> m_knownPlaces;
-    dwarfsctl_tray::DirectMountOperation *m_directOperation;
+    QList<kairna_tray::ImagePlace> m_knownPlaces;
+    kairna_tray::DirectMountOperation *m_directOperation;
 };
 
 class MountsDbus final : public QObject, protected QDBusContext {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.quest.entropy.dwarfsctl.Mounts1")
+    Q_CLASSINFO("D-Bus Interface", "quest.entropy.kairna.Mounts1")
 
 public:
     explicit MountsDbus(TrayController* ctl, QObject* parent = nullptr)
@@ -790,7 +790,7 @@ signals:
 
 private:
     QString request(const QString &command, const QString &image,
-                    dwarfsctl_tray::DirectMountOperation::Work work)
+                    kairna_tray::DirectMountOperation::Work work)
     {
         if (!m_ctl) return QStringLiteral("{}");
         // An initial refresh already owns the mount executor. Join its
@@ -817,7 +817,7 @@ private:
         const auto bus = connection();
         setDelayedReply(true);
         auto complete = [this, bus, reply, command](const QByteArray &result) mutable {
-            const auto completed = dwarfsctl_tray::finishPlacesUnmount(result);
+            const auto completed = kairna_tray::finishPlacesUnmount(result);
             reply.setArguments({QString::fromUtf8(completed)});
             bus.send(reply);
             const auto envelope = QJsonDocument::fromJson(completed).object();
@@ -851,15 +851,15 @@ int main(int argc, char** argv)
 {
     KIconTheme::initTheme();
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("dwarfsctl-tray"));
+    app.setApplicationName(QStringLiteral("kairna-tray"));
     app.setQuitOnLastWindowClosed(false);
-    app.setApplicationDisplayName(QStringLiteral("DwarFSctl"));
+    app.setApplicationDisplayName(QStringLiteral("Kairna"));
     app.setOrganizationDomain(QStringLiteral("entropy.quest"));
-    app.setDesktopFileName(QStringLiteral("dwarfsctl-tray"));
+    app.setDesktopFileName(QStringLiteral("kairna-tray"));
     app.setWindowIcon(QIcon::fromTheme(
-        QStringLiteral("dwarfsctl"),
-        QIcon(QStringLiteral(":/dwarfsctl-tray/resources/dwarfsctl-app.svg"))));
-    KLocalizedString::setApplicationDomain("dwarfsctl");
+        QStringLiteral("kairna"),
+        QIcon(QStringLiteral(":/kairna-tray/resources/kairna-app.svg"))));
+    KLocalizedString::setApplicationDomain("kairna");
 
     // D-Bus activation support (session bus). If another instance already owns the name,
     // exit quietly.

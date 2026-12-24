@@ -54,7 +54,7 @@ def catalog(data, signature, key, now=None):
     trust.verify(data, signature, key)
     d = trust.json_load(data)
     now = int(time.time() if now is None else now)
-    require(d.get('schema') == 1 and d.get('app') == 'dwarfsctl-companion-updates' and
+    require(d.get('schema') == 1 and d.get('app') == 'kairna-companion-updates' and
             d.get('channel') == 'testing', 'Unknown update catalog')
     require(type(d.get('sequence')) is int and d['sequence'] > 0, 'Invalid catalog sequence')
     require(type(d.get('issued')) is int and type(d.get('expires')) is int and
@@ -100,14 +100,14 @@ def candidate(index, target, state):
 def payload_identity(manifest):
     # This record changes for a new package generation even if executable bytes do not.
     files = {n:v for n,v in manifest['files'].items()
-             if n != 'usr/share/dwarfsctl/companion-release.json'}
+             if n != 'usr/share/kairna/companion-release.json'}
     return digest(encode(files))
 
 
 def qualification(data, signature, key, entry, manifest):
     trust.verify(data, signature, key)
     q = trust.json_load(data)
-    require(q.get('schema') == 1 and q.get('app') == 'dwarfsctl-companion-qualification' and
+    require(q.get('schema') == 1 and q.get('app') == 'kairna-companion-qualification' and
             q.get('channel') == 'testing' and q.get('target') == entry['target'] and
             q.get('generation') == entry['generation'] and q.get('release') == entry['release'] and
             q.get('archive_sha256') == manifest['archive_sha256'], 'Qualification is not bound to this build')
@@ -263,7 +263,7 @@ def download(m, transport, output, image=None):
         require(isinstance(image,str) and re.fullmatch(r'[0-9]{12}',image),'Invalid requested OS image')
         target['VERSION_ID']=image
     entry=candidate(index,target,state)
-    with tempfile.TemporaryDirectory(prefix='.dwarfsctl-download-',dir=output.parent) as temp:
+    with tempfile.TemporaryDirectory(prefix='.kairna-download-',dir=output.parent) as temp:
         staging=Path(temp)/'ready';staging.mkdir(mode=0o700)
         (staging/'catalog.json').write_bytes(raw);(staging/'catalog.asc').write_bytes(sig)
         for name,record in entry['files'].items():
@@ -288,7 +288,7 @@ def download_transition(m, transport, output, image):
     require(target_ok(dict(m.identity(),VERSION_ID=image)) and image>m.identity()['VERSION_ID'],
             'A qualified future OS image is required')
     require(not output.exists() and not output.is_symlink(),'Download output already exists')
-    with tempfile.TemporaryDirectory(prefix='.dwarfsctl-transition-',dir=output.parent) as tmp:
+    with tempfile.TemporaryDirectory(prefix='.kairna-transition-',dir=output.parent) as tmp:
         root=Path(tmp)/'ready';root.mkdir(mode=0o700)
         target=download(m,transport,root/'target',image)
         download(m,transport,root/'fallback',m.identity()['VERSION_ID'])
@@ -309,7 +309,7 @@ def main():
     p.add_argument('--with-fallback',action='store_true',help='Prepare both target and running-image fallback')
     a=p.parse_args()
     try:
-        installed=Path('/var/lib/dwarfsctl-companion/control/manager.py')
+        installed=Path('/var/lib/kairna-companion/control/manager.py')
         spec=importlib.util.spec_from_file_location('installed_manager',installed)
         m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
         if a.with_fallback:

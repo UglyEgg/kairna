@@ -80,7 +80,7 @@ private Q_SLOTS:
         QCOMPARE(firstLineFromToolPayload(env), QStringLiteral("out line"));
     }
 
-    /// A tool payload outranks the raw io DwarfsctlJob also attaches.
+    /// A tool payload outranks the raw io KairnaJob also attaches.
     void toolPayloadOutranksRawIo()
     {
         Envelope env = envelopeWithTool(QStringLiteral("tool out"), QString());

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "dwarfsfileitemactionplugin.h"
-#include "dwarfsctlrunner.h"
+#include "kairnarunner.h"
 
 #include <functional>
 
@@ -35,18 +35,18 @@
 #include <QProgressDialog>
 #include "traydbus.h"
 #include "mountscache.h"
-#include "dwarfsctljson.h"
-#include "dwarfsctljob.h"
+#include "kairnajson.h"
+#include "kairnajob.h"
 #include "backendquery.h"
 #include "trayagentjob.h"
-#include "dwarfsctlrunner.h"
+#include "kairnarunner.h"
 #include "logging.h"
 #include "notifications.h"
 #include "detailsdialog.h"
 #include "integritycheckdialog.h"
 #include "checksumdialog.h"
 
-K_PLUGIN_FACTORY_WITH_JSON(DwarfsFileItemActionPluginFactory, DWARFSCTL_DOLPHIN_METADATA_FILE, registerPlugin<DwarfsFileItemActionPlugin>();)
+K_PLUGIN_FACTORY_WITH_JSON(DwarfsFileItemActionPluginFactory, KAIRNA_DOLPHIN_METADATA_FILE, registerPlugin<DwarfsFileItemActionPlugin>();)
 
 DwarfsFileItemActionPlugin::DwarfsFileItemActionPlugin(QObject *parent)
     : KAbstractFileItemActionPlugin(parent)
@@ -91,7 +91,7 @@ private:
     QList<QPointer<QAction>> m_actions;
     QPointer<QAction> m_status;
     QPointer<QAction> m_retry;
-    QPointer<dwarfsplugin::DwarfsctlJob> m_job;
+    QPointer<dwarfsplugin::KairnaJob> m_job;
 };
 
 static void prepareMenu(QMenu *menu)
@@ -148,21 +148,21 @@ static QString envMountpoint(const dwarfsplugin::Envelope &env)
     return {};
 }
 
-static void runResolvedDwarfsctlJob(QWidget *parentWidget,
+static void runResolvedKairnaJob(QWidget *parentWidget,
                            const QString &title,
                            const QStringList &args,
                            int timeoutMs,
                            const std::function<void(const dwarfsplugin::Envelope &)> &onSuccess)
 {
-    using dwarfsplugin::DwarfsctlJob;
+    using dwarfsplugin::KairnaJob;
 
-    qCInfo(DWARFS_DOLPHIN_LOG) << "Starting dwarfsctl" << title << "args=" << args;
+    qCInfo(DWARFS_DOLPHIN_LOG) << "Starting kairna" << title << "args=" << args;
 
     // Start independently before any I/O. There is no mid-write handoff
     // and closing the Dolphin window cannot tear down the operation.
     if (args.first() == QLatin1String("extract") || !args.contains(QStringLiteral("--preview"))) {
         const QStringList launch{QStringLiteral("--image-operation=") + QString::number(timeoutMs), QStringLiteral("--")};
-        if (QProcess::startDetached(QStringLiteral("dwarfsctl-manager"), launch + args)) return;
+        if (QProcess::startDetached(QStringLiteral("kairna-manager"), launch + args)) return;
         // Plugin-only installations retain the existing foreground path.
     }
 
@@ -189,10 +189,10 @@ static void runResolvedDwarfsctlJob(QWidget *parentWidget,
                                         QStringLiteral("--expected-size"), QString::number(size)};
                 if (force) publishArgs << QStringLiteral("--force");
                 publishArgs << source;
-                auto *publishJob = new DwarfsctlJob(
-                    DwarfsctlJob::Request{i18n("Create DwarFS Image"), publishArgs, timeoutMs, false}, feedback);
+                auto *publishJob = new KairnaJob(
+                    KairnaJob::Request{i18n("Create DwarFS Image"), publishArgs, timeoutMs, false}, feedback);
                 if (parentWidget) KJobWidgets::setWindow(publishJob, parentWidget);
-                QObject::connect(publishJob, &DwarfsctlJob::buildPhase, feedback,
+                QObject::connect(publishJob, &KairnaJob::buildPhase, feedback,
                                  &dwarfsplugin::BuildFeedback::phase);
                 QObject::connect(publishJob, &KJob::result, feedback,
                                  [feedback, publishJob, onSuccess](KJob *) {
@@ -209,14 +209,14 @@ static void runResolvedDwarfsctlJob(QWidget *parentWidget,
             });
         }
     }
-    auto *job = new DwarfsctlJob(DwarfsctlJob::Request{title, jobArgs, timeoutMs, false}, parentWidget);
+    auto *job = new KairnaJob(KairnaJob::Request{title, jobArgs, timeoutMs, false}, parentWidget);
     if (parentWidget) {
         KJobWidgets::setWindow(job, parentWidget);
     }
 
     if (feedback) {
-        QObject::connect(job, &DwarfsctlJob::buildPhase, feedback, &dwarfsplugin::BuildFeedback::phase);
-        QObject::connect(job, &DwarfsctlJob::buildMetrics, feedback, &dwarfsplugin::BuildFeedback::progressSample);
+        QObject::connect(job, &KairnaJob::buildPhase, feedback, &dwarfsplugin::BuildFeedback::phase);
+        QObject::connect(job, &KairnaJob::buildMetrics, feedback, &dwarfsplugin::BuildFeedback::progressSample);
         QObject::connect(feedback, &dwarfsplugin::BuildFeedback::cancelRequested,
                          job, [job] { job->kill(KJob::EmitResult); }, Qt::QueuedConnection);
     }
@@ -227,7 +227,7 @@ static void runResolvedDwarfsctlJob(QWidget *parentWidget,
                          job, [job] { job->kill(KJob::EmitResult); }, Qt::QueuedConnection);
     }
     QObject::connect(job, &KJob::result, job, [parentWidget, onSuccess, title, feedback, extraction](KJob *j) {
-        auto *dj = qobject_cast<DwarfsctlJob *>(j);
+        auto *dj = qobject_cast<KairnaJob *>(j);
         if (!dj) {
             return;
         }
@@ -269,9 +269,9 @@ static void runResolvedDwarfsctlJob(QWidget *parentWidget,
 }
 
 static void withUiSettings(QWidget *parentWidget, const QString &title,
-                            std::function<void(const dwarfsctl_kde::UiConfig &)> dispatch)
+                            std::function<void(const kairna_kde::UiConfig &)> dispatch)
 {
-    auto *progress = new QProgressDialog(i18n("Loading DwarFS settings…"), i18n("Cancel"), 0, 0, parentWidget);
+    auto *progress = new QProgressDialog(i18n("Loading Kairna settings…"), i18n("Cancel"), 0, 0, parentWidget);
     progress->setWindowTitle(title);
     progress->setWindowModality(Qt::WindowModal);
     progress->setMinimumDuration(200);
@@ -280,7 +280,7 @@ static void withUiSettings(QWidget *parentWidget, const QString &title,
     QObject::connect(progress, &QProgressDialog::canceled, progress, [progress] { progress->deleteLater(); });
     progress->setValue(0);
     dwarfsplugin::BackendQuery::ui(progress,
-        [progress, parentWidget, title, dispatch = std::move(dispatch)](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+        [progress, parentWidget, title, dispatch = std::move(dispatch)](bool ok, const kairna_kde::UiConfig &config, const QString &error) {
         if (progress->wasCanceled()) { progress->deleteLater(); return; }
         progress->hide();
         progress->deleteLater();
@@ -289,13 +289,13 @@ static void withUiSettings(QWidget *parentWidget, const QString &title,
     });
 }
 
-static void runDwarfsctlJob(QWidget *parentWidget,
+static void runKairnaJob(QWidget *parentWidget,
                            const QString &title, const QStringList &args, bool build,
                            const std::function<void(const dwarfsplugin::Envelope &)> &onSuccess)
 {
     withUiSettings(parentWidget, title,
-        [parentWidget, title, args, build, onSuccess](const dwarfsctl_kde::UiConfig &config) {
-        runResolvedDwarfsctlJob(parentWidget, title, args,
+        [parentWidget, title, args, build, onSuccess](const kairna_kde::UiConfig &config) {
+        runResolvedKairnaJob(parentWidget, title, args,
             build ? config.build_timeout_ms : config.command_timeout_ms, onSuccess);
     });
 }
@@ -351,7 +351,7 @@ static void runTrayAgentJob(QWidget *parentWidget,
                             const std::function<void(const dwarfsplugin::Envelope &)> &onSuccess)
 {
     withUiSettings(parentWidget, title,
-        [parentWidget, title, method, args, openMounted, onSuccess](const dwarfsctl_kde::UiConfig &config) {
+        [parentWidget, title, method, args, openMounted, onSuccess](const kairna_kde::UiConfig &config) {
         runResolvedTrayAgentJob(parentWidget, title, method, args, config.command_timeout_ms,
             [onSuccess, openMounted, config](const dwarfsplugin::Envelope &env) {
             onSuccess(env);
@@ -372,10 +372,10 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
         auto *compare = new QAction(QIcon::fromTheme(QStringLiteral("edit-select-invert")),
                                     i18n("Compare DwarFS Images…"), parentWidget);
         connect(compare, &QAction::triggered, compare, [urls, parent = QPointer<QWidget>(parentWidget)] {
-            if (!QProcess::startDetached(QStringLiteral("dwarfsctl-manager"),
+            if (!QProcess::startDetached(QStringLiteral("kairna-manager"),
                                          {QStringLiteral("--compare"), QStringLiteral("--"),
                                           urls.first().toLocalFile(), urls.last().toLocalFile()}))
-                QMessageBox::critical(parent, i18n("Compare DwarFS Images"), i18n("Could not start DwarFS Utility."));
+                QMessageBox::critical(parent, i18n("Compare DwarFS Images"), i18n("Could not start Kairna."));
         });
         return {compare};
     }
@@ -471,7 +471,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
             // treat later options as additional positionals.
             args << path;
 
-            runDwarfsctlJob(parentWidget,
+            runKairnaJob(parentWidget,
                            res.preview ? i18n("Measure DwarFS image") : i18n("Build DwarFS image"),
                            args,
                            true,
@@ -487,11 +487,11 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
         return {rootAction};
     }
 
-    // File context menu (.dwarfs): DwarFS -> actions
+    // File context menu (.dwarfs): Kairna -> actions
     auto *menu = new QMenu(parentWidget);
-    menu->setTitle(i18n("DwarFS"));
+    menu->setTitle(i18n("Kairna"));
 
-    auto *rootAction = new QAction(QIcon::fromTheme(QStringLiteral("dwarfsctlimage")), i18n("DwarFS"), parentWidget);
+    auto *rootAction = new QAction(QIcon::fromTheme(QStringLiteral("kairna")), i18n("Kairna"), parentWidget);
     rootAction->setMenu(menu);
     rootAction->setIconVisibleInMenu(true);
 
@@ -524,7 +524,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
         if (parentDir.isEmpty()) {
             return;
         }
-        dwarfsctl_kde::ExtractionDestination().remember(parentDir);
+        kairna_kde::ExtractionDestination().remember(parentDir);
         QString folderName = QFileInfo(imageName).completeBaseName();
         if (folderName.isEmpty()) {
             folderName = i18n("Extracted DwarFS Image");
@@ -540,14 +540,14 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
         }
         QStringList args;
         args << QStringLiteral("extract") << imagePath << dest;
-        runDwarfsctlJob(parentWidget,
+        runKairnaJob(parentWidget,
                         i18n("Extract %1", imageName),
                         args,
                         true,
                         [](const dwarfsplugin::Envelope &) {});
     };
     QObject::connect(extractAction, &QAction::triggered, parentWidget, [parentWidget, imagePath, chooseFolder]() {
-        dwarfsctl_kde::ExtractionDestination::resolve(parentWidget, dwarfsctl_kde::ExtractionDestination().remembered(),
+        kairna_kde::ExtractionDestination::resolve(parentWidget, kairna_kde::ExtractionDestination().remembered(),
                                                      QFileInfo(imagePath).absolutePath(), chooseFolder);
     });
 

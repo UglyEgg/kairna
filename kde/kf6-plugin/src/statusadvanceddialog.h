@@ -2,8 +2,8 @@
 
 #pragma once
 
-#include "dwarfsctljson.h"
-#include "dwarfsctlmodel.h"
+#include "kairnajson.h"
+#include "kairnamodel.h"
 
 #include <KPageDialog>
 

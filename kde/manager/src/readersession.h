@@ -21,7 +21,7 @@ public:
     enum class Status { Ready, Unavailable, Failed, Superseded };
     using Completion = std::function<void(Status, QByteArray)>;
 
-    static bool enabled() { return qEnvironmentVariable("DWARFSCTL_READER_SESSION", QStringLiteral("1")) == QStringLiteral("1"); }
+    static bool enabled() { return qEnvironmentVariable("KAIRNA_READER_SESSION", QStringLiteral("1")) == QStringLiteral("1"); }
 
     ReaderSession()
     {
@@ -80,8 +80,8 @@ public:
             connect(process, &QProcess::readyReadStandardOutput, this, [this] { consume(); });
             connect(process, &QProcess::finished, this, [this] { fail(); });
             connect(process, &QProcess::errorOccurred, this, [this] { fail(); });
-            const auto engine = qEnvironmentVariable("DWARFSCTL_ENGINE",
-                QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../libexec/dwarfsctl-engine")));
+            const auto engine = qEnvironmentVariable("KAIRNA_ENGINE",
+                QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../libexec/kairna-engine")));
             process->start(engine, arguments);
         }
         if (process && process->write(request) != request.size()) fail();

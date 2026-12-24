@@ -8,7 +8,7 @@ shift
 (( $# > 0 )) || { echo "at least one build output directory is required" >&2; exit 2; }
 
 version=$(<VERSION)
-signing_key=${DWARFSCTL_SIGNING_KEY:-60C38F37374C2B51BE7CA8CC698CE0575AED79AA}
+signing_key=${KAIRNA_SIGNING_KEY:-60C38F37374C2B51BE7CA8CC698CE0575AED79AA}
 mkdir -p "$destination"
 destination=$(realpath "$destination")
 
@@ -45,20 +45,20 @@ for output in "$@"; do
   while IFS= read -r -d '' artifact; do
     name=$(basename "$artifact")
     case "$name" in
-      dwarfs-dolphin-"$version"-*.fc45.x86_64.rpm) found_rpm_x86=1 ;;
-      dwarfs-dolphin-"$version"-*.fc45.aarch64.rpm) found_rpm_arm=1 ;;
-      dwarfs-dolphin_"$version"-*_debian*_amd64.deb) found_debian=1 ;;
-      dwarfs-dolphin_"$version"-*_ubuntu*_amd64.deb) found_ubuntu=1 ;;
-      dwarfs-dolphin_"$version"-*_neon24.04_amd64.deb) found_neon=1 ;;
-      DwarFS-Utility-"$version"-x86_64.AppImage) found_appimage=1 ;;
-      DwarFS-Utility-"$version"-x86_64.flatpak) found_flatpak=1 ;;
-      dwarfsctl-"$version"-portable-dependencies.tar.xz) found_portable_source=1 ;;
-      dwarfsctl-kde-linux-"$version"-x86_64.tar.gz) found_kde_linux=1 ;;
-      dwarfsctl-kde-linux-"$version"-x86_64.tar.gz.asc) found_kde_linux_signature=1 ;;
+      kairna-"$version"-*.fc45.x86_64.rpm) found_rpm_x86=1 ;;
+      kairna-"$version"-*.fc45.aarch64.rpm) found_rpm_arm=1 ;;
+      kairna_"$version"-*_debian*_amd64.deb) found_debian=1 ;;
+      kairna_"$version"-*_ubuntu*_amd64.deb) found_ubuntu=1 ;;
+      kairna_"$version"-*_neon24.04_amd64.deb) found_neon=1 ;;
+      Kairna-"$version"-x86_64.AppImage) found_appimage=1 ;;
+      Kairna-"$version"-x86_64.flatpak) found_flatpak=1 ;;
+      kairna-"$version"-portable-dependencies.tar.xz) found_portable_source=1 ;;
+      kairna-kde-linux-"$version"-x86_64.tar.gz) found_kde_linux=1 ;;
+      kairna-kde-linux-"$version"-x86_64.tar.gz.asc) found_kde_linux_signature=1 ;;
       fmt-12.1.0.tar.gz) found_fmt=1 ;;
-      dwarfs-dolphin-"$version"-source.tar.gz) found_source=1 ;;
+      kairna-"$version"-source.tar.gz) found_source=1 ;;
       dwarfs-0.15.10.tar.xz) found_upstream=1 ;;
-      dwarfs-dolphin-"$version"-*-x86_64.pkg.tar.zst) found_arch=1 ;;
+      kairna-"$version"-*-x86_64.pkg.tar.zst) found_arch=1 ;;
       parallel-hashmap-2.0.0.tar.gz) found_phmap=1 ;;
       *) continue ;;
     esac

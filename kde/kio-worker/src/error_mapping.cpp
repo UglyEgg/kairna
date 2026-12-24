@@ -23,7 +23,7 @@ namespace {
 void ensureDomain()
 {
     static const bool once = [] {
-        KLocalizedString::setApplicationDomain("dwarfsctl");
+        KLocalizedString::setApplicationDomain("kairna");
         return true;
     }();
     Q_UNUSED(once);
@@ -52,12 +52,12 @@ ClassifiedFailure classifyFailure(const BackendFailure &failure, const QString &
     }
 
     if (failure.kind == QLatin1String("DependencyMissing")) {
-        // A tool this backend drives is missing, or dwarfsctl itself. Naming the
-        // remedy matters: the user cannot fix this by retrying, and `dwarfsctl
+        // A tool this backend drives is missing, or kairna itself. Naming the
+        // remedy matters: the user cannot fix this by retrying, and `kairna
         // doctor` reports exactly the same set of tools.
         out.kioCode = KIO::ERR_CANNOT_LAUNCH_PROCESS;
         out.message = failure.message.isEmpty()
-            ? i18n("a required DwarFS tool is missing; run \"dwarfsctl doctor\" to see which")
+            ? i18n("a required DwarFS tool is missing; run \"kairna doctor\" to see which")
             : failure.message;
         return out;
     }
@@ -80,16 +80,16 @@ ClassifiedFailure classifyFailure(const BackendFailure &failure, const QString &
         // internal problem rather than pretending it is an access error.
         out.kioCode = KIO::ERR_INTERNAL;
         out.message = failure.message.isEmpty()
-            ? i18n("%1 could not be read (mount state problem reported by dwarfsctl)", subject)
+            ? i18n("%1 could not be read (mount state problem reported by kairna)", subject)
             : failure.message;
         return out;
     }
 
     if (failure.kind == QLatin1String("BadCliUsage")) {
-        // This means the worker built an argv dwarfsctl rejected. That is our bug,
+        // This means the worker built an argv kairna rejected. That is our bug,
         // and it should read as one rather than as a user-facing error.
         out.kioCode = KIO::ERR_INTERNAL;
-        out.message = i18n("internal error: dwarfsctl rejected the request for %1", subject);
+        out.message = i18n("internal error: kairna rejected the request for %1", subject);
         return out;
     }
 

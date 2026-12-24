@@ -1,21 +1,19 @@
 <p align="center">
-  <img src="kde/tray/resources/dwarfsctl-app.svg" width="128" alt="DwarFSctl application icon">
+  <img src="kde/tray/resources/kairna-app.svg" width="128" alt="Kairna application icon">
 </p>
 
-<h1 align="center">DwarFSctl</h1>
+<h1 align="center">Kairna</h1>
 
-<p align="center">DwarFS images, integrated with KDE Plasma and Dolphin.</p>
+<p align="center">Filesystem image manager for KDE Plasma and Dolphin.</p>
 
 <p align="center">
-  <a href="https://github.com/UglyEgg/dwarfsctl/actions/workflows/ci.yml"><img src="https://github.com/UglyEgg/dwarfsctl/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="https://www.opendesktop.org/p/2381869"><img src="docs/badges/opendesktop.svg" alt="Download on OpenDesktop"></a>
+  <a href="https://github.com/UglyEgg/kairna/actions/workflows/ci.yml"><img src="https://github.com/UglyEgg/kairna/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
 </p>
 
-DwarFSctl brings compressed filesystem images to the KDE desktop. Open **DwarFS
-Utility**, the graphical app, to create images, inspect their contents, compare
-compression and extract files. The native installation also supports mounting.
-Use Files to browse and select items to extract, and Size Map to see what takes
-up space.
+Kairna is a filesystem image manager for KDE Plasma, based on DwarFSctl
+1.5.0. This development build supports DwarFS images. Browse files, preview
+photos and text, compare images, or extract a selection without mounting.
+The native installation can also mount images read-only.
 
 The same tools are available directly in Dolphin, with file previews, an image
 Properties page and mounted volumes in Places. A Plasma tray application gives
@@ -24,18 +22,13 @@ you quick access to mounted images and shared settings.
 The application ships the DwarFS engine it was tested with, so installation
 does not require separate DwarFS command-line tools.
 
-Visit [dwfs.entropy.quest](https://dwfs.entropy.quest/) for the project overview,
-everyday guide and downloads.
-
-> DwarFSctl is an independent project. It is not affiliated with or endorsed by
+> Kairna is an independent project. It is not affiliated with or endorsed by
 > KDE or the DwarFS project.
 
-## DwarFS Utility
+## Browse and compare images
 
 Manage images in a standalone workspace, using the same engine and settings as
-the Dolphin integration. Open **DwarFS Utility** from your application launcher.
-
-![DwarFS Utility showing image size, compression savings and image details](docs/screenshots/utility-overview.png)
+the Dolphin integration. Open **Kairna** from your application launcher.
 
 Use **Files** to browse folders without mounting the image. Select files or
 folders, then choose **Extract Selected…**. Choose **Extract All…** for the whole
@@ -44,7 +37,7 @@ the original folder paths; existing folders are never overwritten.
 
 In **Files**, select a photo or text file and press **Space** to preview it.
 Use the arrow keys to browse similar files and **Esc** to close the preview.
-Utility reads JPEG and PNG photos, plus BMP, GIF and WebP when their Qt
+Kairna reads JPEG and PNG photos, plus BMP, GIF and WebP when their Qt
 decoders are installed. Animated images show a single frame. Text previews
 display UTF-8 files such as notes, logs and configuration files up to 256 KiB.
 
@@ -52,7 +45,7 @@ Press **Ctrl+F** to search filenames throughout the image. Filter by files
 or folders and use **Next** and **Previous** to browse results in pages
 of up to 500 matches. Select a result to reveal it in its folder or extract it.
 
-Choose **Image → Compare With…** in Utility, or select two local images in
+Choose **Image → Compare With…** in Kairna, or select two local images in
 Dolphin and choose **Compare DwarFS Images…**. Added and removed items are
 relative to the first image. The first pass compares file information.
 Choose **Verify Contents** to detect edits that leave file sizes and dates
@@ -67,91 +60,19 @@ then **Preview**. This builds a temporary image and can take as long as creation
 
 With the native KDE integration, drag files or folders from **Files** to
 Dolphin to copy them. Enable **Remember the last extraction folder** in
-**Settings → General** to reuse your destination in Dolphin and Utility.
+**Settings → General** to reuse your destination in Dolphin and Kairna.
 If the saved folder is unavailable or slow to respond, the picker starts beside the image.
-Turn it off to forget the folder. Drop a single folder onto Utility to
+Turn it off to forget the folder. Drop a single folder onto Kairna to
 start creating an image, or drop a DwarFS image to open it.
-
-![DwarFS Utility Files tab showing a selected file ready to extract](docs/screenshots/utility-files.png)
 
 Switch to **Size Map** to explore folders by size. Point to a ring to see its
 path and contents.
 
-![DwarFS Utility Size Map showing the logical sizes of folders](docs/screenshots/utility-contents.png)
+## Development builds
 
-Screenshots use a sample image containing project documentation, artwork and
-source files, rendered with KDE's Breeze style.
-
-## Install
-
-Downloads are covered by a GPG-signed checksum manifest. The Fedora RPMs also
-carry package signatures.
-
-Release packages target Fedora 45, Debian 13, Ubuntu 26.04, and Arch Linux on
-x86-64, plus KDE neon User Edition on its Ubuntu 24.04 base. The Fedora 45 ARM64 package is a preview awaiting native Plasma
-verification.
-Download the package for your distribution from the
-[latest release](https://github.com/UglyEgg/dwarfsctl/releases/latest), then
-install it with the distribution package manager:
-
-```sh
-# Fedora
-sudo dnf install ./dwarfs-dolphin-*.rpm
-
-# Debian, Ubuntu or KDE neon
-sudo apt install ./dwarfs-dolphin_*.deb
-
-# Arch Linux
-sudo pacman -U ./dwarfs-dolphin-*.pkg.tar.zst
-```
-
-Log out and back in after the first installation so Plasma and Dolphin discover
-every component. Package upgrades normally need only a Dolphin and tray restart.
-
-KDE neon uses a single native `.deb` containing both Utility and the full Dolphin
-integration. Flatpak or AppImage is optional; neither is required alongside it.
-
-KDE Linux is a different, image-based system and cannot install that `.deb`.
-Its native companion is an **exact-image preview**: use only a companion
-explicitly qualified for your OS image. An unmatched OS image pauses native
-integration without blocking startup. See the
-[KDE Linux installation guide](https://dwfs.entropy.quest/kde-linux/).
-The companion includes the native Utility as well as the Dolphin and Plasma
-integration; a separate Flatpak or AppImage is optional.
-
-### Standalone Utility
-
-Standalone x86-64 Flatpak and AppImage downloads run DwarFS Utility on Wayland,
-including on systems where native packages cannot be installed. They provide
-creation, inspection, browsing, search, integrity checks and extraction.
-Mounting, Dolphin integration and the Plasma tray require a native package.
-Checksum manifests are available in the native package and AppImage.
-
-Download the bundle from the release page. For Flatpak, first configure
-[Flathub](https://flathub.org/setup), then install the downloaded file:
-
-```sh
-flatpak install --user ./DwarFS-Utility-1.5.0-x86_64.flatpak
-flatpak run org.quest.entropy.dwarfsctl.Utility
-```
-
-For AppImage, make the file executable and run it. It requires FUSE support;
-if that is unavailable, use the extract-and-run option:
-
-```sh
-chmod +x ./DwarFS-Utility-1.5.0-x86_64.AppImage
-./DwarFS-Utility-1.5.0-x86_64.AppImage
-# Without FUSE:
-./DwarFS-Utility-1.5.0-x86_64.AppImage --appimage-extract-and-run
-```
-
-To add its launcher and task icon, run the AppImage with `--install-desktop`
-from the location where you plan to keep it. Use `--remove-desktop` to remove
-that launcher. See the [packaging guide](packaging/README.md#standalone-utility-packages)
-for build and source details.
-
-On KDE, AppImage uses the desktop's portal file picker and its Places bookmarks.
-If the portal is unavailable at startup, Qt falls back to its basic picker.
+Kairna has no published packages yet. See [the build instructions](packaging/README.md).
+Use an isolated test environment. The Dolphin plugins and image handlers
+share installation paths with DwarFSctl.
 
 ## Use it
 
@@ -161,16 +82,16 @@ In Dolphin:
 - Open a `.dwarfs` file to mount it and show the volume in Places.
 - Browse an image without mounting it through its `dwarfs:` location.
 - Open **Properties → DwarFS Image** for contents, compression and mount state.
-- Use the file menu to extract, check integrity or work with checksums.
+- Right-click an image and choose **Kairna** to extract it or check its integrity.
 - Open tray **Settings…** to choose creation and mount behavior.
 
-Open **DwarFS Utility** from the application launcher when you want to inspect
+Open **Kairna** from the application launcher when you want to inspect
 or manage several images in one place. Its Overview compares the original and
 compressed sizes; Files supports browsing and selective extraction; Size Map
 shows a bounded visual map of the image hierarchy.
 
-Utility and the tray share recent-image history and its limit in Settings.
-Utility’s Overview and Dolphin Properties show the latest integrity check.
+Kairna and the tray share recent-image history and its limit in Settings.
+Kairna’s Overview and Dolphin Properties show the latest integrity check.
 **View History…** in Overview shows up to five completed checks and the last
 interrupted attempt. A check tests for damage, not who created the image.
 Forgetting an image also removes its checks. Turning history off clears these
@@ -187,41 +108,26 @@ their result but cannot be cancelled once dispatched.
 The command-line interface exposes the same engine for scripts:
 
 ```sh
-dwarfsctl build ./folder --output ./archive.dwarfs
-dwarfsctl status ./archive.dwarfs
-dwarfsctl mount ./archive.dwarfs
-dwarfsctl extract ./archive.dwarfs ./restored
+kairna build ./folder --output ./archive.dwarfs
+kairna status ./archive.dwarfs
+kairna mount ./archive.dwarfs
+kairna extract ./archive.dwarfs ./restored
 # Extract just one folder, keeping its archive-relative path:
-dwarfsctl extract ./archive.dwarfs ./selected --path /Documents
-dwarfsctl unmount ./archive.dwarfs
+kairna extract ./archive.dwarfs ./selected --path /Documents
+kairna unmount ./archive.dwarfs
 ```
 
-Run `man dwarfsctl` for command arguments and the compatibility policy. Use
-`dwarfsctl --help` for the command list.
-
-### Verify a release
-
-Release downloads include `SHA256SUMS` and its armored GPG signature,
-`SHA256SUMS.asc`. Import [the repository's release key](RELEASE_SIGNING_KEY.asc)
-and confirm its complete fingerprint before trusting the manifest:
-
-```sh
-gpg --import RELEASE_SIGNING_KEY.asc
-gpg --fingerprint 60C38F37374C2B51BE7CA8CC698CE0575AED79AA
-gpg --verify SHA256SUMS.asc SHA256SUMS
-sha256sum --check --ignore-missing SHA256SUMS
-```
-
-Confirm your package appears in the checksum output with `OK`.
+Run `man kairna` for command arguments and the compatibility policy. Use
+`kairna --help` for the command list.
 
 ## What is included
 
-- `dwarfsctl`, the public CLI and configuration service
+- `kairna`, the public CLI and configuration service
 - a private engine built from pinned DwarFS 0.15.10 source
 - Dolphin file actions and a Properties page
 - read-only `dwarfs:` browsing through KIO
 - a Plasma tray application and D-Bus mount service
-- DwarFS Utility, an optional standalone workspace with exact compression and
+- Kairna, an optional standalone workspace with exact compression and
   bounded Content Rings views for managing several images
 - MIME identification, icons and thumbnails for `.dwarfs` files
 
@@ -245,15 +151,15 @@ documented in [docs/DBUS_API.md](docs/DBUS_API.md).
 ## Security and licensing
 
 Report vulnerabilities through GitHub's private
-[security advisory form](https://github.com/UglyEgg/dwarfsctl/security/advisories/new).
+[security advisory form](https://github.com/UglyEgg/kairna/security/advisories/new).
 
-DwarFSctl is licensed under GPL-3.0-or-later. Packages include the corresponding
+Kairna is licensed under GPL-3.0-or-later. Packages include the corresponding
 application and pinned DwarFS source, along with third-party notices. See
 [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Use of AI
 
-I lead the engineering work on DwarFSctl and make the design and release
+I lead the engineering work on Kairna and make the design and release
 decisions. I use AI coding assistants to help write and review code, develop
 tests, and draft documentation. I decide what ships and take responsibility for
 each release.

@@ -19,8 +19,8 @@ public:
     QString introspect(const QString &path) const override
     {
         if (path == QLatin1String(dwarfsplugin::kTrayDbusPath))
-            return QStringLiteral("<interface name='org.quest.entropy.dwarfsctl.Tray'><method name='Ping'/></interface>");
-        return QStringLiteral("<interface name='org.quest.entropy.dwarfsctl.Mounts1'>"
+            return QStringLiteral("<interface name='quest.entropy.kairna.Tray'><method name='Ping'/></interface>");
+        return QStringLiteral("<interface name='quest.entropy.kairna.Mounts1'>"
             "<method name='Success'><arg direction='out' type='s'/></method>"
             "<method name='Failure'><arg direction='out' type='s'/></method>"
             "<method name='Malformed'><arg direction='out' type='s'/></method>"
@@ -65,8 +65,8 @@ class TrayAgentJobTest final : public QObject {
 private Q_SLOTS:
     void initTestCase()
     {
-        QVERIFY2(qEnvironmentVariable("DWARFSCTL_TEST_PRIVATE_BUS") == QLatin1String("1"), "Run on a dedicated dbus-run-session with DWARFSCTL_TEST_PRIVATE_BUS=1");
-        KLocalizedString::setApplicationDomain("dwarfsctl");
+        QVERIFY2(qEnvironmentVariable("KAIRNA_TEST_PRIVATE_BUS") == QLatin1String("1"), "Run on a dedicated dbus-run-session with KAIRNA_TEST_PRIVATE_BUS=1");
+        KLocalizedString::setApplicationDomain("kairna");
         auto bus = QDBusConnection::sessionBus();
         QVERIFY(bus.isConnected());
         QVERIFY(!bus.interface()->isServiceRegistered(QString::fromLatin1(dwarfsplugin::kTrayDbusService)));

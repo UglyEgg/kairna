@@ -4,11 +4,11 @@
 #include "integritysummary.h"
 #include "dwarfspropertiesplugin.h"
 
-#include "dwarfsctljob.h"
+#include "kairnajob.h"
 #include "backendquery.h"
-#include "dwarfsctljson.h"
-#include "dwarfsctlmodel.h"
-#include "dwarfsctlrunner.h"
+#include "kairnajson.h"
+#include "kairnamodel.h"
+#include "kairnarunner.h"
 #include "detailsdialog.h"
 #include "notifications.h"
 #include "statusadvanceddialog.h"
@@ -152,13 +152,13 @@ static void runResolvedJob(QWidget *parent,
                    int timeoutMs,
                    const std::function<void(const Envelope &)> &onDone)
 {
-    auto *job = new DwarfsctlJob(DwarfsctlJob::Request{title, args, timeoutMs}, parent);
+    auto *job = new KairnaJob(KairnaJob::Request{title, args, timeoutMs}, parent);
     if (parent) {
         KJobWidgets::setWindow(job, parent);
     }
 
     QObject::connect(job, &KJob::result, parent, [parent, title, onDone](KJob *j) {
-        auto *dj = qobject_cast<DwarfsctlJob *>(j);
+        auto *dj = qobject_cast<KairnaJob *>(j);
         if (!dj) {
             return;
         }
@@ -213,7 +213,7 @@ static void runResolvedTrayAgentJob(QWidget *parent,
 static void runJob(QWidget *parent, const QString &title, const QStringList &args,
                    const std::function<void(const Envelope &)> &onDone)
 {
-    BackendQuery::ui(parent, [parent, title, args, onDone](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+    BackendQuery::ui(parent, [parent, title, args, onDone](bool ok, const kairna_kde::UiConfig &config, const QString &error) {
         if (!ok) { criticalModalWithDetails(parent, title, error, {}); return; }
         runResolvedJob(parent, title, args, config.command_timeout_ms, onDone);
     });
@@ -223,7 +223,7 @@ static void runTrayAgentJob(QWidget *parent, const QString &title, const QString
                             const QList<QVariant> &args,
                             const std::function<void(const Envelope &)> &onDone)
 {
-    auto *progress = new QProgressDialog(i18n("Loading DwarFS settings…"), i18n("Cancel"), 0, 0, parent);
+    auto *progress = new QProgressDialog(i18n("Loading Kairna settings…"), i18n("Cancel"), 0, 0, parent);
     progress->setWindowTitle(title);
     progress->setWindowModality(Qt::WindowModal);
     progress->setMinimumDuration(200);
@@ -231,7 +231,7 @@ static void runTrayAgentJob(QWidget *parent, const QString &title, const QString
     progress->setAutoReset(false);
     QObject::connect(progress, &QProgressDialog::canceled, progress, [progress] { progress->deleteLater(); });
     progress->setValue(0);
-    BackendQuery::ui(progress, [progress, parent, title, method, args, onDone](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+    BackendQuery::ui(progress, [progress, parent, title, method, args, onDone](bool ok, const kairna_kde::UiConfig &config, const QString &error) {
         if (progress->wasCanceled()) { progress->deleteLater(); return; }
         progress->hide();
         progress->deleteLater();
@@ -293,7 +293,7 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
     form->addRow(i18n("Image created:"), v->created);
     form->addRow(i18n("Created by:"), v->createdBy);
     form->addRow(i18n("Format:"), v->formatVersion);
-    auto *integrity = new dwarfsctl_kde::IntegritySummary(page);
+    auto *integrity = new kairna_kde::IntegritySummary(page);
     form->addRow(i18n("Integrity:"), integrity);
     integrity->setImage(imagePath);
     layout->addWidget(detailsBox);

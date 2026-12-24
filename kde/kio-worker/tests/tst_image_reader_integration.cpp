@@ -1,21 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// End-to-end test: real `dwarfsctl ls` output parsed by the worker's own parser.
+// End-to-end test: real `kairna ls` output parsed by the worker's own parser.
 //
-// WHY THIS EXISTS SEPARATELY from tst_dwarfsctl_ls: that suite parses RECORDED
+// WHY THIS EXISTS SEPARATELY from tst_kairna_ls: that suite parses RECORDED
 // envelopes, which proves the parser handles the documented shape but cannot
 // notice if the backend's real output drifts away from it. This suite runs the
 // actual backend against an actual image and feeds the result through the same
 // code path the worker uses, so the two halves are checked against each other.
 //
-// It needs a built `dwarfsctl` and engine, so it is gated on
-// DWARFSCTL_INTEGRATION=1. When the gate is off it prints
+// It needs a built `kairna` and engine, so it is gated on
+// KAIRNA_INTEGRATION=1. When the gate is off it prints
 // a loud SKIP rather than passing quietly -- a silent skip reads as a pass, which
 // is how an integration suite rots without anyone noticing.
 
-#include "dwarfsctl_cat.h"
-#include "dwarfsctl_ls.h"
+#include "kairna_cat.h"
+#include "kairna_ls.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -30,7 +30,7 @@ namespace {
 
 bool integrationEnabled()
 {
-    return qEnvironmentVariable("DWARFSCTL_INTEGRATION") == QLatin1String("1");
+    return qEnvironmentVariable("KAIRNA_INTEGRATION") == QLatin1String("1");
 }
 
 QString findTool(const QString &name)
@@ -42,7 +42,7 @@ QString findTool(const QString &name)
 /// Build a small image with mkdwarfs. Returns an empty string on failure.
 QString buildFixtureImage(const QString &workDir)
 {
-    const QString mkdwarfs = qEnvironmentVariable("DWARFSCTL_BIN", findTool(QStringLiteral("dwarfsctl")));
+    const QString mkdwarfs = qEnvironmentVariable("KAIRNA_BIN", findTool(QStringLiteral("kairna")));
     if (mkdwarfs.isEmpty()) {
         return {};
     }
@@ -84,16 +84,16 @@ private Q_SLOTS:
     void realBackendOutputParsesIntoTheExpectedListing()
     {
         if (!integrationEnabled()) {
-            qWarning() << "SKIP: end-to-end listing test needs DWARFSCTL_INTEGRATION=1";
+            qWarning() << "SKIP: end-to-end listing test needs KAIRNA_INTEGRATION=1";
             return;
         }
-        if (qEnvironmentVariable("DWARFSCTL_BIN", findTool(QStringLiteral("dwarfsctl"))).isEmpty()) {
+        if (qEnvironmentVariable("KAIRNA_BIN", findTool(QStringLiteral("kairna"))).isEmpty()) {
             qWarning() << "SKIP: mkdwarfs not on PATH";
             return;
         }
-        if (findTool(QStringLiteral("dwarfsctl")).isEmpty()
-            && qEnvironmentVariable("DWARFSCTL_BIN").isEmpty()) {
-            qWarning() << "SKIP: dwarfsctl not on PATH (set DWARFSCTL_BIN to override)";
+        if (findTool(QStringLiteral("kairna")).isEmpty()
+            && qEnvironmentVariable("KAIRNA_BIN").isEmpty()) {
+            qWarning() << "SKIP: kairna not on PATH (set KAIRNA_BIN to override)";
             return;
         }
 
@@ -147,16 +147,16 @@ private Q_SLOTS:
     void materialiseServesRealFileContents()
     {
         if (!integrationEnabled()) {
-            qWarning() << "SKIP: needs DWARFSCTL_INTEGRATION=1";
+            qWarning() << "SKIP: needs KAIRNA_INTEGRATION=1";
             return;
         }
-        if (qEnvironmentVariable("DWARFSCTL_BIN", findTool(QStringLiteral("dwarfsctl"))).isEmpty()) {
+        if (qEnvironmentVariable("KAIRNA_BIN", findTool(QStringLiteral("kairna"))).isEmpty()) {
             qWarning() << "SKIP: mkdwarfs not on PATH";
             return;
         }
-        if (findTool(QStringLiteral("dwarfsctl")).isEmpty()
-            && qEnvironmentVariable("DWARFSCTL_BIN").isEmpty()) {
-            qWarning() << "SKIP: dwarfsctl not on PATH";
+        if (findTool(QStringLiteral("kairna")).isEmpty()
+            && qEnvironmentVariable("KAIRNA_BIN").isEmpty()) {
+            qWarning() << "SKIP: kairna not on PATH";
             return;
         }
 
@@ -188,11 +188,11 @@ private Q_SLOTS:
     void directCopyPublishesRealFileContentsAndPreservesExistingFiles()
     {
         if (!integrationEnabled()) {
-            qWarning() << "SKIP: needs DWARFSCTL_INTEGRATION=1";
+            qWarning() << "SKIP: needs KAIRNA_INTEGRATION=1";
             return;
         }
-        if (qEnvironmentVariable("DWARFSCTL_BIN", findTool(QStringLiteral("dwarfsctl"))).isEmpty()) {
-            qWarning() << "SKIP: dwarfsctl not on PATH";
+        if (qEnvironmentVariable("KAIRNA_BIN", findTool(QStringLiteral("kairna"))).isEmpty()) {
+            qWarning() << "SKIP: kairna not on PATH";
             return;
         }
 
@@ -232,10 +232,10 @@ private Q_SLOTS:
     void materialisingAMissingFileFailsRatherThanReturningNothing()
     {
         if (!integrationEnabled()) {
-            qWarning() << "SKIP: needs DWARFSCTL_INTEGRATION=1";
+            qWarning() << "SKIP: needs KAIRNA_INTEGRATION=1";
             return;
         }
-        if (qEnvironmentVariable("DWARFSCTL_BIN", findTool(QStringLiteral("dwarfsctl"))).isEmpty()) {
+        if (qEnvironmentVariable("KAIRNA_BIN", findTool(QStringLiteral("kairna"))).isEmpty()) {
             qWarning() << "SKIP: mkdwarfs not on PATH";
             return;
         }
@@ -257,12 +257,12 @@ private Q_SLOTS:
     void aNonImageFailsWithTheBackendsReason()
     {
         if (!integrationEnabled()) {
-            qWarning() << "SKIP: needs DWARFSCTL_INTEGRATION=1";
+            qWarning() << "SKIP: needs KAIRNA_INTEGRATION=1";
             return;
         }
-        if (findTool(QStringLiteral("dwarfsctl")).isEmpty()
-            && qEnvironmentVariable("DWARFSCTL_BIN").isEmpty()) {
-            qWarning() << "SKIP: dwarfsctl not on PATH";
+        if (findTool(QStringLiteral("kairna")).isEmpty()
+            && qEnvironmentVariable("KAIRNA_BIN").isEmpty()) {
+            qWarning() << "SKIP: kairna not on PATH";
             return;
         }
 

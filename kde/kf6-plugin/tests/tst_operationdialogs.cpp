@@ -21,7 +21,7 @@
 #include <QtTest>
 #include <memory>
 
-using dwarfsctl_kde::OperationStatus;
+using kairna_kde::OperationStatus;
 using namespace dwarfsplugin;
 
 class OperationDialogsTest final : public QObject {
@@ -106,9 +106,9 @@ class OperationDialogsTest final : public QObject {
 private Q_SLOTS:
     void initTestCase()
     {
-        KLocalizedString::setApplicationDomain("dwarfsctl");
+        KLocalizedString::setApplicationDomain("kairna");
         QVERIFY(m_directory.isValid());
-        m_original = qgetenv("DWARFSCTL_BIN");
+        m_original = qgetenv("KAIRNA_BIN");
         QFile backend(path(QStringLiteral("backend")));
         QVERIFY(backend.open(QIODevice::WriteOnly));
         backend.write(R"PY(#!/usr/bin/python3
@@ -131,11 +131,11 @@ print(json.dumps(dict(ok=True,command=sys.argv[1],details={})))
 )PY");
         backend.close();
         QVERIFY(backend.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-        qputenv("DWARFSCTL_BIN", backend.fileName().toUtf8());
+        qputenv("KAIRNA_BIN", backend.fileName().toUtf8());
     }
     void cleanupTestCase()
     {
-        if (m_original.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", m_original);
+        if (m_original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", m_original);
     }
     void detailsOnlyShowsAvailableSections()
     {

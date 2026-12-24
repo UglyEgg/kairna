@@ -52,20 +52,20 @@ private Q_SLOTS:
     void initTestCase()
     {
         oldHome = qgetenv("HOME"); oldRuntime = qgetenv("XDG_RUNTIME_DIR");
-        oldConfig = qgetenv("XDG_CONFIG_HOME"); oldEngine = qgetenv("DWARFSCTL_ENGINE");
+        oldConfig = qgetenv("XDG_CONFIG_HOME"); oldEngine = qgetenv("KAIRNA_ENGINE");
         oldPath = qgetenv("PATH");
     }
     void init()
     {
         home = std::make_unique<QTemporaryDir>(); QVERIFY(home->isValid());
         const QString runtime = home->filePath("runtime");
-        QVERIFY(QDir().mkpath(runtime + "/dwarfsctl"));
+        QVERIFY(QDir().mkpath(runtime + "/kairna"));
         QVERIFY(QFile::setPermissions(runtime, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
         qputenv("HOME", home->path().toUtf8()); qputenv("XDG_RUNTIME_DIR", runtime.toUtf8());
         qputenv("XDG_CONFIG_HOME", home->filePath("config").toUtf8());
-        qputenv("DWARFSCTL_ENGINE", QCoreApplication::applicationFilePath().toUtf8());
+        qputenv("KAIRNA_ENGINE", QCoreApplication::applicationFilePath().toUtf8());
         image = home->filePath("fixture.dwarfs");
-        registry = runtime + "/dwarfsctl/mounts.json";
+        registry = runtime + "/kairna/mounts.json";
         marker = home->filePath("tool.json"); qputenv("MOUNT_EXECUTOR_TEST_MARKER", marker.toUtf8());
         qunsetenv("MOUNT_EXECUTOR_TEST_HOLD");
         qunsetenv("MOUNT_EXECUTOR_TEST_CRASH");
@@ -160,7 +160,7 @@ private Q_SLOTS:
         const auto lockDir = home->filePath("runtime/dwarfs/locks"); QVERIFY(QDir().mkpath(lockDir));
         const auto hash = QCryptographicHash::hash(QFileInfo(image).canonicalFilePath().toUtf8(), QCryptographicHash::Sha256).toHex();
         const auto path = QDir(lockDir).filePath(QString::fromLatin1(hash) + ".lock");
-        dwarfsctl::OperationFileLock launch; QCOMPARE(launch.acquire(QFile::encodeName(path).constData()), 0);
+        kairna::OperationFileLock launch; QCOMPARE(launch.acquire(QFile::encodeName(path).constData()), 0);
         const auto result = QJsonDocument::fromJson(MountExecutor(nullptr).unmountByMountpoint(point)).object();
         QCOMPARE(result.value("ok"), QJsonValue(false));
         QCOMPARE(result.value("error").toObject().value("kind").toString(), QString("Busy"));
@@ -221,7 +221,7 @@ private Q_SLOTS:
         const auto locks = home->filePath("runtime/dwarfs/locks"); QVERIFY(QDir().mkpath(locks));
         const auto key = QCryptographicHash::hash(image.toUtf8(), QCryptographicHash::Sha256).toHex();
         const auto path = locks + "/" + QString::fromLatin1(key) + ".lock";
-        dwarfsctl::OperationFileLock authority;
+        kairna::OperationFileLock authority;
         QCOMPARE(authority.acquire(QFile::encodeName(path).constData()), 0);
         auto result = std::async(std::launch::async, [point] { return MountExecutor(nullptr).unmountByMountpoint(point); });
         const auto blocked = result.wait_for(std::chrono::milliseconds(200));
@@ -268,7 +268,7 @@ private Q_SLOTS:
             if (value.isNull()) qunsetenv(name); else qputenv(name, value);
         };
         restore("HOME", oldHome); restore("XDG_RUNTIME_DIR", oldRuntime);
-        restore("XDG_CONFIG_HOME", oldConfig); restore("DWARFSCTL_ENGINE", oldEngine);
+        restore("XDG_CONFIG_HOME", oldConfig); restore("KAIRNA_ENGINE", oldEngine);
         restore("PATH", oldPath);
         qunsetenv("MOUNT_EXECUTOR_TEST_MARKER"); qunsetenv("MOUNT_EXECUTOR_TEST_HOLD");
         qunsetenv("MOUNT_EXECUTOR_TEST_CRASH");

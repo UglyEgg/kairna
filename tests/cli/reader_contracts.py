@@ -12,7 +12,7 @@ from selected_extract_contracts import check_selected_extraction
 
 cli, reader, mkdwarfs, dwarfsck, dwarfsextract = map(
     lambda p: str(Path(p).resolve()), sys.argv[1:])
-with tempfile.TemporaryDirectory(prefix="dwarfsctl-reader-") as temporary:
+with tempfile.TemporaryDirectory(prefix="kairna-reader-") as temporary:
     root = Path(temporary)
     src = root / "source"
     src.mkdir()
@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(prefix="dwarfsctl-reader-") as temporary:
     # No DwarFS tools can be resolved by the CLI. A successful read must use the library.
     env = dict(os.environ, HOME=str(root), XDG_CONFIG_HOME=str(root / "config"),
                XDG_RUNTIME_DIR=str(root / "runtime"), XDG_DATA_HOME=str(root / "data"),
-               PATH="/nonexistent", DWARFSCTL_ENGINE=reader)
+               PATH="/nonexistent", KAIRNA_ENGINE=reader)
     config = root / "config.toml"
     config.write_text('[tools]\n'
                       'mkdwarfs = "/absent/mkdwarfs"\ndwarfs = "/absent/dwarfs"\n'
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="dwarfsctl-reader-") as temporary:
     assert len(full) > 110
     paths = {e["path"]: e for e in full}
     usage = run("usage", image)["details"]
-    assert usage["schema"] == "dwarfsctl.usage.v1"
+    assert usage["schema"] == "kairna.usage.v1"
     assert usage["total_size"] == sum(e.get("size") or 0 for e in full)
     assert usage["files"] == sum(not e["is_dir"] for e in full)
     assert usage["directories"] == sum(e["is_dir"] and e["path"] != "/" for e in full)
@@ -141,7 +141,7 @@ with tempfile.TemporaryDirectory(prefix="dwarfsctl-reader-") as temporary:
     run("cat", corrupt, "/hello.txt", bad_dest, ok=False)
     assert not bad_dest.exists()
     run("extract", corrupt, root / "corrupt-extract", ok=False)
-    run("ls", image, ok=False, custom_env=dict(env, DWARFSCTL_ENGINE="/missing/reader"))
+    run("ls", image, ok=False, custom_env=dict(env, KAIRNA_ENGINE="/missing/reader"))
     doctor = run("doctor")["details"]["checks"]
     assert any(c["id"] == "native_reader" and c["ok"] for c in doctor)
     # The native bridge must not publish partial bytes, nor overwrite a file
@@ -150,7 +150,7 @@ with tempfile.TemporaryDirectory(prefix="dwarfsctl-reader-") as temporary:
     fake = root / "fake-reader"
     fake.write_text(f"#!{sys.executable}\nimport sys\nsys.stdout.write('partial')\nsys.exit(9)\n")
     fake.chmod(0o700)
-    failure_env = dict(env, DWARFSCTL_ENGINE=str(fake))
+    failure_env = dict(env, KAIRNA_ENGINE=str(fake))
     run("cat", image, "/hello.txt", bad_dest, ok=False, custom_env=failure_env)
     assert not bad_dest.exists()
     raced = root / "raced"
@@ -175,11 +175,11 @@ with tempfile.TemporaryDirectory(prefix="dwarfsctl-reader-") as temporary:
     prefix = root / "prefix"
     (prefix / "bin").mkdir(parents=True)
     (prefix / "libexec").mkdir()
-    shutil.copy2(cli, prefix / "bin/dwarfsctl")
-    shutil.copy2(reader, prefix / "libexec/dwarfsctl-engine")
+    shutil.copy2(cli, prefix / "bin/kairna")
+    shutil.copy2(reader, prefix / "libexec/kairna-engine")
     install_env = dict(env)
-    install_env.pop("DWARFSCTL_ENGINE")
-    installed = subprocess.run([str(prefix / "bin/dwarfsctl"), "--config", str(config), "ls", str(image)],
+    install_env.pop("KAIRNA_ENGINE")
+    installed = subprocess.run([str(prefix / "bin/kairna"), "--config", str(config), "ls", str(image)],
                                env=install_env, capture_output=True)
     assert installed.returncode == 0, installed.stdout
     assert json.loads(installed.stdout)["details"]["entries"] == full

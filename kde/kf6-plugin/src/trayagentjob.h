@@ -9,7 +9,7 @@
 #include <QString>
 #include <QVariant>
 
-#include "dwarfsctljson.h"
+#include "kairnajson.h"
 
 class QDBusPendingCallWatcher;
 

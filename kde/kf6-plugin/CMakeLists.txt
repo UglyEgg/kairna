@@ -3,10 +3,10 @@
 
 cmake_minimum_required(VERSION 3.24)
 
-file(READ "${CMAKE_CURRENT_LIST_DIR}/VERSION" DWARFSCTL_DOLPHIN_VERSION)
-string(STRIP "${DWARFSCTL_DOLPHIN_VERSION}" DWARFSCTL_DOLPHIN_VERSION)
+file(READ "${CMAKE_CURRENT_LIST_DIR}/VERSION" KAIRNA_DOLPHIN_VERSION)
+string(STRIP "${KAIRNA_DOLPHIN_VERSION}" KAIRNA_DOLPHIN_VERSION)
 
-project(dwarfsctl_dolphin_plugin VERSION "${DWARFSCTL_DOLPHIN_VERSION}" LANGUAGES CXX)
+project(kairna_dolphin_plugin VERSION "${KAIRNA_DOLPHIN_VERSION}" LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,20 +39,20 @@ set(COMMON_SOURCES
     src/backendquery.h
     ../common/operationstatus.cpp
     ../common/operationstatus.h
-    ../common/dwarfsctlrunner.cpp
-    ../common/dwarfsctlrunner.h
-    src/dwarfsctljob.cpp
-    src/dwarfsctljob.h
+    ../common/kairnarunner.cpp
+    ../common/kairnarunner.h
+    src/kairnajob.cpp
+    src/kairnajob.h
     src/envelopetext.cpp
     src/envelopetext.h
     src/trayagentjob.cpp
     src/trayagentjob.h
     src/mountscache.cpp
     src/mountscache.h
-    src/dwarfsctljson.cpp
-    src/dwarfsctljson.h
-    src/dwarfsctlmodel.cpp
-    src/dwarfsctlmodel.h
+    src/kairnajson.cpp
+    src/kairnajson.h
+    src/kairnamodel.cpp
+    src/kairnamodel.h
 
 
     src/logging.cpp
@@ -147,18 +147,18 @@ target_compile_definitions(dwarfsfileitemactionplugin PRIVATE QT_NO_KEYWORDS)
 target_compile_definitions(dwarfspropertiesplugin PRIVATE QT_NO_KEYWORDS)
 
 # Provide plugin version string for About dialog.
-target_compile_definitions(dwarfsfileitemactionplugin PRIVATE DWARFSCTL_PLUGIN_VERSION=\"${DWARFSCTL_DOLPHIN_VERSION}\")
-target_compile_definitions(dwarfspropertiesplugin PRIVATE DWARFSCTL_PLUGIN_VERSION=\"${DWARFSCTL_DOLPHIN_VERSION}\")
+target_compile_definitions(dwarfsfileitemactionplugin PRIVATE KAIRNA_PLUGIN_VERSION=\"${KAIRNA_DOLPHIN_VERSION}\")
+target_compile_definitions(dwarfspropertiesplugin PRIVATE KAIRNA_PLUGIN_VERSION=\"${KAIRNA_DOLPHIN_VERSION}\")
 
 # Embed generated JSON metadata (includes the version from VERSION).
 target_compile_definitions(
     dwarfsfileitemactionplugin
-    PRIVATE DWARFSCTL_DOLPHIN_METADATA_FILE=\"${CMAKE_CURRENT_BINARY_DIR}/metadata.json\"
+    PRIVATE KAIRNA_DOLPHIN_METADATA_FILE=\"${CMAKE_CURRENT_BINARY_DIR}/metadata.json\"
 )
 
 target_compile_definitions(
     dwarfspropertiesplugin
-    PRIVATE DWARFSCTL_DOLPHIN_METADATA_FILE=\"${CMAKE_CURRENT_BINARY_DIR}/dwarfspropertiesplugin.json\"
+    PRIVATE KAIRNA_DOLPHIN_METADATA_FILE=\"${CMAKE_CURRENT_BINARY_DIR}/dwarfspropertiesplugin.json\"
 )
 
 # i18n: install translations if provided (gettext via KI18n).
@@ -203,10 +203,10 @@ if(BUILD_TESTING)
 
     add_executable(tst_statusmodel
         tests/tst_statusmodel.cpp
-        src/dwarfsctlmodel.cpp
-        src/dwarfsctlmodel.h
-        src/dwarfsctljson.cpp
-        src/dwarfsctljson.h
+        src/kairnamodel.cpp
+        src/kairnamodel.h
+        src/kairnajson.cpp
+        src/kairnajson.h
     )
     target_include_directories(tst_statusmodel PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(tst_statusmodel PRIVATE Qt6::Core Qt6::Test)
@@ -224,8 +224,8 @@ if(BUILD_TESTING)
     add_executable(tst_buildrecommendation
         tests/tst_buildrecommendation.cpp
         src/builddialog.cpp src/bannerwidget.cpp
-        src/recommendation.cpp src/dwarfsctljob.cpp ../common/dwarfsctlrunner.cpp
-        src/dwarfsctljson.cpp  src/logging.cpp)
+        src/recommendation.cpp src/kairnajob.cpp ../common/kairnarunner.cpp
+        src/kairnajson.cpp  src/logging.cpp)
     target_include_directories(tst_buildrecommendation PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/../common)
     target_link_libraries(tst_buildrecommendation PRIVATE
@@ -276,21 +276,21 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING)
-    add_executable(tst_dwarfsctljob tests/tst_dwarfsctljob.cpp
-        src/dwarfsctljob.cpp ../common/dwarfsctlrunner.cpp src/dwarfsctljson.cpp src/logging.cpp)
-    target_include_directories(tst_dwarfsctljob PRIVATE src ../common)
-    target_link_libraries(tst_dwarfsctljob PRIVATE Qt6::Core Qt6::Widgets Qt6::DBus
+    add_executable(tst_kairnajob tests/tst_kairnajob.cpp
+        src/kairnajob.cpp ../common/kairnarunner.cpp src/kairnajson.cpp src/logging.cpp)
+    target_include_directories(tst_kairnajob PRIVATE src ../common)
+    target_link_libraries(tst_kairnajob PRIVATE Qt6::Core Qt6::Widgets Qt6::DBus
         Qt6::Test KF6::CoreAddons KF6::I18n KF6::JobWidgets KF6::KIOWidgets)
-    target_compile_definitions(tst_dwarfsctljob PRIVATE QT_NO_KEYWORDS)
-    add_test(NAME tst_dwarfsctljob COMMAND tst_dwarfsctljob)
-    set_tests_properties(tst_dwarfsctljob PROPERTIES
+    target_compile_definitions(tst_kairnajob PRIVATE QT_NO_KEYWORDS)
+    add_test(NAME tst_kairnajob COMMAND tst_kairnajob)
+    set_tests_properties(tst_kairnajob PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 40)
 endif()
 
 if(BUILD_TESTING)
     add_executable(tst_operationdialogs tests/tst_operationdialogs.cpp
         src/integritycheckdialog.cpp src/checksumdialog.cpp src/detailsdialog.cpp src/bannerwidget.cpp
-        src/dwarfsctljob.cpp ../common/dwarfsctlrunner.cpp src/dwarfsctljson.cpp src/logging.cpp
+        src/kairnajob.cpp ../common/kairnarunner.cpp src/kairnajson.cpp src/logging.cpp
         ../common/operationstatus.cpp)
     target_include_directories(tst_operationdialogs PRIVATE src ../common)
     target_link_libraries(tst_operationdialogs PRIVATE Qt6::Core Qt6::Widgets Qt6::DBus Qt6::Test
@@ -302,14 +302,14 @@ if(BUILD_TESTING)
 
     find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
     add_executable(tst_trayagentjob tests/tst_trayagentjob.cpp
-        src/trayagentjob.cpp src/dwarfsctljson.cpp)
+        src/trayagentjob.cpp src/kairnajson.cpp)
     target_include_directories(tst_trayagentjob PRIVATE src)
     target_link_libraries(tst_trayagentjob PRIVATE Qt6::Core Qt6::Widgets Qt6::DBus Qt6::Test
         KF6::CoreAddons KF6::I18n)
     target_compile_definitions(tst_trayagentjob PRIVATE QT_NO_KEYWORDS)
     add_test(NAME tst_trayagentjob COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:tst_trayagentjob>)
     set_tests_properties(tst_trayagentjob PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DWARFSCTL_TEST_PRIVATE_BUS=1" TIMEOUT 30)
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;KAIRNA_TEST_PRIVATE_BUS=1" TIMEOUT 30)
 endif()
 
 if(BUILD_TESTING)
@@ -327,7 +327,7 @@ if(BUILD_TESTING)
         "XDG_STATE_HOME=${CACHE_TEST_HOME}/state" "XDG_RUNTIME_DIR=${CACHE_TEST_HOME}/runtime"
         ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:tst_mountscache>)
     set_tests_properties(tst_mountscache PROPERTIES
-        ENVIRONMENT "DWARFSCTL_TEST_PRIVATE_BUS=1" TIMEOUT 30)
+        ENVIRONMENT "KAIRNA_TEST_PRIVATE_BUS=1" TIMEOUT 30)
 endif()
 
 if(BUILD_TESTING)
@@ -341,17 +341,17 @@ endif()
 if(BUILD_TESTING)
     add_executable(tst_actionrecovery tests/tst_actionrecovery.cpp)
     target_link_libraries(tst_actionrecovery PRIVATE Qt6::Widgets Qt6::Test KF6::KIOWidgets KF6::CoreAddons)
-    target_compile_definitions(tst_actionrecovery PRIVATE DWARFSCTL_ACTION_PLUGIN="$<TARGET_FILE:dwarfsfileitemactionplugin>")
+    target_compile_definitions(tst_actionrecovery PRIVATE KAIRNA_ACTION_PLUGIN="$<TARGET_FILE:dwarfsfileitemactionplugin>")
     add_dependencies(tst_actionrecovery dwarfsfileitemactionplugin)
     add_test(NAME tst_actionrecovery COMMAND tst_actionrecovery)
     set_tests_properties(tst_actionrecovery PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/dwarfsctl-absent-test-bus;XDG_DATA_HOME=${TEST_XDG_DATA_HOME}"
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/kairna-absent-test-bus;XDG_DATA_HOME=${TEST_XDG_DATA_HOME}"
         TIMEOUT 20)
 endif()
 
 if(BUILD_TESTING)
     add_executable(tst_backendquery tests/tst_backendquery.cpp
-        src/dwarfsctljob.cpp ../common/dwarfsctlrunner.cpp src/dwarfsctljson.cpp src/logging.cpp)
+        src/kairnajob.cpp ../common/kairnarunner.cpp src/kairnajson.cpp src/logging.cpp)
     target_include_directories(tst_backendquery PRIVATE src ../common)
     target_link_libraries(tst_backendquery PRIVATE Qt6::Core Qt6::Widgets Qt6::DBus Qt6::Test
         KF6::CoreAddons KF6::I18n KF6::JobWidgets KF6::KIOWidgets)
@@ -364,10 +364,10 @@ if(BUILD_TESTING)
     add_executable(tst_actionmountstate tests/tst_actionmountstate.cpp)
     target_include_directories(tst_actionmountstate PRIVATE src ../common)
     target_link_libraries(tst_actionmountstate PRIVATE Qt6::Widgets Qt6::DBus Qt6::Test KF6::KIOWidgets KF6::CoreAddons)
-    target_compile_definitions(tst_actionmountstate PRIVATE DWARFSCTL_ACTION_PLUGIN="$<TARGET_FILE:dwarfsfileitemactionplugin>")
+    target_compile_definitions(tst_actionmountstate PRIVATE KAIRNA_ACTION_PLUGIN="$<TARGET_FILE:dwarfsfileitemactionplugin>")
     add_dependencies(tst_actionmountstate dwarfsfileitemactionplugin)
     add_test(NAME tst_actionmountstate COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:tst_actionmountstate>)
     set_tests_properties(tst_actionmountstate PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DWARFSCTL_TEST_PRIVATE_BUS=1;XDG_DATA_HOME=${TEST_XDG_DATA_HOME}"
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;KAIRNA_TEST_PRIVATE_BUS=1;XDG_DATA_HOME=${TEST_XDG_DATA_HOME}"
         TIMEOUT 15)
 endif()

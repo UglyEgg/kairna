@@ -5,13 +5,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve DwarFSctl. Do not include private files,
+        Thanks for helping improve Kairna. Do not include private files,
         personal paths, credentials, or sensitive image contents.
   - type: input
     id: version
     attributes:
-      label: DwarFSctl version
-      description: Run `dwarfsctl --version`.
+      label: Kairna version
+      description: Run `kairna --version`.
       placeholder: "Paste the complete version output"
     validations:
       required: true
@@ -44,7 +44,7 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: Paste relevant output from `dwarfsctl doctor` and any visible error.
+      description: Paste relevant output from `kairna doctor` and any visible error.
       render: text
   - type: checkboxes
     id: safety

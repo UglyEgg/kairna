@@ -5,18 +5,18 @@
 import argparse,hashlib,json,re,shlex,shutil,struct,subprocess,sys
 from pathlib import Path
 
-NAME='dwarfsctl-companion'
-BUS='org.quest.entropy.dwarfsctl.Tray'
-UNIT='dwarfsctl-tray.service'
+NAME='kairna-companion'
+BUS='quest.entropy.kairna.Tray'
+UNIT='kairna-tray.service'
 SERVICE='''[Unit]
-Description=DwarFSctl image integration
+Description=Kairna image integration
 After=graphical-session-pre.target
 PartOf=graphical-session.target
 
 [Service]
 Type=dbus
-BusName=org.quest.entropy.dwarfsctl.Tray
-ExecStart=/usr/bin/dwarfsctl-tray
+BusName=quest.entropy.kairna.Tray
+ExecStart=/usr/bin/kairna-tray
 Environment=QT_QPA_PLATFORM=wayland
 KillMode=process
 ExitType=main
@@ -64,13 +64,13 @@ def stage(payload,target,plugin_dir,out):
                 raise ValueError('native companion must contain x86-64 ELF files')
     if out.resolve().is_relative_to(payload.resolve()): raise ValueError('output must be outside the input payload')
     if out.exists(): raise ValueError('output must be a new directory')
-    if not (payload/'usr/bin/dwarfsctl-tray').is_file(): raise ValueError('incomplete native payload')
+    if not (payload/'usr/bin/kairna-tray').is_file(): raise ValueError('incomplete native payload')
     candidates=list((payload/'usr/lib').glob('**/qt6/plugins'))
     if len(candidates)!=1: raise ValueError('ambiguous native Qt plugin directory')
     files=list(payload.rglob('*'))
     if any(p.is_symlink() for p in files): raise ValueError('input symlinks require explicit review')
     etcfiles=[p.relative_to(payload).as_posix() for p in files if p.is_file() and p.relative_to(payload).parts[0]!='usr']
-    if sorted(etcfiles)!=['etc/dwarfs-dolphin/config.toml','etc/xdg/autostart/dwarfsctl-tray.desktop']:
+    if sorted(etcfiles)!=['etc/kairna/config.toml','etc/xdg/autostart/kairna-tray.desktop']:
         raise ValueError('unreviewed payload outside /usr')
     out.mkdir(parents=True)
     shutil.copytree(payload/'usr',out/'usr')
@@ -80,14 +80,14 @@ def stage(payload,target,plugin_dir,out):
         new.parent.mkdir(parents=True,exist_ok=True)
         old.rename(new)
     # Use a single service authority instead of generated XDG autostart units.
-    olddrop=out/'usr/lib/systemd/user/app-dwarfsctl\\x2dtray@autostart.service.d'
+    olddrop=out/'usr/lib/systemd/user/app-kairna\\x2dtray@autostart.service.d'
     if olddrop.exists(): shutil.rmtree(olddrop)
     put(out,'usr/lib/systemd/user/'+UNIT,SERVICE)
     wants=out/'usr/lib/systemd/user/graphical-session.target.wants'
     wants.mkdir(parents=True,exist_ok=True)
     (wants/UNIT).symlink_to('../'+UNIT)
     put(out,'usr/share/dbus-1/services/'+BUS+'.service',
-        '[D-BUS Service]\nName='+BUS+'\nExec=/usr/bin/dwarfsctl-tray\nSystemdService='+UNIT+'\n')
+        '[D-BUS Service]\nName='+BUS+'\nExec=/usr/bin/kairna-tray\nSystemdService='+UNIT+'\n')
     put(out,'usr/lib/extension-release.d/extension-release.'+NAME,
         'ID=kde-linux\nVERSION_ID='+version+'\nARCHITECTURE=x86-64\n')
     manifest={
@@ -99,11 +99,11 @@ def stage(payload,target,plugin_dir,out):
         'activation':'managed by the authenticated installer',
         'runtime_libraries':'target dependency checks must pass before activation',
     }
-    put(out,'usr/share/dwarfsctl/companion-staging.json',json.dumps(manifest,indent=2)+'\n')
+    put(out,'usr/share/kairna/companion-staging.json',json.dumps(manifest,indent=2)+'\n')
     return manifest
 
 def preflight(extension,target,sysroot):
-    manifest=json.loads((extension/'usr/share/dwarfsctl/companion-staging.json').read_text())
+    manifest=json.loads((extension/'usr/share/kairna/companion-staging.json').read_text())
     current=identity(release(target))
     if manifest['target']['VERSION_ID']!=current: raise ValueError('OS version mismatch; rebuild the companion')
     expected=(extension/'usr/lib/extension-release.d'/('extension-release.'+NAME)).read_text()

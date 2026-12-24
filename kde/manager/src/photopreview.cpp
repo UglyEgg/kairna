@@ -5,7 +5,7 @@
 #include "readersession.h"
 #include <QBuffer>
 #include <QElapsedTimer>
-#include "dwarfsctljob.h"
+#include "kairnajob.h"
 
 #include <KLocalizedString>
 #include <QCoreApplication>
@@ -107,7 +107,7 @@ DecodedPhoto decodeText(QIODevice &input)
 class PhotoPreview final : public QDialog {
 public:
     PhotoPreview(QWidget *parent, QString image, QStringList photos, int index,
-                 dwarfsctl_kde::FileIdentity identity, std::function<void(const QString &)> extract)
+                 kairna_kde::FileIdentity identity, std::function<void(const QString &)> extract)
         : QDialog(parent), m_image(std::move(image)), m_photos(std::move(photos)), m_identity(identity)
     {
         setAttribute(Qt::WA_DeleteOnClose);
@@ -202,7 +202,7 @@ private:
     void checkImage(int index, std::function<void()> ready, bool reload = true)
     {
         if (reload) m_checking = true;
-        dwarfsctl_kde::probeImages(this, {m_image, {}}, [this, index, ready, reload](const auto &checked) {
+        kairna_kde::probeImages(this, {m_image, {}}, [this, index, ready, reload](const auto &checked) {
             if (m_closed) return;
             if (reload) m_checking = false;
             if (index != m_requested) {
@@ -228,7 +228,7 @@ private:
 
     void trace(const char *phase)
     {
-        if (qEnvironmentVariableIntValue("DWARFSCTL_PREVIEW_TIMING") == 1)
+        if (qEnvironmentVariableIntValue("KAIRNA_PREVIEW_TIMING") == 1)
             qInfo() << "preview-us" << m_generation << phase << m_latency.nsecsElapsed() / 1000;
     }
 
@@ -273,10 +273,10 @@ private:
         const auto file = temp->filePath(QStringLiteral("photo"));
         const int index = m_requested;
         const auto path = m_photos.at(index);
-        auto *job = new dwarfsplugin::DwarfsctlJob(
+        auto *job = new dwarfsplugin::KairnaJob(
             {i18n("Read Preview"), {QStringLiteral("cat"), m_image, path, file,
                                  QStringLiteral("--max-bytes"), QString::number(m_isText ? maxTextBytes : maxFileBytes)},
-             15000, false, dwarfsplugin::DwarfsctlJob::OutputFormat::Json, 65536},
+             15000, false, dwarfsplugin::KairnaJob::OutputFormat::Json, 65536},
             QCoreApplication::instance());
         m_job = job;
         // Keep the private output directory alive until subprocess cleanup completes,
@@ -369,7 +369,7 @@ private:
 
     QString m_image;
     QStringList m_photos;
-    dwarfsctl_kde::FileIdentity m_identity;
+    kairna_kde::FileIdentity m_identity;
     int m_requested = -1;
     bool m_closed = false;
     QLabel *m_name = nullptr;
@@ -380,13 +380,13 @@ private:
     bool m_isText = false;
     QPlainTextEdit *m_text = nullptr;
     QImage m_photo;
-    QPointer<dwarfsplugin::DwarfsctlJob> m_job;
+    QPointer<dwarfsplugin::KairnaJob> m_job;
     QFutureWatcher<DecodedPhoto> *m_decode = nullptr;
 };
 }
 
 void showPhotoPreview(QWidget *parent, const QString &image, const QStringList &photos, const QString &path,
-                      dwarfsctl_kde::FileIdentity identity, std::function<void(const QString &)> extract)
+                      kairna_kde::FileIdentity identity, std::function<void(const QString &)> extract)
 {
     const auto index = photos.indexOf(path);
     if (index >= 0) (new PhotoPreview(parent, image, photos, index, identity, std::move(extract)))->open();

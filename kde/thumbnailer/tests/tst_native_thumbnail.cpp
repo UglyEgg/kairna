@@ -16,9 +16,9 @@ class NativeThumbnailTest final : public QObject
 private Q_SLOTS:
     void metadataAndRendering()
     {
-        QVERIFY2(QLibrary::isLibrary(QStringLiteral(DWARFSCTL_THUMBNAIL_PLUGIN)),
+        QVERIFY2(QLibrary::isLibrary(QStringLiteral(KAIRNA_THUMBNAIL_PLUGIN)),
             "The native thumbnail provider must be a loadable module, not a static archive");
-        QPluginLoader loader(QStringLiteral(DWARFSCTL_THUMBNAIL_PLUGIN));
+        QPluginLoader loader(QStringLiteral(KAIRNA_THUMBNAIL_PLUGIN));
         const auto metadata = loader.metaData().value(QStringLiteral("MetaData")).toObject();
         const auto types = metadata.value(QStringLiteral("KPlugin")).toObject()
             .value(QStringLiteral("MimeTypes")).toArray();

@@ -12,7 +12,7 @@ case "${1:-}" in
         set -- "$operation" "$bundle" "$@"
         ;;
 esac
-manager=/var/lib/dwarfsctl-companion/control/manager.py
+manager=/var/lib/kairna-companion/control/manager.py
 test -f "$manager" || { echo 'Verify and bootstrap the signed installer first.' >&2; exit 2; }
 case "${1:-}" in
     status|-h|--help) exec /usr/bin/python3 -I "$manager" "$@" ;;

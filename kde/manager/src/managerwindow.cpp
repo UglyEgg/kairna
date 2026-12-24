@@ -20,9 +20,9 @@
 #include "fileidentity.h"
 #include "checksumdialog.h"
 #include "detailsdialog.h"
-#include "dwarfsctljob.h"
+#include "kairnajob.h"
 #include "backendquery.h"
-#include "dwarfsctlrunner.h"
+#include "kairnarunner.h"
 #include "integritycheckdialog.h"
 #include "mountscache.h"
 #include "notifications.h"
@@ -93,7 +93,7 @@ constexpr auto kMountpointRole = Qt::UserRole + 3;
 QString managerSettingsPath()
 {
     const QString root = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
-    const QString directory = QDir(root).filePath(QStringLiteral("dwarfsctl"));
+    const QString directory = QDir(root).filePath(QStringLiteral("kairna"));
     QDir().mkpath(directory);
     return QDir(directory).filePath(QStringLiteral("manager.ini"));
 }
@@ -107,7 +107,7 @@ QString canonicalPath(const QString &path)
 
 QString usageIdentity(const QString &path)
 {
-    const auto identity = dwarfsctl_kde::fileIdentity(path);
+    const auto identity = kairna_kde::fileIdentity(path);
     const QString canonical = canonicalPath(path);
     if (!identity) return canonical + QStringLiteral("|unavailable");
     return canonical + QLatin1Char('|') + QString::number(identity->device)
@@ -143,7 +143,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     m_statusRetry = new dwarfsplugin::BackendReadRetry(this);
     m_usageRetry = new dwarfsplugin::BackendReadRetry(this);
     setObjectName(QStringLiteral("dwarfsManagerWindow"));
-    setWindowTitle(i18n("DwarFS Utility"));
+    setWindowTitle(i18n("Kairna"));
     setMinimumSize(880, 600);
     resize(1080, 720);
 
@@ -212,12 +212,12 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     settingsAction->setObjectName(QStringLiteral("settingsAction"));
     connect(settingsAction, &QAction::triggered, this, &DwarfsManagerWindow::showSettings);
 
-    auto *aboutAction = new QAction(QIcon::fromTheme(QStringLiteral("help-about")), i18n("About DwarFSctl"), this);
+    auto *aboutAction = new QAction(QIcon::fromTheme(QStringLiteral("help-about")), i18n("About Kairna"), this);
     aboutAction->setObjectName(QStringLiteral("aboutAction"));
     connect(aboutAction, &QAction::triggered, this, [this] {
         if (m_standalone) {
-            QMessageBox::about(this, i18n("About DwarFS Utility"),
-                i18n("DwarFS Utility %1\n\nCreate, browse, verify, and extract DwarFS images.\n"
+            QMessageBox::about(this, i18n("About Kairna"),
+                i18n("Kairna %1\n\nCreate, browse, verify, and extract DwarFS images.\n"
                      "Distributed under the GNU General Public License, version 3 or later.",
                      QCoreApplication::applicationVersion()));
         } else {
@@ -344,7 +344,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     auto *emptyLayout = new QVBoxLayout(empty);
     emptyLayout->addStretch(1);
     auto *emptyIcon = new QLabel(empty);
-    emptyIcon->setPixmap(QIcon::fromTheme(QStringLiteral("dwarfsctl")).pixmap(96, 96));
+    emptyIcon->setPixmap(QIcon::fromTheme(QStringLiteral("kairna")).pixmap(96, 96));
     emptyIcon->setAlignment(Qt::AlignCenter);
     emptyLayout->addWidget(emptyIcon);
     setAcceptDrops(true);
@@ -358,19 +358,19 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
 
     auto *details = new QWidget(m_pages);
     auto *detailsLayout = new QVBoxLayout(details);
-    detailsLayout->setContentsMargins(dwarfsctl_kde::contentMargins(details));
-    detailsLayout->setSpacing(2 * dwarfsctl_kde::layoutSpacing(details));
+    detailsLayout->setContentsMargins(kairna_kde::contentMargins(details));
+    detailsLayout->setSpacing(2 * kairna_kde::layoutSpacing(details));
     auto *header = new QHBoxLayout();
     auto *imageIcon = new QLabel(details);
     const int headerIconSize = style()->pixelMetric(QStyle::PM_MessageBoxIconSize);
-    imageIcon->setPixmap(QIcon::fromTheme(QStringLiteral("dwarfsctlimage")).pixmap(headerIconSize, headerIconSize));
+    imageIcon->setPixmap(QIcon::fromTheme(QStringLiteral("application-x-dwarfs")).pixmap(headerIconSize, headerIconSize));
     imageIcon->setFixedSize(headerIconSize, headerIconSize);
     imageIcon->setAlignment(Qt::AlignCenter);
     header->addWidget(imageIcon);
     auto *titleColumn = new QVBoxLayout();
     m_name = new ElidingLabel(details);
     m_name->setObjectName(QStringLiteral("imageName"));
-    m_name->setFont(dwarfsctl_kde::headingFont(m_name->font()));
+    m_name->setFont(kairna_kde::headingFont(m_name->font()));
     titleColumn->addWidget(m_name);
     m_path = new ElidingLabel(details);
     m_path->setObjectName(QStringLiteral("imagePath"));
@@ -381,7 +381,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     stateBox->setFrameShape(QFrame::NoFrame);
     auto *stateLayout = new QHBoxLayout(stateBox);
     stateLayout->setContentsMargins(0, 0, 0, 0);
-    stateLayout->setSpacing(dwarfsctl_kde::layoutSpacing(stateBox));
+    stateLayout->setSpacing(kairna_kde::layoutSpacing(stateBox));
     m_stateIcon = new QLabel(stateBox);
     m_stateIcon->setFixedSize(24, 24);
     m_stateIcon->setAlignment(Qt::AlignCenter);
@@ -400,7 +400,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     auto *mountLayout = new QHBoxLayout(m_mountFrame);
     mountLayout->setContentsMargins(0, 0, 0, 0);
     auto *mountIcon = new QLabel(m_mountFrame);
-    mountIcon->setPixmap(QIcon::fromTheme(QStringLiteral("dwarfsctl-volume")).pixmap(22, 22));
+    mountIcon->setPixmap(QIcon::fromTheme(QStringLiteral("kairna-volume")).pixmap(22, 22));
     mountLayout->addWidget(mountIcon);
     auto *mountCaption = new QLabel(i18n("Mounted at"), m_mountFrame);
     QFont mountCaptionFont = mountCaption->font();
@@ -457,8 +457,8 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     overviewLayout->addWidget(technicalHeading);
     auto *form = new QFormLayout();
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    form->setHorizontalSpacing(2 * dwarfsctl_kde::layoutSpacing(overviewPage));
-    form->setVerticalSpacing(dwarfsctl_kde::layoutSpacing(overviewPage));
+    form->setHorizontalSpacing(2 * kairna_kde::layoutSpacing(overviewPage));
+    form->setVerticalSpacing(kairna_kde::layoutSpacing(overviewPage));
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     m_contents = valueLabel(overviewPage);
     m_imageSize = valueLabel(overviewPage);
@@ -474,7 +474,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     form->addRow(i18n("DwarFS format:"), m_format);
     form->addRow(i18n("Created:"), m_created);
     form->addRow(i18n("Created by:"), m_createdBy);
-    m_integrity = new dwarfsctl_kde::IntegritySummary(overviewPage, m_verifyAction);
+    m_integrity = new kairna_kde::IntegritySummary(overviewPage, m_verifyAction);
     form->addRow(i18n("Integrity:"), m_integrity);
     overviewLayout->addLayout(form);
     overviewLayout->addStretch(1);
@@ -504,7 +504,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
         const auto photos = isPreviewText(path) ? m_fileBrowser->previewTexts() : m_fileBrowser->previewPhotos();
         if (!identity || !photos.contains(path)) return;
         showPhotoPreview(this, image, photos, path, *identity, [this, image, identity](const QString &selected) {
-            if (currentImage() == image && dwarfsctl_kde::fileIdentity(image) == identity)
+            if (currentImage() == image && kairna_kde::fileIdentity(image) == identity)
                 startExtraction({selected});
             else
                 showInlineError(i18n("The image changed. Select the file again."));
@@ -542,7 +542,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     m_unavailableTitle->setTextFormat(Qt::PlainText);
     m_unavailableTitle->setWordWrap(true);
     m_unavailableTitle->setAlignment(Qt::AlignCenter);
-    m_unavailableTitle->setFont(dwarfsctl_kde::headingFont(m_unavailableTitle->font()));
+    m_unavailableTitle->setFont(kairna_kde::headingFont(m_unavailableTitle->font()));
     unavailableLayout->addWidget(m_unavailableTitle);
     m_unavailableMessage = new QLabel(m_unavailablePage);
     m_unavailableMessage->setTextFormat(Qt::PlainText);
@@ -579,7 +579,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     }
     refreshImages();
     auto *historyWatch = new QFileSystemWatcher(this);
-    historyWatch->addPath(QFileInfo(dwarfsctl_kde::imageHistoryPath()).absolutePath());
+    historyWatch->addPath(QFileInfo(kairna_kde::imageHistoryPath()).absolutePath());
     connect(historyWatch, &QFileSystemWatcher::directoryChanged, this, &DwarfsManagerWindow::requestHistoryRefresh);
     requestHistoryRefresh();
 }
@@ -612,7 +612,7 @@ void DwarfsManagerWindow::addImages(const QStringList &paths, bool select)
     QStringList added;
     for (const QString &path : paths) {
         const QFileInfo info(path);
-        const QString canonical = dwarfsctl_kde::canonicalImagePath(path);
+        const QString canonical = kairna_kde::canonicalImagePath(path);
         const bool remembered = m_lastHistory.contains(canonical);
         if (select && !m_historyReady) m_pendingHistorySelection.clear();
         if ((!info.isFile() || !info.fileName().endsWith(QStringLiteral(".dwarfs"), Qt::CaseInsensitive)) && !remembered) {
@@ -651,14 +651,14 @@ void DwarfsManagerWindow::startPendingHistoryWork()
     if (m_historyBusy) return;
     if (!m_pendingRemember.isEmpty()) {
         auto paths = std::exchange(m_pendingRemember, QStringList{});
-        runHistoryWork([paths = std::move(paths)] { return dwarfsctl_kde::rememberImages(paths); },
+        runHistoryWork([paths = std::move(paths)] { return kairna_kde::rememberImages(paths); },
                        [this](bool ok) {
             if (!ok) statusBar()->showMessage(i18n("Recent images could not be saved."), 5000);
         });
     } else if (!m_pendingView.isEmpty()) {
         const auto view = std::exchange(m_pendingView, QString{});
         runHistoryWork([path = managerSettingsPath(), view] {
-            using namespace dwarfsctl_kde::image_history_detail;
+            using namespace kairna_kde::image_history_detail;
             QElapsedTimer waiting;
             waiting.start();
             QLockFile lock(path + QStringLiteral(".lock"));
@@ -692,7 +692,7 @@ void DwarfsManagerWindow::runHistoryWork(std::function<bool()> change,
     const bool migrate = !m_historyReady;
     auto *worker = QThread::create([change = std::move(change), migrate, result] {
         if (change) result->ok = change();
-        result->recent = migrate ? dwarfsctl_kde::recentImages() : dwarfsctl_kde::readRecentImages();
+        result->recent = migrate ? kairna_kde::recentImages() : kairna_kde::readRecentImages();
     });
     connect(worker, &QThread::finished, worker, &QObject::deleteLater);
     connect(worker, &QThread::finished, this, [this, result, keepRunning, completed = std::move(completed)] {
@@ -722,7 +722,7 @@ void DwarfsManagerWindow::rebuildImages(const QString &selected)
     if (!m_standalone) {
         const auto rawMounts = dwarfsplugin::MountsCache::instance()->mounts();
         for (auto it = rawMounts.cbegin(); it != rawMounts.cend(); ++it)
-            mounts.insert(dwarfsctl_kde::canonicalImagePath(it.key()), it.value());
+            mounts.insert(kairna_kde::canonicalImagePath(it.key()), it.value());
     }
     const QStringList recent = m_lastHistory;
     QStringList all = mounts.keys();
@@ -750,11 +750,11 @@ void DwarfsManagerWindow::rebuildImages(const QString &selected)
         if (!available) ++missing;
         QString title = info.completeBaseName();
         if (title.isEmpty()) title = info.fileName();
-        const QString parentHint = dwarfsctl_kde::imageParentHint(path, byStem.value(info.completeBaseName()));
+        const QString parentHint = kairna_kde::imageParentHint(path, byStem.value(info.completeBaseName()));
         if (!parentHint.isEmpty()) title += QStringLiteral("\n") + parentHint;
         if (!available) title += mounted ? i18n("\nSource unavailable") : i18n("\nUnavailable");
-        auto *item = new QListWidgetItem(QIcon::fromTheme(mounted ? QStringLiteral("dwarfsctl-volume")
-            : available ? QStringLiteral("dwarfsctlimage") : QStringLiteral("dialog-warning")), title, m_images);
+        auto *item = new QListWidgetItem(QIcon::fromTheme(mounted ? QStringLiteral("kairna-volume")
+            : available ? QStringLiteral("application-x-dwarfs") : QStringLiteral("dialog-warning")), title, m_images);
         item->setData(kPathRole, path);
         item->setData(kMountedRole, mounted);
         item->setData(kMountpointRole, mounts.value(path));
@@ -798,7 +798,7 @@ void DwarfsManagerWindow::forgetCurrentImage()
     const QString path = currentImage();
     if (path.isEmpty() || m_operationBusy || m_historyBusy) return;
     const bool mounted = m_currentStatus.mounted;
-    runHistoryWork([path] { return dwarfsctl_kde::forgetImage(path); }, [this, path, mounted](bool ok) {
+    runHistoryWork([path] { return kairna_kde::forgetImage(path); }, [this, path, mounted](bool ok) {
         if (!ok) {
             statusBar()->showMessage(i18n("The image could not be removed from recent history."), 5000);
             return;
@@ -813,7 +813,7 @@ void DwarfsManagerWindow::forgetCurrentImage()
 void DwarfsManagerWindow::clearRecentImages()
 {
     if (m_operationBusy || m_historyBusy) return;
-    runHistoryWork(dwarfsctl_kde::clearRecentImages, [this](bool ok) {
+    runHistoryWork(kairna_kde::clearRecentImages, [this](bool ok) {
         statusBar()->showMessage(ok
             ? (m_standalone ? i18n("Recent history cleared. Open images stay in the list.")
                             : i18n("Recent history cleared. Open images and mounted volumes stay in the list."))
@@ -825,30 +825,30 @@ void DwarfsManagerWindow::locateImage()
 {
     const QString oldPath = currentImage();
     if (!m_locateAction->isEnabled() || oldPath.isEmpty()) return;
-    const auto oldIdentity = dwarfsctl_kde::fileIdentity(oldPath);
+    const auto oldIdentity = kairna_kde::fileIdentity(oldPath);
     const QString picked = QFileDialog::getOpenFileName(this, i18n("Locate %1", QFileInfo(oldPath).fileName()),
         QFileInfo(oldPath).absolutePath(), i18n("DwarFS images (*.dwarfs)"));
     if (picked.isEmpty() || currentImage() != oldPath || m_operationBusy || m_currentStatus.mounted) return;
-    if (dwarfsctl_kde::fileIdentity(oldPath) != oldIdentity
+    if (kairna_kde::fileIdentity(oldPath) != oldIdentity
         || (QFileInfo(oldPath).isFile() && QFileInfo(oldPath).isReadable())) {
         refreshImages();
         statusBar()->showMessage(i18n("The original image changed while choosing a new location. Its list entry was kept."), 5000);
         return;
     }
-    const auto replacementIdentity = dwarfsctl_kde::fileIdentity(picked);
+    const auto replacementIdentity = kairna_kde::fileIdentity(picked);
     const QFileInfo info(picked);
     if (!replacementIdentity || !info.isFile() || !info.isReadable() || !info.fileName().endsWith(QStringLiteral(".dwarfs"), Qt::CaseInsensitive)) {
         statusBar()->showMessage(i18n("Choose an accessible DwarFS image."), 5000); return;
     }
-    const QString replacement = dwarfsctl_kde::canonicalImagePath(picked);
-    if (dwarfsctl_kde::fileIdentity(replacement) != replacementIdentity) {
+    const QString replacement = kairna_kde::canonicalImagePath(picked);
+    if (kairna_kde::fileIdentity(replacement) != replacementIdentity) {
         statusBar()->showMessage(i18n("The selected image changed. Choose its location again."), 5000); return;
     }
     if (m_historyBusy) {
         statusBar()->showMessage(i18n("Recent images are being updated. Try locating the image again."), 5000);
         return;
     }
-    runHistoryWork([oldPath, replacement] { return dwarfsctl_kde::replaceRecentImage(oldPath, replacement); },
+    runHistoryWork([oldPath, replacement] { return kairna_kde::replaceRecentImage(oldPath, replacement); },
                    [this, oldPath, replacement](bool ok) {
         if (!ok) {
             statusBar()->showMessage(i18n("The image location could not be saved."), 5000);
@@ -899,7 +899,7 @@ void DwarfsManagerWindow::selectionChanged()
     // Stop observing obsolete reads immediately; stop their owned processes on
     // the next event-loop turn so recovery actions never wait for another image.
     if (m_statusJob && m_statusPath != path) {
-        const QPointer<dwarfsplugin::DwarfsctlJob> obsolete = m_statusJob;
+        const QPointer<dwarfsplugin::KairnaJob> obsolete = m_statusJob;
         ++m_statusGeneration;
         m_statusJob = nullptr;
         m_statusPath.clear();
@@ -907,7 +907,7 @@ void DwarfsManagerWindow::selectionChanged()
         QTimer::singleShot(0, this, [obsolete] { if (obsolete) obsolete->kill(KJob::Quietly); });
     }
     if (m_usageJob && m_usagePath != path) {
-        const QPointer<dwarfsplugin::DwarfsctlJob> obsolete = m_usageJob;
+        const QPointer<dwarfsplugin::KairnaJob> obsolete = m_usageJob;
         ++m_usageGeneration;
         m_usageJob = nullptr;
         m_usagePath.clear();
@@ -933,7 +933,7 @@ void DwarfsManagerWindow::selectionChanged()
     m_path->setFullText(QDir::toNativeSeparators(path));
     m_mountFrame->hide();
     m_state->setText(m_currentStatus.mounted ? i18n("Mounted") : i18n("Reading…"));
-    m_stateIcon->setPixmap(QIcon::fromTheme(m_currentStatus.mounted ? QStringLiteral("dwarfsctl-volume") : QStringLiteral("dwarfsctlimage")).pixmap(22, 22));
+    m_stateIcon->setPixmap(QIcon::fromTheme(m_currentStatus.mounted ? QStringLiteral("kairna-volume") : QStringLiteral("application-x-dwarfs")).pixmap(22, 22));
     for (auto *label : {m_contents, m_imageSize, m_originalSize, m_saved, m_format, m_created, m_createdBy})
         label->setText(i18n("Reading…"));
     m_compressionOverview->setValues(-1, -1);
@@ -964,7 +964,7 @@ void DwarfsManagerWindow::showUnavailableImage()
         label->setText(i18n("Unavailable"));
     const bool mounted = m_currentStatus.mounted && !m_currentStatus.mountpoint.isEmpty();
     m_state->setText(mounted ? i18n("Mounted") : i18n("Unavailable"));
-    m_stateIcon->setPixmap(QIcon::fromTheme(mounted ? QStringLiteral("dwarfsctl-volume") : QStringLiteral("dialog-warning")).pixmap(22, 22));
+    m_stateIcon->setPixmap(QIcon::fromTheme(mounted ? QStringLiteral("kairna-volume") : QStringLiteral("dialog-warning")).pixmap(22, 22));
     m_mountpoint->setFullText(mounted ? QDir::toNativeSeparators(m_currentStatus.mountpoint) : QString());
     m_mountFrame->setVisible(mounted);
     m_contentRings->setError(i18n("The image file is unavailable."));
@@ -983,7 +983,7 @@ void DwarfsManagerWindow::loadStatus(const QString &path)
     const auto generation = ++m_statusGeneration;
     m_statusPath = path;
     m_statusJob = dwarfsplugin::BackendQuery::ui(this,
-        [this, path, generation](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+        [this, path, generation](bool ok, const kairna_kde::UiConfig &config, const QString &error) {
         if (m_statusGeneration != generation || currentImage() != path) return;
         if (!ok) {
             m_statusJob = nullptr;
@@ -991,13 +991,13 @@ void DwarfsManagerWindow::loadStatus(const QString &path)
             setBusy(false); showInlineError(error);
             return;
         }
-        auto *job = new dwarfsplugin::DwarfsctlJob(
+        auto *job = new dwarfsplugin::KairnaJob(
             {i18n("Read image details"), {QStringLiteral("status"), path}, config.command_timeout_ms, false}, this);
         m_statusJob = job;
         m_statusPath = path;
-        const auto identity = dwarfsctl_kde::fileIdentity(path);
+        const auto identity = kairna_kde::fileIdentity(path);
         connect(job, &KJob::result, this, [this, path, job, identity](KJob *base) {
-            auto *statusJob = qobject_cast<dwarfsplugin::DwarfsctlJob *>(base);
+            auto *statusJob = qobject_cast<dwarfsplugin::KairnaJob *>(base);
             if (m_statusJob != job) return;
             m_statusJob = nullptr;
             m_statusPath.clear();
@@ -1006,7 +1006,7 @@ void DwarfsManagerWindow::loadStatus(const QString &path)
                 return;
             }
             setBusy(false);
-            if (identity != dwarfsctl_kde::fileIdentity(path)) {
+            if (identity != kairna_kde::fileIdentity(path)) {
                 selectionChanged();
                 return;
             }
@@ -1042,7 +1042,7 @@ void DwarfsManagerWindow::loadUsage(const QString &path)
     m_usagePath = path;
     m_usageIdentity = identity;
     m_usageJob = dwarfsplugin::BackendQuery::ui(this,
-        [this, path, generation, identity](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+        [this, path, generation, identity](bool ok, const kairna_kde::UiConfig &config, const QString &error) {
         if (m_usageGeneration != generation || currentImage() != path) return;
         if (!ok) {
             m_usageJob = nullptr;
@@ -1050,13 +1050,13 @@ void DwarfsManagerWindow::loadUsage(const QString &path)
             m_usageIdentity.clear(); m_contentRings->setError(error);
             return;
         }
-        auto *job = new dwarfsplugin::DwarfsctlJob(
+        auto *job = new dwarfsplugin::KairnaJob(
             {i18n("Read image contents"), {QStringLiteral("usage"), path}, config.command_timeout_ms, false}, this);
         m_usageJob = job;
         m_usagePath = path;
         m_usageIdentity = identity;
         connect(job, &KJob::result, this, [this, path, identity, job](KJob *base) {
-            auto *usageJob = qobject_cast<dwarfsplugin::DwarfsctlJob *>(base);
+            auto *usageJob = qobject_cast<dwarfsplugin::KairnaJob *>(base);
             if (m_usageJob != job) return;
             m_usageJob = nullptr;
             m_usagePath.clear();
@@ -1121,8 +1121,8 @@ void DwarfsManagerWindow::showStatus(const QString &path,
     m_mountpoint->setFullText(haveMountpoint ? QDir::toNativeSeparators(details.mountpoint) : QString());
     m_mountFrame->setVisible(haveMountpoint);
     m_state->setText(details.mounted ? i18n("Mounted") : i18n("Not Mounted"));
-    m_stateIcon->setPixmap(QIcon::fromTheme(details.mounted ? QStringLiteral("dwarfsctl-volume")
-                                                           : QStringLiteral("dwarfsctlimage")).pixmap(22, 22));
+    m_stateIcon->setPixmap(QIcon::fromTheme(details.mounted ? QStringLiteral("kairna-volume")
+                                                           : QStringLiteral("application-x-dwarfs")).pixmap(22, 22));
     if (m_operationBusy) statusBar()->showMessage(m_operationMessage);
     else statusBar()->showMessage(m_currentStatus.mounted ? i18n("Image is mounted") : i18n("Image is ready"), 4000);
     updateActions();
@@ -1144,7 +1144,7 @@ void DwarfsManagerWindow::showInlineError(const QString &message)
         label->setText(i18n("Unavailable"));
     const bool mounted = m_currentStatus.mounted && !m_currentStatus.mountpoint.isEmpty();
     m_state->setText(mounted ? i18n("Mounted") : i18n("Unavailable"));
-    m_stateIcon->setPixmap(QIcon::fromTheme(mounted ? QStringLiteral("dwarfsctl-volume") : QStringLiteral("dialog-warning")).pixmap(22, 22));
+    m_stateIcon->setPixmap(QIcon::fromTheme(mounted ? QStringLiteral("kairna-volume") : QStringLiteral("dialog-warning")).pixmap(22, 22));
     m_mountpoint->setFullText(mounted ? QDir::toNativeSeparators(m_currentStatus.mountpoint) : QString());
     m_mountFrame->setVisible(mounted);
     m_compressionOverview->setValues(-1, -1);
@@ -1221,7 +1221,7 @@ void DwarfsManagerWindow::mountOrUnmount()
     m_operationMessage = mounted ? i18n("Unmounting image…") : i18n("Mounting image…");
     setBusy(true, m_operationMessage);
     dwarfsplugin::BackendQuery::ui(this,
-        [this, image, mounted, method, arguments](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+        [this, image, mounted, method, arguments](bool ok, const kairna_kde::UiConfig &config, const QString &error) {
         if (!ok) {
             m_operationBusy = false;
             setBusy(false);
@@ -1341,7 +1341,7 @@ void DwarfsManagerWindow::extractSelected()
 }
 
 void DwarfsManagerWindow::startExtraction(const QStringList &paths, const QString &comparisonSource,
-    const std::optional<dwarfsctl_kde::FileIdentity> &expected)
+    const std::optional<kairna_kde::FileIdentity> &expected)
 {
     const bool comparison = !comparisonSource.isEmpty();
     const QString image = comparison ? comparisonSource : currentImage();
@@ -1351,10 +1351,10 @@ void DwarfsManagerWindow::startExtraction(const QStringList &paths, const QStrin
         return;
     }
     const QFileInfo imageInfo(image);
-    const auto imageIdentity = comparison ? expected : dwarfsctl_kde::fileIdentity(image);
-    const auto folder = m_standalone ? m_sessionDestination : dwarfsctl_kde::ExtractionDestination().remembered();
+    const auto imageIdentity = comparison ? expected : kairna_kde::fileIdentity(image);
+    const auto folder = m_standalone ? m_sessionDestination : kairna_kde::ExtractionDestination().remembered();
     m_resolvingDestination = true;
-    dwarfsctl_kde::ExtractionDestination::resolve(this, folder, imageInfo.absolutePath(),
+    kairna_kde::ExtractionDestination::resolve(this, folder, imageInfo.absolutePath(),
         [this, image, imageIdentity, paths, comparison](const QString &initial) {
             m_resolvingDestination = false;
             if (m_operationBusy || (!comparison && (m_busy || currentImage() != image))) return;
@@ -1363,7 +1363,7 @@ void DwarfsManagerWindow::startExtraction(const QStringList &paths, const QStrin
 }
 
 void DwarfsManagerWindow::chooseExtractionFolder(const QString &image,
-    const std::optional<dwarfsctl_kde::FileIdentity> &imageIdentity, const QStringList &paths, const QString &initial, bool comparison)
+    const std::optional<kairna_kde::FileIdentity> &imageIdentity, const QStringList &paths, const QString &initial, bool comparison)
 {
     const QString parent = QFileDialog::getExistingDirectory(this,
         paths.isEmpty() ? i18n("Choose a Folder for the Extracted Image")
@@ -1371,7 +1371,7 @@ void DwarfsManagerWindow::chooseExtractionFolder(const QString &image,
     if (parent.isEmpty()) return;
     if (!comparison && currentImage() != image) return;
     m_resolvingDestination = true;
-    dwarfsctl_kde::probeImages(this, {image, {}}, [this, image, imageIdentity, paths, parent, comparison](const auto &checked) {
+    kairna_kde::probeImages(this, {image, {}}, [this, image, imageIdentity, paths, parent, comparison](const auto &checked) {
         m_resolvingDestination = false;
         if (m_operationBusy || (!comparison && currentImage() != image)) return;
         if (!checked[0] || checked[0] != imageIdentity) {
@@ -1384,7 +1384,7 @@ void DwarfsManagerWindow::chooseExtractionFolder(const QString &image,
 }
 
 void DwarfsManagerWindow::prepareExtraction(const QString &image,
-    const std::optional<dwarfsctl_kde::FileIdentity> &imageIdentity, const QStringList &paths, const QString &parent, bool comparison)
+    const std::optional<kairna_kde::FileIdentity> &imageIdentity, const QStringList &paths, const QString &parent, bool comparison)
 {
     const QFileInfo imageInfo(image);
     if (!comparison && !paths.isEmpty() && !m_fileBrowser->isReady()) {
@@ -1393,7 +1393,7 @@ void DwarfsManagerWindow::prepareExtraction(const QString &image,
         loadStatus(currentImage());
         return;
     }
-    if (!m_standalone) dwarfsctl_kde::ExtractionDestination().remember(parent);
+    if (!m_standalone) kairna_kde::ExtractionDestination().remember(parent);
     else if (!m_usesFilePortal) m_sessionDestination = parent;
     QString name = imageInfo.completeBaseName();
     if (name.isEmpty()) name = i18n("Extracted DwarFS Image");
@@ -1406,14 +1406,14 @@ void DwarfsManagerWindow::prepareExtraction(const QString &image,
     m_operationMessage = i18n("Extracting…");
     setBusy(true, m_operationMessage);
     dwarfsplugin::BackendQuery::ui(this,
-        [this, args, image, imageIdentity](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+        [this, args, image, imageIdentity](bool ok, const kairna_kde::UiConfig &config, const QString &error) {
         if (!ok) {
             m_operationBusy = false;
             setBusy(false);
             showInlineError(error);
             return;
         }
-        dwarfsctl_kde::probeImages(this, {image, {}}, [this, args, imageIdentity, timeout = config.build_timeout_ms](const auto &checked) {
+        kairna_kde::probeImages(this, {image, {}}, [this, args, imageIdentity, timeout = config.build_timeout_ms](const auto &checked) {
             m_operationBusy = false;
             setBusy(false);
             if (!imageIdentity || checked[0] != imageIdentity) {
@@ -1531,7 +1531,7 @@ void DwarfsManagerWindow::createFromFolder(const QString &source)
     m_operationMessage = options.preview ? i18n("Measuring image…") : i18n("Creating image…");
     setBusy(true, m_operationMessage);
     dwarfsplugin::BackendQuery::ui(this,
-        [this, options, source, arguments](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+        [this, options, source, arguments](bool ok, const kairna_kde::UiConfig &config, const QString &error) {
         if (!ok) {
             m_operationBusy = false;
             setBusy(false);
@@ -1573,10 +1573,10 @@ void DwarfsManagerWindow::createFromFolder(const QString &source)
                                         QStringLiteral("--expected-size"), QString::number(size)};
                 if (force) publishArgs << QStringLiteral("--force");
                 publishArgs << source;
-                auto *publishJob = new dwarfsplugin::DwarfsctlJob(
+                auto *publishJob = new dwarfsplugin::KairnaJob(
                     {i18n("Create DwarFS Image"), publishArgs, timeout, false}, feedback);
                 KJobWidgets::setWindow(publishJob, this);
-                connect(publishJob, &dwarfsplugin::DwarfsctlJob::buildPhase, feedback,
+                connect(publishJob, &dwarfsplugin::KairnaJob::buildPhase, feedback,
                         &dwarfsplugin::BuildFeedback::phase);
                 connect(publishJob, &KJob::result, feedback, [this, feedback, publishJob, output](KJob *) {
                     m_operationBusy = false;
@@ -1594,11 +1594,11 @@ void DwarfsManagerWindow::createFromFolder(const QString &source)
                 publishJob->start();
             });
         }
-        auto *job = new dwarfsplugin::DwarfsctlJob(
+        auto *job = new dwarfsplugin::KairnaJob(
             {options.preview ? i18n("Measure DwarFS Image") : i18n("Create DwarFS Image"), jobArguments, config.build_timeout_ms, false}, this);
         KJobWidgets::setWindow(job, this);
-        connect(job, &dwarfsplugin::DwarfsctlJob::buildPhase, feedback, &dwarfsplugin::BuildFeedback::phase);
-        connect(job, &dwarfsplugin::DwarfsctlJob::buildMetrics, feedback, &dwarfsplugin::BuildFeedback::progressSample);
+        connect(job, &dwarfsplugin::KairnaJob::buildPhase, feedback, &dwarfsplugin::BuildFeedback::phase);
+        connect(job, &dwarfsplugin::KairnaJob::buildMetrics, feedback, &dwarfsplugin::BuildFeedback::progressSample);
         connect(feedback, &dwarfsplugin::BuildFeedback::cancelRequested,
                 job, [job] { job->kill(KJob::EmitResult); }, Qt::QueuedConnection);
         connect(job, &KJob::result, this, [this, job, feedback, output = options.outputPath, preview = options.preview](KJob *) {

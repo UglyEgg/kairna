@@ -16,7 +16,7 @@ import xml.parsers.expat
 
 def atomic(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.dwarfsctl-')
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.kairna-')
     try:
         with os.fdopen(fd, 'wb') as f:
             f.write(data); f.flush(); os.fsync(f.fileno())
@@ -101,7 +101,7 @@ def update_default(record_path, config_home, data_home, ready):
     before = contents(path)
     data = before or b''
     entry, insertion = default_entry(data)
-    native = b'dwarfsctl-open.desktop;'
+    native = b'kairna-open.desktop;'
     record = json.loads(record_path.read_bytes()) if record_path.exists() else None
     current_hash = hashlib.sha256(before).hexdigest() if before is not None else None
     if not ready:
@@ -182,12 +182,12 @@ def stale_places_bytes(data, live_points):
         for metadata in bookmark.findall('info/metadata'):
             if metadata.get('owner') != 'http://www.kde.org': continue
             for field in metadata:
-                if field.tag in ('dwarfsctl-managed', 'dwarfsctl-image', 'dwarfsctl-mountpoint'):
+                if field.tag in ('kairna-managed', 'kairna-image', 'kairna-mountpoint'):
                     if field.tag in fields: ambiguous = True
                     fields[field.tag] = field.text or ''
-        if ambiguous or fields.get('dwarfsctl-managed') != '1' or not fields.get('dwarfsctl-image'):
+        if ambiguous or fields.get('kairna-managed') != '1' or not fields.get('kairna-image'):
             continue
-        point = fields.get('dwarfsctl-mountpoint', '')
+        point = fields.get('kairna-mountpoint', '')
         href = urllib.parse.urlsplit(bookmark.get('href', ''))
         if not (point.startswith('/') and href.scheme == 'file' and not href.netloc and
                 not href.query and not href.fragment and
@@ -234,9 +234,9 @@ def request_notice(selected, state_dir):
         # Notification readiness must not delay registration or tray startup.
         # Queue it after Plasma; systemd bounds and owns the eventual process.
         result = subprocess.run([runner, '--user', '--no-block', '--collect',
-            '--unit=dwarfsctl-companion-notice', '--property=After=plasma-plasmashell.service',
+            '--unit=kairna-companion-notice', '--property=After=plasma-plasmashell.service',
             '--property=RuntimeMaxSec=15s', '--property=TimeoutStartSec=15s',
-            '--', notify, '--app-name=DwarFSctl', '--icon=dialog-information',
+            '--', notify, '--app-name=Kairna', '--icon=dialog-information',
             'DwarFS integration paused', message], capture_output=True, timeout=5)
         if result.returncode != 0:
             print('Could not queue the integration notice'); return False
@@ -250,13 +250,13 @@ def request_notice(selected, state_dir):
 def main(source=None, selected_file=None, binary=None):
     assert os.getuid() != 0, 'Desktop registration must run as the user'
     home = Path.home()
-    state_dir = Path(os.environ.get('XDG_STATE_HOME', home / '.local/state')) / 'dwarfsctl-companion'
+    state_dir = Path(os.environ.get('XDG_STATE_HOME', home / '.local/state')) / 'kairna-companion'
     record_path = state_dir / 'registration.json'
     data_home = Path(os.environ.get('XDG_DATA_HOME', home / '.local/share'))
     mime = data_home / 'mime/packages/application-x-dwarfs.xml'
     source = source or Path('/usr/share/mime/packages/application-x-dwarfs.xml')
-    selected_file = selected_file or Path('/var/lib/dwarfsctl-companion/selected.json')
-    binary = binary or Path('/usr/bin/dwarfsctl')
+    selected_file = selected_file or Path('/var/lib/kairna-companion/selected.json')
+    binary = binary or Path('/usr/bin/kairna')
     selected = json.loads(selected_file.read_text()) if selected_file.exists() else {}
     ready = selected.get('available', False) and source.is_file() and binary.is_file()
     places_removed = 0

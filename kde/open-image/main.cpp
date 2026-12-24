@@ -18,11 +18,11 @@
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
-#include "dwarfsctl_exec.h"
+#include "kairna_exec.h"
 
 class OpenImageWindow : public QDialog {
 public:
-    explicit OpenImageWindow(const QString &image, const QString &backend = dwarfsctl_kde::dwarfsctlExe()) {
+    explicit OpenImageWindow(const QString &image, const QString &backend = kairna_kde::kairnaExe()) {
         setWindowTitle(tr("Open DwarFS image"));
         setMinimumWidth(440);
         auto *layout = new QVBoxLayout(this);
@@ -121,7 +121,7 @@ private:
     QProcess process;
     QTimer timer;
 };
-#ifndef DWARFSCTL_OPEN_TEST
+#ifndef KAIRNA_OPEN_TEST
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     if (app.arguments().size() != 2) {

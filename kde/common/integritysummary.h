@@ -12,7 +12,7 @@
 #include <QLocale>
 #include <QPushButton>
 
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 class IntegritySummary final : public QWidget {
 public:
     explicit IntegritySummary(QWidget *parent, QAction *verify = nullptr)

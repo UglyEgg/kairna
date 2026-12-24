@@ -115,9 +115,9 @@ J config_set_command(Input const &in) {
 fs::path config_path() {
   if (auto v = std::getenv("XDG_CONFIG_HOME"))
     if (fs::path(v).is_absolute())
-      return fs::path(v) / "dwarfs-dolphin/config.toml";
+      return fs::path(v) / "kairna/config.toml";
   if (auto v = std::getenv("HOME"))
-    return fs::path(v) / ".config/dwarfs-dolphin/config.toml";
+    return fs::path(v) / ".config/kairna/config.toml";
   throw Error(2, "HOME or absolute XDG_CONFIG_HOME is required");
 }
 static toml::table read_table(fs::path const &p) {
@@ -189,7 +189,7 @@ static void validate_types(J &merged, J const &expected,
       ++it;
 }
 Config::Config(std::string const &override_path) : value(defaults()) {
-  std::vector<fs::path> layers{"/etc/dwarfs-dolphin/config.toml",
+  std::vector<fs::path> layers{"/etc/kairna/config.toml",
                                config_path()};
   if (!override_path.empty()) {
     if (!fs::exists(override_path))
@@ -250,8 +250,8 @@ J profile_command(Input const &in, Config const &) {
     lock = std::make_unique<Lock>(path.string() + ".lock");
   auto table = read_table(path);
   auto user = profile_map(to_json(table));
-  auto system = fs::exists("/etc/dwarfs-dolphin/config.toml")
-                    ? read_table("/etc/dwarfs-dolphin/config.toml")
+  auto system = fs::exists("/etc/kairna/config.toml")
+                    ? read_table("/etc/kairna/config.toml")
                     : toml::parse(builtin_profiles());
   auto merged = profile_map(to_json(system));
   for (auto &[name, v] : merged.items())

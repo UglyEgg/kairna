@@ -8,7 +8,7 @@
 
 struct stat;
 
-namespace dwarfsctl_tray {
+namespace kairna_tray {
 
 /// How long a liveness probe may take before the mountpoint is called
 /// unresponsive. A daemon that is alive but wedged blocks any request
@@ -91,4 +91,4 @@ MountLiveness probeMountLiveness(const QString& mountpoint);
 /// gives: a probe that could not run is no evidence that a mount is gone.
 bool mountsUsable(const QString& mountpoint);
 
-} // namespace dwarfsctl_tray
+} // namespace kairna_tray

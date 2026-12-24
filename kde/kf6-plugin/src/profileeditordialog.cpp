@@ -32,7 +32,7 @@
 
 #include <KLocalizedString>
 
-#include "dwarfsctljson.h"
+#include "kairnajson.h"
 #include "backendquery.h"
 #include "logging.h"
 
@@ -311,7 +311,7 @@ void ProfileEditorDialog::buildUi()
     root->addWidget(nameRow);
 
     // The practical starting point is identified by presentation metadata in
-    // dwarfsctl's schema; the KDE UI does not duplicate the option inventory.
+    // kairna's schema; the KDE UI does not duplicate the option inventory.
     m_compressionGroup = new QGroupBox(i18n("Starting point"), this);
     auto *compressionLayout = new QVBoxLayout(m_compressionGroup);
     auto *levelLabel = new QLabel(i18n("Priority"), m_compressionGroup);
@@ -586,7 +586,7 @@ void ProfileEditorDialog::loadPrerequisites()
     m_banner->hide();
     m_status->setText(i18n("Loading compression settings…"));
     updateAvailability();
-    BackendQuery::ui(this, [this](bool valid, const dwarfsctl_kde::UiConfig &, const QString &error) {
+    BackendQuery::ui(this, [this](bool valid, const kairna_kde::UiConfig &, const QString &error) {
         if (!valid) { loadFailed(error); return; }
         BackendQuery::json(this, {QStringLiteral("mkdwarfs"), QStringLiteral("schema")}, [this](const BackendReply &reply) {
             const auto schema = reply.envelope.details.value(QStringLiteral("schema"));

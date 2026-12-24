@@ -4,8 +4,8 @@
 #pragma once
 
 #include "fileidentity.h"
-#include "dwarfsctljson.h"
-#include "dwarfsctlmodel.h"
+#include "kairnajson.h"
+#include "kairnamodel.h"
 
 #include <QMainWindow>
 #include <QPointer>
@@ -14,7 +14,7 @@
 #include <functional>
 
 
-namespace dwarfsctl_kde { class IntegritySummary; }
+namespace kairna_kde { class IntegritySummary; }
 class QAction;
 class CompressionOverviewWidget;
 class ContentRingsWidget;
@@ -30,7 +30,7 @@ class QStackedWidget;
 class QTabWidget;
 
 namespace dwarfsplugin {
-class DwarfsctlJob;
+class KairnaJob;
 class BackendReadRetry;
 }
 
@@ -70,12 +70,12 @@ private:
     void createFromFolder(const QString &source);
     bool m_checkingDrop = false;
     QString m_sessionDestination;
-    void prepareExtraction(const QString &image, const std::optional<dwarfsctl_kde::FileIdentity> &identity,
+    void prepareExtraction(const QString &image, const std::optional<kairna_kde::FileIdentity> &identity,
                            const QStringList &paths, const QString &parent, bool comparison);
-    void chooseExtractionFolder(const QString &image, const std::optional<dwarfsctl_kde::FileIdentity> &identity,
+    void chooseExtractionFolder(const QString &image, const std::optional<kairna_kde::FileIdentity> &identity,
                                 const QStringList &paths, const QString &initial, bool comparison);
     void startExtraction(const QStringList &paths, const QString &comparisonSource = {},
-                         const std::optional<dwarfsctl_kde::FileIdentity> &expected = {});
+                         const std::optional<kairna_kde::FileIdentity> &expected = {});
     void loadFileBrowser();
     void addImage(const QString &path, bool select = true);
     void addImages(const QStringList &paths, bool select);
@@ -126,7 +126,7 @@ private:
     QAction *m_findAction = nullptr;
     QAction *m_extractSelectedAction = nullptr;
     QAction *m_compareAction = nullptr;
-    dwarfsctl_kde::IntegritySummary *m_integrity = nullptr;
+    kairna_kde::IntegritySummary *m_integrity = nullptr;
     QAction *m_verifyAction = nullptr;
     QAction *m_checksumAction = nullptr;
     QAction *m_forgetAction = nullptr;
@@ -152,8 +152,8 @@ private:
     dwarfsplugin::BackendReadRetry *m_usageRetry = nullptr;
     quint64 m_statusGeneration = 0;
     quint64 m_usageGeneration = 0;
-    QPointer<dwarfsplugin::DwarfsctlJob> m_statusJob;
-    QPointer<dwarfsplugin::DwarfsctlJob> m_usageJob;
+    QPointer<dwarfsplugin::KairnaJob> m_statusJob;
+    QPointer<dwarfsplugin::KairnaJob> m_usageJob;
     QString m_readIntentPath;
     QString m_statusPath;
     QString m_usageIdentity;

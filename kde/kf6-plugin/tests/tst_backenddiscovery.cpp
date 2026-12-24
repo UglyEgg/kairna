@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "dwarfsctl_exec.h"
+#include "kairna_exec.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -32,7 +32,7 @@ class BackendDiscoveryTest final : public QObject {
         environment.insert(QStringLiteral("XDG_DATA_HOME"), root + QStringLiteral("/data"));
         environment.insert(QStringLiteral("XDG_CACHE_HOME"), root + QStringLiteral("/cache"));
         environment.insert(QStringLiteral("PATH"), path);
-        environment.insert(QStringLiteral("DWARFSCTL_BIN"), override);
+        environment.insert(QStringLiteral("KAIRNA_BIN"), override);
         environment.insert(QStringLiteral("DBUS_SESSION_BUS_ADDRESS"), QStringLiteral("unix:path=/nonexistent/discovery-test"));
         QProcess process;
         process.setProcessEnvironment(environment);
@@ -45,8 +45,8 @@ private Q_SLOTS:
     void defaultsPreferTheMatchingSibling()
     {
         QTemporaryDir dir; QVERIFY(dir.isValid());
-        const auto sibling = executable(dir.path() + QStringLiteral("/app/dwarfsctl"));
-        const auto fromPath = executable(dir.path() + QStringLiteral("/bin/dwarfsctl"));
+        const auto sibling = executable(dir.path() + QStringLiteral("/app/kairna"));
+        const auto fromPath = executable(dir.path() + QStringLiteral("/bin/kairna"));
         QVERIFY(!sibling.isEmpty()); QVERIFY(!fromPath.isEmpty());
         QCOMPARE(resolve(dir.path(), {}, dir.path() + QStringLiteral("/bin")), sibling);
         QVERIFY(QFile::setPermissions(sibling, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
@@ -55,7 +55,7 @@ private Q_SLOTS:
     void explicitOverridesChooseTheirProgram()
     {
         QTemporaryDir dir; QVERIFY(dir.isValid());
-        QVERIFY(!executable(dir.path() + QStringLiteral("/app/dwarfsctl")).isEmpty());
+        QVERIFY(!executable(dir.path() + QStringLiteral("/app/kairna")).isEmpty());
         const auto named = executable(dir.path() + QStringLiteral("/bin/custom-backend"));
         const auto absolute = executable(dir.path() + QStringLiteral("/selected/backend with spaces"));
         QVERIFY(!named.isEmpty()); QVERIFY(!absolute.isEmpty());
@@ -69,10 +69,10 @@ private Q_SLOTS:
     void homeFallbackRequiresAnExecutable()
     {
         QTemporaryDir dir; QVERIFY(dir.isValid());
-        const auto home = executable(dir.path() + QStringLiteral("/home/.local/bin/dwarfsctl"));
+        const auto home = executable(dir.path() + QStringLiteral("/home/.local/bin/kairna"));
         QVERIFY(!home.isEmpty());
         QCOMPARE(resolve(dir.path(), {}, dir.path() + QStringLiteral("/empty-path")), home);
-        const QString unique = QStringLiteral("dwarfsctl-discovery-test-unavailable-82e195");
+        const QString unique = QStringLiteral("kairna-discovery-test-unavailable-82e195");
         QVERIFY(!executable(dir.path() + QStringLiteral("/home/.local/bin/") + unique, false).isEmpty());
         QVERIFY(!executable(dir.path() + QStringLiteral("/bin/") + unique, false).isEmpty());
         QCOMPARE(resolve(dir.path(), unique, dir.path() + QStringLiteral("/bin")), unique);
@@ -82,7 +82,7 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     if (app.arguments().contains(QStringLiteral("--resolve"))) {
-        const auto result = dwarfsctl_kde::dwarfsctlExe().toUtf8();
+        const auto result = kairna_kde::kairnaExe().toUtf8();
         std::fwrite(result.constData(), 1, result.size(), stdout);
         return 0;
     }

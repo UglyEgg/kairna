@@ -64,14 +64,14 @@ print(json.dumps(dict(ok=True,details=dict(command_timeout_ms=0,build_timeout_ms
 )PY");
         backend.close();
         QVERIFY(backend.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-        const auto original = qgetenv("DWARFSCTL_BIN");
-        const auto restore = qScopeGuard([&] { if (original.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", original); });
-        qputenv("DWARFSCTL_BIN", backend.fileName().toUtf8());
+        const auto original = qgetenv("KAIRNA_BIN");
+        const auto restore = qScopeGuard([&] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
+        qputenv("KAIRNA_BIN", backend.fileName().toUtf8());
         auto mode = [&](const QByteArray &value) { QFile file(directory.filePath(QStringLiteral("mode"))); return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(value) == value.size(); };
         QObject context;
         bool done = false, valid = false;
-        dwarfsctl_kde::UiConfig settings;
-        auto read = [&] { done = false; BackendQuery::ui(&context, [&](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &) { done = true; valid = ok; settings = config; }); };
+        kairna_kde::UiConfig settings;
+        auto read = [&] { done = false; BackendQuery::ui(&context, [&](bool ok, const kairna_kde::UiConfig &config, const QString &) { done = true; valid = ok; settings = config; }); };
         QVERIFY(mode("slow"));
         int ticks = 0;
         QTimer timer;
@@ -87,7 +87,7 @@ print(json.dumps(dict(ok=True,details=dict(command_timeout_ms=0,build_timeout_ms
         QVERIFY(mode("hang"));
         auto *disposed = new QObject;
         bool called = false;
-        BackendQuery::ui(disposed, [&](bool, const dwarfsctl_kde::UiConfig &, const QString &) { called = true; });
+        BackendQuery::ui(disposed, [&](bool, const kairna_kde::UiConfig &, const QString &) { called = true; });
         QTest::qWait(100);
         QElapsedTimer elapsed; elapsed.start(); delete disposed;
         QVERIFY(elapsed.elapsed() < 100);

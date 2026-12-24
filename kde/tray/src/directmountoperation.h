@@ -7,7 +7,7 @@
 #include <functional>
 class QDialog;
 class QThread;
-namespace dwarfsctl_tray {
+namespace kairna_tray {
 // Owns one non-cancellable executor call. Work runs off the GUI thread.
 // Finalize runs on the GUI thread before feedback and completion are exposed.
 class DirectMountOperation final : public QObject {

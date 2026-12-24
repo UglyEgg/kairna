@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Package the payload produced and tested by packaging/build-all.sh on Arch.
-pkgname=dwarfs-dolphin
+pkgname=kairna
 pkgver=1.5.0
 pkgrel=1
-pkgdesc='DwarFS Utility and native KDE Plasma/Dolphin image integration'
+pkgdesc='Kairna and native KDE Plasma/Dolphin image integration'
 arch=('x86_64')
-url='https://github.com/UglyEgg/dwarfsctl'
+url='https://github.com/UglyEgg/kairna'
 license=('GPL-3.0-or-later' 'MIT' 'BSL-1.0' 'Apache-2.0' 'CC0-1.0')
 depends=('qt6-base' 'qt6-svg' 'qt6-wayland' 'kio' 'ki18n' 'knotifications'
          'kstatusnotifieritem' 'kiconthemes' 'kcoreaddons' 'kjobwidgets'
@@ -13,10 +13,9 @@ depends=('qt6-base' 'qt6-svg' 'qt6-wayland' 'kio' 'ki18n' 'knotifications'
          'desktop-file-utils' 'dbus' 'openssl' 'libarchive' 'xxhash' 'zstd'
          'lz4' 'xz' 'brotli' 'flac' 'fmt' 'boost-libs' 'tomlplusplus')
 optdepends=('dolphin: file actions, Properties and image browsing')
-provides=("dwarfsctl=$pkgver")
-conflicts=('dwarfsctl')
+conflicts=('dwarfs-dolphin' 'dwarfsctl' 'dwarfsctl-integration')
 options=('!strip' '!debug')
-backup=('etc/dwarfs-dolphin/config.toml')
+backup=('etc/kairna/config.toml')
 package() {
-    cp -a "${DWARFSCTL_STAGE:?tested staging directory required}/." "$pkgdir/"
+    cp -a "${KAIRNA_STAGE:?tested staging directory required}/." "$pkgdir/"
 }

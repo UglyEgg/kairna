@@ -32,7 +32,7 @@ private Q_SLOTS:
         QCOMPARE(window->findChild<QProgressBar *>(QStringLiteral("buildSavingsBar"))->value(), 75);
         QVERIFY(window->isVisible());
         QCoreApplication::processEvents();
-        if (!qEnvironmentVariableIsEmpty("DWARFSCTL_TEST_SCREENSHOTS")) window->grab().save(qEnvironmentVariable("DWARFSCTL_TEST_SCREENSHOTS") + QStringLiteral("/build-summary.png"));
+        if (!qEnvironmentVariableIsEmpty("KAIRNA_TEST_SCREENSHOTS")) window->grab().save(qEnvironmentVariable("KAIRNA_TEST_SCREENSHOTS") + QStringLiteral("/build-summary.png"));
         QVERIFY(window->close());
     }
     void creationRequiresARegularOutputFile_data() {
@@ -66,13 +66,13 @@ private Q_SLOTS:
         auto *button = window->findChild<QPushButton *>(QStringLiteral("cancelBuild"));
         QVERIFY(button);
         QVERIFY(button->isEnabled());
-        if (!qEnvironmentVariableIsEmpty("DWARFSCTL_TEST_SCREENSHOTS")) {
+        if (!qEnvironmentVariableIsEmpty("KAIRNA_TEST_SCREENSHOTS")) {
             window->resize(480, window->sizeHint().height());
-            window->grab().save(qEnvironmentVariable("DWARFSCTL_TEST_SCREENSHOTS") + QStringLiteral("/build-cancel-ready.png"));
+            window->grab().save(qEnvironmentVariable("KAIRNA_TEST_SCREENSHOTS") + QStringLiteral("/build-cancel-ready.png"));
         }
         button->click();
-        if (!qEnvironmentVariableIsEmpty("DWARFSCTL_TEST_SCREENSHOTS"))
-            window->grab().save(qEnvironmentVariable("DWARFSCTL_TEST_SCREENSHOTS") + QStringLiteral("/build-cancelling.png"));
+        if (!qEnvironmentVariableIsEmpty("KAIRNA_TEST_SCREENSHOTS"))
+            window->grab().save(qEnvironmentVariable("KAIRNA_TEST_SCREENSHOTS") + QStringLiteral("/build-cancelling.png"));
         QCOMPARE(cancelled.count(), 1);
         QVERIFY(!button->isEnabled());
         QVERIFY(window->isVisible());
@@ -153,8 +153,8 @@ private Q_SLOTS:
         QSignalSpy requested(window, &BuildFeedback::createRequested);
         QVERIFY(!QFileInfo::exists(path));
         QCoreApplication::processEvents();
-        if (!qEnvironmentVariableIsEmpty("DWARFSCTL_TEST_SCREENSHOTS"))
-            window->grab().save(qEnvironmentVariable("DWARFSCTL_TEST_SCREENSHOTS") + QStringLiteral("/build-preview-measured.png"));
+        if (!qEnvironmentVariableIsEmpty("KAIRNA_TEST_SCREENSHOTS"))
+            window->grab().save(qEnvironmentVariable("KAIRNA_TEST_SCREENSHOTS") + QStringLiteral("/build-preview-measured.png"));
         create->click();
         QCOMPARE(requested.count(), 1);
         QCOMPARE(requested.at(0).at(0).toString(), candidate);

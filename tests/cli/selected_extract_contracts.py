@@ -40,7 +40,7 @@ def check_selected_extraction(root, run, mkdwarfs, cli, config, env):
         for path in paths:
             args += ["--path", path]
         details = run(*args)["details"]
-        assert not list(root.glob(".dwarfsctl-extract-*"))
+        assert not list(root.glob(".kairna-extract-*"))
         return dest, details
 
     def inventory(dest):
@@ -86,7 +86,7 @@ def check_selected_extraction(root, run, mkdwarfs, cli, config, env):
             args += ["--path", path]
         run(*args, ok=False)
         assert not dest.exists()
-        assert not list(root.glob(".dwarfsctl-extract-*"))
+        assert not list(root.glob(".kairna-extract-*"))
     run("extract", image, root / "mixed", "--path", "/a", "--arg", "--help", ok=False)
     existing = root / "selected-existing"
     existing.mkdir()
@@ -96,7 +96,7 @@ def check_selected_extraction(root, run, mkdwarfs, cli, config, env):
 
     # Deterministic protocol-boundary races verify atomic publication and unwind.
     fake = root / "selected-fake-reader"
-    fake_env = dict(env, DWARFSCTL_ENGINE=str(fake))
+    fake_env = dict(env, KAIRNA_ENGINE=str(fake))
     raced = root / "selected-raced"
     fake.write_text(f"#!{sys.executable}\nimport sys\nfrom pathlib import Path\n"
                     f"Path({str(raced)!r}).mkdir()\n"
@@ -106,13 +106,13 @@ def check_selected_extraction(root, run, mkdwarfs, cli, config, env):
     run("extract", image, raced, "--path", "/a", ok=False, custom_env=fake_env)
     assert (raced / "keep").read_bytes() == b"concurrent"
     assert not (raced / "partial").exists()
-    assert not list(root.glob(".dwarfsctl-extract-*"))
+    assert not list(root.glob(".kairna-extract-*"))
     failed = root / "selected-failed"
     fake.write_text(f"#!{sys.executable}\nimport sys\nfrom pathlib import Path\n"
                     "Path(sys.argv[3], 'partial').write_bytes(b'partial')\nsys.exit(9)\n")
     run("extract", image, failed, "--path", "/a", ok=False, custom_env=fake_env)
     assert not failed.exists()
-    assert not list(root.glob(".dwarfsctl-extract-*"))
+    assert not list(root.glob(".kairna-extract-*"))
     ready = root / "selected-ready"
     cancelled = root / "selected-cancelled"
     fake.write_text(f"#!{sys.executable}\nimport sys, time\nfrom pathlib import Path\n"
@@ -135,4 +135,4 @@ def check_selected_extraction(root, run, mkdwarfs, cli, config, env):
             child.kill()
             child.communicate()
     assert not cancelled.exists()
-    assert not list(root.glob(".dwarfsctl-extract-*"))
+    assert not list(root.glob(".kairna-extract-*"))

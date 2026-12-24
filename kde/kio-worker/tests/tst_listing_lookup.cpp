@@ -7,7 +7,7 @@
 // Local fake backends record actual invocations, so these tests need no image
 // tools or installed desktop services.
 
-#include "dwarfsctl_ls.h"
+#include "kairna_ls.h"
 
 #include <QFile>
 #include <QSaveFile>
@@ -41,7 +41,7 @@ printf '{"ok":true,"command":"ls","image":"/tmp/fixture.dwarfs","details":{"entr
 )SH")
         .replace(QStringLiteral("LOG_PATH"), logPath);
 
-    const QString path = dir.filePath(QStringLiteral("dwarfsctl"));
+    const QString path = dir.filePath(QStringLiteral("kairna"));
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         return {};
@@ -79,22 +79,22 @@ QString lastCall(const QString &logPath)
     return {};
 }
 
-/// Scope guard: set DWARFSCTL_BIN for the duration, restore it afterwards.
+/// Scope guard: set KAIRNA_BIN for the duration, restore it afterwards.
 class BackendEnv
 {
 public:
     explicit BackendEnv(const QString &program)
-        : m_previous(qgetenv("DWARFSCTL_BIN"))
+        : m_previous(qgetenv("KAIRNA_BIN"))
     {
-        qputenv("DWARFSCTL_BIN", program.toUtf8());
+        qputenv("KAIRNA_BIN", program.toUtf8());
     }
 
     ~BackendEnv()
     {
         if (m_previous.isEmpty()) {
-            qunsetenv("DWARFSCTL_BIN");
+            qunsetenv("KAIRNA_BIN");
         } else {
-            qputenv("DWARFSCTL_BIN", m_previous);
+            qputenv("KAIRNA_BIN", m_previous);
         }
     }
 
@@ -111,7 +111,7 @@ QString changingBackend(QTemporaryDir &dir)
 import json,os,sys
 from pathlib import Path
 p=Path(sys.argv[-1]);data=p.read_bytes()
-if os.environ.get('DWARFSCTL_TEST_CHANGE_IMAGE')=='1' and data==b'A':
+if os.environ.get('KAIRNA_TEST_CHANGE_IMAGE')=='1' and data==b'A':
  s=p.stat();temp=p.with_name(p.name+'.replacement');temp.write_bytes(b'B');os.utime(temp,ns=(s.st_atime_ns,s.st_mtime_ns));os.replace(temp,p)
 name='old.txt' if data==b'A' else 'new.txt'
 print(json.dumps(dict(ok=True,details=dict(entries=[dict(name='',path='/',is_dir=True,size=None,mode=16877),dict(name=name,path='/'+name,is_dir=False,size=1,mode=33188)]))))
@@ -151,12 +151,12 @@ private Q_SLOTS:
         const auto backend = changingBackend(root); QVERIFY(!backend.isEmpty()); BackendEnv env(backend);
         const auto image = root.filePath(QStringLiteral("image.dwarfs"));
         QFile file(image); QVERIFY(file.open(QIODevice::WriteOnly)); file.write("A"); file.close();
-        const auto old = qgetenv("DWARFSCTL_TEST_CHANGE_IMAGE");
-        const auto restore = qScopeGuard([old] { if (old.isNull()) qunsetenv("DWARFSCTL_TEST_CHANGE_IMAGE"); else qputenv("DWARFSCTL_TEST_CHANGE_IMAGE", old); });
-        qputenv("DWARFSCTL_TEST_CHANGE_IMAGE", "1");
+        const auto old = qgetenv("KAIRNA_TEST_CHANGE_IMAGE");
+        const auto restore = qScopeGuard([old] { if (old.isNull()) qunsetenv("KAIRNA_TEST_CHANGE_IMAGE"); else qputenv("KAIRNA_TEST_CHANGE_IMAGE", old); });
+        qputenv("KAIRNA_TEST_CHANGE_IMAGE", "1");
         const auto changed = listImage(image);
         QVERIFY(!changed.ok); QCOMPARE(changed.errorKind, QStringLiteral("SourceChanged"));
-        qunsetenv("DWARFSCTL_TEST_CHANGE_IMAGE");
+        qunsetenv("KAIRNA_TEST_CHANGE_IMAGE");
         const auto current = listImage(image); QVERIFY(current.ok);
         QVERIFY(entryAt(current.entries, QStringLiteral("/new.txt")));
         QVERIFY(!entryAt(current.entries, QStringLiteral("/old.txt")));
@@ -356,7 +356,7 @@ printf '{"ok":false,"command":"ls","image":"/tmp/broken.dwarfs","details":null,"
 exit 4
 )SH")
                                    .replace(QStringLiteral("LOG_PATH"), log);
-        const QString backend = dir.filePath(QStringLiteral("dwarfsctl"));
+        const QString backend = dir.filePath(QStringLiteral("kairna"));
         QFile f(backend);
         QVERIFY(f.open(QIODevice::WriteOnly));
         f.write(script.toUtf8());

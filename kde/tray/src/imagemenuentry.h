@@ -6,7 +6,7 @@
 #include <KLocalizedString>
 #include "imagelabel.h"
 
-namespace dwarfsctl_tray {
+namespace kairna_tray {
 enum class ImageMenuAction { Mount, OpenMountedFolder, LocateInUtility };
 struct ImageMenuEntry {
     QString label;
@@ -20,7 +20,7 @@ inline QString imageMenuLabel(const QString &image, const QStringList &peers)
     QString name = info.completeBaseName();
     if (name.isEmpty()) name = info.fileName();
     if (name.isEmpty()) name = image;
-    const auto hint = dwarfsctl_kde::imageParentHint(image, peers);
+    const auto hint = kairna_kde::imageParentHint(image, peers);
     if (!hint.isEmpty()) return i18n("%1 — %2", name, hint);
     return name;
 }

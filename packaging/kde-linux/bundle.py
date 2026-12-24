@@ -17,12 +17,12 @@ import manager
 def pack(payload, output, key, revision, signing_home=None, *, version):
     manager.require(isinstance(version,str) and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?",version), "An explicit application version is required")
     manager.require(not output.exists(), 'Output bundle already exists')
-    target = manager.release(payload / 'usr/lib/extension-release.d/extension-release.dwarfsctl-companion')
+    target = manager.release(payload / 'usr/lib/extension-release.d/extension-release.kairna-companion')
     target = {k: target[k] for k in ('ID', 'VERSION_ID', 'ARCHITECTURE')}
     entries = {}
     for p in sorted((payload / 'usr').rglob('*')):
         relative = p.relative_to(payload).as_posix()
-        if relative in {'usr/share/dwarfsctl/companion-prototype.json','usr/share/dwarfsctl/companion-staging.json'}:
+        if relative in {'usr/share/kairna/companion-prototype.json','usr/share/kairna/companion-staging.json'}:
             continue
         if p.is_symlink():
             entries[relative] = ({'type': 'symlink', 'target': p.readlink().as_posix(), 'mode': 0o777}, None)
@@ -32,7 +32,7 @@ def pack(payload, output, key, revision, signing_home=None, *, version):
             entries[relative] = ({'type': 'file', 'size': len(data), 'sha256': manager.digest(data), 'mode': mode}, data)
     info = (json.dumps({'version': version, 'revision': revision, 'target': target},
                        sort_keys=True, indent=2) + '\n').encode()
-    entries['usr/share/dwarfsctl/companion-release.json'] = (
+    entries['usr/share/kairna/companion-release.json'] = (
         {'type': 'file', 'size': len(info), 'sha256': manager.digest(info), 'mode': 0o644}, info)
     raw = io.BytesIO()
     with gzip.GzipFile(fileobj=raw, mode='wb', mtime=0) as gz:

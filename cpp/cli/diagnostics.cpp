@@ -14,8 +14,8 @@ J queryMountAgent(QString const &method, QList<QVariant> const &args,
     throw Error(3, "session D-Bus is unavailable",
                 {{"reason", "authority_unavailable"}, {"outcome", "not_dispatched"}});
   auto msg = QDBusMessage::createMethodCall(
-      "org.quest.entropy.dwarfsctl.Tray", "/org/quest/entropy/dwarfsctl/Mounts",
-      "org.quest.entropy.dwarfsctl.Mounts1", method);
+      "quest.entropy.kairna.Tray", "/quest/entropy/kairna/Mounts",
+      "quest.entropy.kairna.Mounts1", method);
   msg.setArguments(args);
   const auto reply = bus.call(msg, QDBus::Block, timeoutMs);
   if (reply.type() == QDBusMessage::ErrorMessage) {
@@ -49,7 +49,7 @@ J mount_command(Input const &in) {
         str(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation));
     if (run.empty())
       run = "/run/user/" + std::to_string(getuid());
-    return {{"path", run + "/dwarfsctl/mounts.json"}};
+    return {{"path", run + "/kairna/mounts.json"}};
   }
   // Recovery selectors must reach the authority even when their filesystem
   // cannot answer metadata requests. Physical alias resolution belongs there.

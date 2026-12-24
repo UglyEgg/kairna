@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<title>Kairna</title>
+<defs>
+<linearGradient id="summit" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffde33" offset="0"/><stop stop-color="#ffac00" offset="1"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffb207" offset="0"/><stop stop-color="#d77c00" offset="1"/></linearGradient>
+<linearGradient id="ridge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2cf9ef" offset="0"/><stop stop-color="#00c3c8" offset="1"/></linearGradient>
+<linearGradient id="teal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0abebe" offset="0"/><stop stop-color="#008390" offset="1"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#00d6d9" offset="0"/><stop stop-color="#00939c" offset="1"/></linearGradient>
+<linearGradient id="stone" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#447aff" offset="0"/><stop stop-color="#213eb4" offset="1"/></linearGradient>
+<linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1c3e9e" offset="0"/><stop stop-color="#0a2365" offset="1"/></linearGradient>
+<linearGradient id="indigo" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3153c9" offset="0"/><stop stop-color="#102979" offset="1"/></linearGradient></defs>
+<path fill="url(#summit)" d="M33 46Q32 46.4 32.6 45L43 27Q44 25 46 23L67 6Q68 5 69 6L89 26Q90.5 27.5 88.5 28Z"/>
+<path fill="#f79d00" d="M68 5.6Q68.5 5.5 69 6L89 26Q90.5 27.5 88.5 28L63 27Z"/>
+<path fill="url(#sun)" d="M33 46 63 26 89 27.7Z"/>
+<path fill="url(#ridge)" d="M16 74Q15 73 16 71L32 50Q33 49 35 48.5L88 31Q89 30.6 90 32L99 45Q100 46 99.5 48L97 66Q96.8 68 95 68L24 82Q22.5 82.3 21.5 81Z"/>
+<path fill="url(#teal)" d="M22.5 82 73 56 96 67.7 24 82Q23 82.2 22.5 82Z"/>
+<path fill="url(#sea)" d="M89 31 99 45Q100 46 99.5 48L97 66Q96.8 68 95 68L73 56Z"/>
+<path fill="url(#stone)" d="M5 111Q4 110 5 108L16 89Q17 87 19 86.6L101 70Q104 69.3 105 72L123 108Q124 110 122.5 111.5L114 120Q112 122 109 122H16Q13 122 11.5 120Z"/>
+<path fill="url(#navy)" d="M24 122 92 94 123 110.5 114 120Q112 122 109 122Z"/>
+<path fill="url(#indigo)" d="M103.5 70Q104.5 70 105 72L123 108Q124 110 123 111L92 94Z"/>
+<path d="M91 112 102.5 107.5" fill="none" stroke="#91fcff" stroke-width="3.8" stroke-linecap="round"/>
+</svg>

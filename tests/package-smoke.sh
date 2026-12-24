@@ -7,47 +7,47 @@ test_home=$(mktemp -d)
 # Removing the disposable container cleans any remaining temporary state.
 trap 'rm -rf "$test_home" 2>/dev/null || true' EXIT
 export HOME="$test_home" XDG_CONFIG_HOME="$test_home/config" XDG_CACHE_HOME="$test_home/cache" XDG_DATA_HOME="$test_home/data" XDG_RUNTIME_DIR="$test_home/run"
-unset DWARFSCTL_ENGINE DWARFSCTL_BIN
+unset KAIRNA_ENGINE KAIRNA_BIN
 mkdir -m700 "$XDG_RUNTIME_DIR"
 if command -v rpm >/dev/null 2>&1; then
-  /usr/bin/rpm -V dwarfs-dolphin
+  /usr/bin/rpm -V kairna
 fi
-for executable in /usr/bin/dwarfsctl /usr/libexec/dwarfsctl-engine /usr/bin/dwarfsctl-tray /usr/bin/dwarfsctl-manager /usr/bin/dwarfsctl-thumbnailer /usr/bin/dwarfsctl-open; do
+for executable in /usr/bin/kairna /usr/libexec/kairna-engine /usr/bin/kairna-tray /usr/bin/kairna-manager /usr/bin/kairna-thumbnailer /usr/bin/kairna-open; do
   test -x "$executable"
   if ldd "$executable" | grep 'not found'; then exit 1; fi
 done
 for tool in dwarfs mkdwarfs dwarfsck dwarfsextract; do
   if command -v "$tool"; then echo 'Unexpected external DwarFS tool' >&2; exit 1; fi
 done
-/usr/bin/dwarfsctl --version
+/usr/bin/kairna --version
 mkdir "$test_home/src"
 printf 'package installation test\n' > "$test_home/src/example.txt"
-/usr/bin/dwarfsctl build "$test_home/src" --output "$test_home/test.dwarfs" --mkdwarfs-arg=--compress-level=1
+/usr/bin/kairna build "$test_home/src" --output "$test_home/test.dwarfs" --mkdwarfs-arg=--compress-level=1
 mime_type=$(gio info --attributes=standard::content-type "$test_home/test.dwarfs" | sed -n 's/^[[:space:]]*standard::content-type: //p')
 test "$mime_type" = "application/x-dwarfs"
-/usr/bin/dwarfsctl fsck "$test_home/test.dwarfs"
-/usr/bin/dwarfsctl ls "$test_home/test.dwarfs"
-/usr/bin/dwarfsctl usage "$test_home/test.dwarfs"
-/usr/bin/dwarfsctl cat "$test_home/test.dwarfs" /example.txt "$test_home/copy.txt"
+/usr/bin/kairna fsck "$test_home/test.dwarfs"
+/usr/bin/kairna ls "$test_home/test.dwarfs"
+/usr/bin/kairna usage "$test_home/test.dwarfs"
+/usr/bin/kairna cat "$test_home/test.dwarfs" /example.txt "$test_home/copy.txt"
 test "$(sha256sum < "$test_home/src/example.txt")" = "$(sha256sum < "$test_home/copy.txt")"
-/usr/bin/dwarfsctl extract "$test_home/test.dwarfs" "$test_home/extracted"
+/usr/bin/kairna extract "$test_home/test.dwarfs" "$test_home/extracted"
 test "$(sha256sum < "$test_home/src/example.txt")" = "$(sha256sum < "$test_home/extracted/example.txt")"
-/usr/bin/dwarfsctl checksum export "$test_home/test.dwarfs" --algo sha256 --output "$test_home/checksums"
-/usr/bin/dwarfsctl checksum verify "$test_home/test.dwarfs" --algo sha256 --input "$test_home/checksums" --dir "$test_home/extracted"
-test -f /usr/share/applications/dwarfsctl-open.desktop
-test -f /usr/share/applications/org.quest.entropy.dwarfsctl.Manager.desktop
-desktop-file-validate /usr/share/applications/org.quest.entropy.dwarfsctl.Manager.desktop
-grep -qx 'Exec=dwarfsctl-manager %F' /usr/share/applications/org.quest.entropy.dwarfsctl.Manager.desktop
+/usr/bin/kairna checksum export "$test_home/test.dwarfs" --algo sha256 --output "$test_home/checksums"
+/usr/bin/kairna checksum verify "$test_home/test.dwarfs" --algo sha256 --input "$test_home/checksums" --dir "$test_home/extracted"
+test -f /usr/share/applications/kairna-open.desktop
+test -f /usr/share/applications/quest.entropy.kairna.Manager.desktop
+desktop-file-validate /usr/share/applications/quest.entropy.kairna.Manager.desktop
+grep -qx 'Exec=kairna-manager %F' /usr/share/applications/quest.entropy.kairna.Manager.desktop
 python3 - <<'APPSTREAM'
 from xml.etree import ElementTree
 
-desktop_id = "org.quest.entropy.dwarfsctl.Manager"
+desktop_id = "quest.entropy.kairna.Manager"
 metadata = ElementTree.parse(f"/usr/share/metainfo/{desktop_id}.metainfo.xml").getroot()
 assert metadata.get("type") == "desktop-application"
 assert metadata.findtext("id") == desktop_id
 assert metadata.findtext("launchable[@type='desktop-id']") == f"{desktop_id}.desktop"
 APPSTREAM
-QT_QPA_PLATFORM=offscreen /usr/bin/dwarfsctl-manager --version
+QT_QPA_PLATFORM=offscreen /usr/bin/kairna-manager --version
 properties_plugin=$(find /usr/lib /usr/lib64 -type f \
   -path '*/qt6/plugins/kf6/propertiesdialog/dwarfspropertiesplugin.so' \
   -print -quit 2>/dev/null)
@@ -58,12 +58,12 @@ if find /usr/lib /usr/lib64 -type f \
   echo 'DwarFS Properties plugin installed in obsolete KF6 namespace' >&2
   exit 1
 fi
-test -f /usr/share/icons/hicolor/scalable/mimetypes/dwarfsctlimage.svg
+test -f /usr/share/icons/hicolor/scalable/mimetypes/application-x-dwarfs.svg
 for size in 16 22 24 32 48 64 128; do
-  test -f "/usr/share/icons/hicolor/${size}x${size}/mimetypes/dwarfsctlimage.svg"
+  test -f "/usr/share/icons/hicolor/${size}x${size}/mimetypes/application-x-dwarfs.svg"
 done
 grep -q 'application/x-dwarfs' /usr/share/mime/globs2
-grep -q 'dwarfsctlimage' /usr/share/mime/icons
+grep -q 'application-x-dwarfs' /usr/share/mime/icons
 mkdir -p "$XDG_DATA_HOME/icons/GenericFirst/32x32/mimetypes" "$XDG_CONFIG_HOME"
 cat > "$XDG_DATA_HOME/icons/GenericFirst/index.theme" <<'EOF'
 [Icon Theme]
@@ -83,25 +83,25 @@ cat > "$XDG_DATA_HOME/icons/GenericFirst/32x32/mimetypes/application-x-generic.s
 EOF
 printf '[Icons]\nTheme=GenericFirst\n' > "$XDG_CONFIG_HOME/kdeglobals"
 command -v kiconfinder6 >/dev/null
-resolved_mime_icon=$(QT_QPA_PLATFORM=offscreen kiconfinder6 dwarfsctlimage)
+resolved_mime_icon=$(QT_QPA_PLATFORM=offscreen kiconfinder6 application-x-dwarfs)
 case "$resolved_mime_icon" in
-  /usr/share/icons/hicolor/*/mimetypes/dwarfsctlimage.svg) ;;
+  /usr/share/icons/hicolor/*/mimetypes/application-x-dwarfs.svg) ;;
   *) echo "Unexpected DwarFS MIME icon: $resolved_mime_icon" >&2; exit 1 ;;
 esac
-test -f /usr/share/icons/hicolor/scalable/apps/dwarfsctl.svg
-grep -qx 'Icon=dwarfsctl' /usr/share/applications/dwarfsctl-tray.desktop
-test -f /usr/share/dbus-1/services/org.quest.entropy.dwarfsctl.Tray.service
-test -f /usr/share/dwarfsctl/sources/dwarfs-0.15.10.tar.xz
+test -f /usr/share/icons/hicolor/scalable/apps/kairna.svg
+grep -qx 'Icon=kairna' /usr/share/applications/kairna-tray.desktop
+test -f /usr/share/dbus-1/services/quest.entropy.kairna.Tray.service
+test -f /usr/share/kairna/sources/dwarfs-0.15.10.tar.xz
 for notice in CC0-1.0.txt MIT.txt THIRD_PARTY_NOTICES.md; do
-  test -s "/usr/share/licenses/dwarfsctl/$notice"
+  test -s "/usr/share/licenses/kairna/$notice"
 done
 . /etc/os-release
 case "$ID" in
   debian|ubuntu|neon)
-    grep -q 'https://github.com/mhx/dwarfs/releases/tag/v0.15.10' /usr/share/doc/dwarfs-dolphin/copyright
+    grep -q 'https://github.com/mhx/dwarfs/releases/tag/v0.15.10' /usr/share/doc/kairna/copyright
     ;;
 esac
-QT_QPA_PLATFORM=offscreen /usr/bin/dwarfsctl-thumbnailer "$test_home/test.dwarfs" "$test_home/thumbnail.png" 128
+QT_QPA_PLATFORM=offscreen /usr/bin/kairna-thumbnailer "$test_home/test.dwarfs" "$test_home/thumbnail.png" 128
 test -s "$test_home/thumbnail.png"
 # A freshly activated authority may still be reconciling its registry. Busy is
 # a pre-admission response; retry only that explicit result on the same bus.
@@ -116,7 +116,7 @@ while True:
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         sys.exit("Mount service did not become ready")
-    result = subprocess.run(["/usr/bin/dwarfsctl", "mount", "list"],
+    result = subprocess.run(["/usr/bin/kairna", "mount", "list"],
                             capture_output=True, text=True, timeout=remaining)
     sys.stdout.write(result.stdout)
     sys.stderr.write(result.stderr)

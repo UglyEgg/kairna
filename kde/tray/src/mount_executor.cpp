@@ -32,7 +32,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-using namespace dwarfsctl_tray;
+using namespace kairna_tray;
 
 namespace {
 
@@ -147,7 +147,7 @@ MountObservation checkedObservation(const QString &point)
 /// invited exactly that mistake.
 RegistryPaths registryPaths()
 {
-    const auto dir = xdgRuntimeDir() + QStringLiteral("/dwarfsctl");
+    const auto dir = xdgRuntimeDir() + QStringLiteral("/kairna");
     return {dir, dir + QStringLiteral("/mounts.json"), dir + QStringLiteral("/mounts.lock")};
 }
 
@@ -457,7 +457,7 @@ QJsonArray usableRegistryMounts(bool removeDirectories, bool &cleaned,
         if (!QDir().mkpath(directory)) throw RegistryError(QStringLiteral("The mount operation lock directory could not be created."));
         const auto key = QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex();
         const auto path = QDir(directory).filePath(QString::fromLatin1(key) + QStringLiteral(".lock"));
-        dwarfsctl::OperationFileLock authority;
+        kairna::OperationFileLock authority;
         const int error = authority.acquire(QFile::encodeName(path).constData());
         if (error == EWOULDBLOCK) throw RegistryError(QStringLiteral("Another operation is using this image. Refresh the mount state when it finishes."));
         if (error) throw RegistryError(QStringLiteral("The image operation lock could not be opened (%1).").arg(error));
@@ -603,7 +603,7 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
     }
     QDir().mkpath(ident.mountRoot);
     QDir().mkpath(ident.lockDir);
-    dwarfsctl::OperationFileLock lock;
+    kairna::OperationFileLock lock;
     const int lockError = lock.acquire(QFile::encodeName(ident.lockPath).constData(), std::chrono::seconds(5));
     if (lockError == EWOULDBLOCK)
         return QJsonDocument(errEnvelope(QStringLiteral("mount"), imagePath, 1,
@@ -660,7 +660,7 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
                 QStringLiteral("MountStateError"), QStringLiteral("The volume or its source changed. Check the mount state before trying again.")))
                 .toJson(QJsonDocument::Indented);
         }
-        (void)dwarfsctl_kde::rememberImage(ident.canonicalImage, [](const QString &path) {
+        (void)kairna_kde::rememberImage(ident.canonicalImage, [](const QString &path) {
             const auto canonical = boundedCanonicalFilePath(path);
             return canonical.isEmpty() ? QDir::cleanPath(QFileInfo(path).absoluteFilePath()) : canonical;
         });
@@ -669,13 +669,13 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
                 {QStringLiteral("mount_health"), mountLivenessName(health)}})).toJson(QJsonDocument::Indented);
     }
 
-    const auto engineOverride = qEnvironmentVariable("DWARFSCTL_ENGINE");
+    const auto engineOverride = qEnvironmentVariable("KAIRNA_ENGINE");
     const QString engine = engineOverride.isEmpty()
-        ? QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../libexec/dwarfsctl-engine"))
+        ? QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../libexec/kairna-engine"))
         : QFileInfo(engineOverride).absoluteFilePath();
     if (!QFileInfo(engine).isExecutable()) {
         return QJsonDocument(errEnvelope(QStringLiteral("mount"), imagePath, 3,
-            QStringLiteral("DependencyMissing"), i18n("The bundled DwarFS engine could not be started. Reinstall DwarFSctl, then try again.")))
+            QStringLiteral("DependencyMissing"), i18n("The bundled DwarFS engine could not be started. Reinstall Kairna, then try again.")))
             .toJson(QJsonDocument::Indented);
     }
 
@@ -711,10 +711,10 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
         struct stat fuse {};
         const bool fuseMissing = completedNormally && ::stat("/dev/fuse", &fuse) != 0 && errno == ENOENT;
         const QString message = fuseMissing
-            ? i18n("This system does not provide FUSE for mounting. You can still browse or extract the image in DwarFS Utility.")
+            ? i18n("This system does not provide FUSE for mounting. You can still browse or extract the image in Kairna.")
             : completedNormally
-                ? i18n("The image could not be mounted. You can still browse or extract it in DwarFS Utility. See Details for the system error.")
-                : i18n("The mount result could not be confirmed. Check DwarFS Volumes in the system tray before trying again.");
+                ? i18n("The image could not be mounted. You can still browse or extract it in Kairna. See Details for the system error.")
+                : i18n("The mount result could not be confirmed. Check Kairna Volumes in the system tray before trying again.");
         auto response = errEnvelope(QStringLiteral("mount"), imagePath, 1, QStringLiteral("MountState"), message);
         QJsonObject details{{QStringLiteral("program"), engine},
             {QStringLiteral("args"), QJsonArray::fromStringList(args)}, {QStringLiteral("exit_code"), code},
@@ -754,7 +754,7 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
         return QJsonDocument(errEnvelope(QStringLiteral("mount"), imagePath, 6, QStringLiteral("MountStateError"),
             QStringLiteral("The mounted volume is no longer available."))).toJson(QJsonDocument::Indented);
     }
-    (void)dwarfsctl_kde::rememberImage(ident.canonicalImage, [](const QString &path) {
+    (void)kairna_kde::rememberImage(ident.canonicalImage, [](const QString &path) {
             const auto canonical = boundedCanonicalFilePath(path);
             return canonical.isEmpty() ? QDir::cleanPath(QFileInfo(path).absoluteFilePath()) : canonical;
         });
@@ -799,7 +799,7 @@ static QByteArray doUnmountInternal(const QString& command, const QString& image
     if (!QDir().mkpath(lockDirectory)) throw RegistryError(QStringLiteral("The mount operation lock directory could not be created."));
     const auto hash = QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256).toHex();
     const auto path = QDir(lockDirectory).filePath(QString::fromLatin1(hash) + QStringLiteral(".lock"));
-    dwarfsctl::OperationFileLock operationLock;
+    kairna::OperationFileLock operationLock;
     const int lockError = operationLock.acquire(QFile::encodeName(path).constData(), std::chrono::seconds(5));
     if (lockError == EWOULDBLOCK)
         return QJsonDocument(errEnvelope(command, imagePath, 1, QStringLiteral("Busy"),

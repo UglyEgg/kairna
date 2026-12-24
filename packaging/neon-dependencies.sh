@@ -39,6 +39,6 @@ if ! pkg-config --atleast-version=10.0 fmt; then
         -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DFMT_DOC=OFF -DFMT_TEST=OFF
     cmake --build "$work/build" --parallel "${JOBS:-2}"
     cmake --install "$work/build"
-    install -Dm644 "$archive" "/usr/local/share/dwarfsctl-neon/sources/fmt-$fmt_version.tar.gz"
-    install -Dm644 "$work/fmt-$fmt_version/LICENSE" /usr/local/share/dwarfsctl-neon/licenses/fmt/LICENSE
+    install -Dm644 "$archive" "/usr/local/share/kairna-neon/sources/fmt-$fmt_version.tar.gz"
+    install -Dm644 "$work/fmt-$fmt_version/LICENSE" /usr/local/share/kairna-neon/licenses/fmt/LICENSE
 fi

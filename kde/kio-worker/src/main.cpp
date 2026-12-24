@@ -14,14 +14,14 @@
 class KIOPluginForMetaData : public QObject
 {
     Q_OBJECT
-    Q_PLUGIN_METADATA(IID "org.kde.kio.worker.dwarfs" FILE DWARFSCTL_KIO_JSON)
+    Q_PLUGIN_METADATA(IID "org.kde.kio.worker.dwarfs" FILE KAIRNA_KIO_JSON)
 };
 
 extern "C" Q_DECL_EXPORT int kdemain(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("kio_dwarfs"));
-    KLocalizedString::setApplicationDomain("dwarfsctl");
+    KLocalizedString::setApplicationDomain("kairna");
 
     if (argc != 4) {
         return -1;

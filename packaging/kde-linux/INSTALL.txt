@@ -1,9 +1,9 @@
 SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 SPDX-License-Identifier: GPL-3.0-or-later
 
-DwarFSctl 1.5.0 — KDE Linux native integration preview
+Kairna 1.5.0 — KDE Linux native integration preview
 
-This archive contains DwarFS Utility, the Plasma tray, mounting and Dolphin
+This archive contains Kairna, the Plasma tray, mounting and Dolphin
 integration. A separate Flatpak or AppImage is optional, not required.
 It is for KDE Linux testing x86-64, not KDE neon, Debian, Ubuntu or Fedora.
 
@@ -25,26 +25,26 @@ matching native companion is available. Do not downgrade your OS to try this.
 VERIFY BEFORE EXTRACTING OR RUNNING ANYTHING
 
 Get the archive, its .asc signature, SHA256SUMS and SHA256SUMS.asc from the
-same DwarFSctl GitHub release. Use the existing independently authenticated
-DwarFSctl release certificate. Its full primary fingerprint is:
+same Kairna GitHub release. Use the existing independently authenticated
+Kairna release certificate. Its full primary fingerprint is:
     60C38F37374C2B51BE7CA8CC698CE0575AED79AA
 
 A certificate included in a download cannot authenticate itself. Confirm the
 fingerprint against the project website and repository, or a certificate you
 already trust. An isolated verification keyring avoids modifying your usual one:
-    mkdir -m 700 dwarfsctl-verification
-    gpg --homedir ./dwarfsctl-verification --import RELEASE_SIGNING_KEY.asc
-    gpg --homedir ./dwarfsctl-verification --fingerprint
-    gpg --homedir ./dwarfsctl-verification --verify SHA256SUMS.asc SHA256SUMS
-    gpg --homedir ./dwarfsctl-verification --verify \
-      dwarfsctl-kde-linux-1.5.0-x86_64.tar.gz.asc \
-      dwarfsctl-kde-linux-1.5.0-x86_64.tar.gz
+    mkdir -m 700 kairna-verification
+    gpg --homedir ./kairna-verification --import RELEASE_SIGNING_KEY.asc
+    gpg --homedir ./kairna-verification --fingerprint
+    gpg --homedir ./kairna-verification --verify SHA256SUMS.asc SHA256SUMS
+    gpg --homedir ./kairna-verification --verify \
+      kairna-kde-linux-1.5.0-x86_64.tar.gz.asc \
+      kairna-kde-linux-1.5.0-x86_64.tar.gz
     sha256sum --check --ignore-missing SHA256SUMS
 
 Require a valid signature from the fingerprint above, and an OK checksum for
 this archive. Stop on any error. Only then extract it and enter its directory:
-    tar -xzf dwarfsctl-kde-linux-1.5.0-x86_64.tar.gz
-    cd dwarfsctl-kde-linux-1.5.0
+    tar -xzf kairna-kde-linux-1.5.0-x86_64.tar.gz
+    cd kairna-kde-linux-1.5.0
     python3 -I installer/trust.py check --source installer
 
 INSTALL
@@ -57,7 +57,7 @@ From that directory, as your normal user:
 
 KDE asks for administrator approval. Restart the computer when convenient to
 activate the native extension. The installer does not restart it for you.
-After login, open an image in Dolphin or launch DwarFS Utility. Mounting should
+After login, open an image in Dolphin or launch Kairna. Mounting should
 add the image to Places. Image contents remain read-only.
 
 The bundled image payloads have permanent detached release signatures; first
@@ -68,13 +68,13 @@ staging through the current signed catalog below.
 UPDATES
 
 The normal-user downloader uses this direct HTTPS origin:
-    https://dwfs.entropy.quest/updates/kde-linux/testing/x86-64/
+    https://kairna.entropy.quest/updates/kde-linux/testing/x86-64/
 
 Choose a new download directory for each attempt:
-    python3 -I /var/lib/dwarfsctl-companion/control/updates.py \
-      --base-url https://dwfs.entropy.quest/updates/kde-linux/testing/x86-64/ \
-      --output "$HOME/dwarfsctl-update-1.5.0"
-    sh installer/install.sh update "$HOME/dwarfsctl-update-1.5.0"
+    python3 -I /var/lib/kairna-companion/control/updates.py \
+      --base-url https://kairna.entropy.quest/updates/kde-linux/testing/x86-64/ \
+      --output "$HOME/kairna-update-1.5.0"
+    sh installer/install.sh update "$HOME/kairna-update-1.5.0"
 
 Administrator approval stages the authenticated matching-image payload.
 Restart when convenient to activate a changed payload. Staging does not replace
@@ -89,7 +89,7 @@ selection is not invalidated by catalog expiry.
 KDE Linux's normal OS updater remains independent. A new OS image without a
 matching qualified companion may temporarily pause native integration while
 the OS continues to start normally. This preview does not promise a build for
-every daily OS image. Consult https://dwfs.entropy.quest/kde-linux/ for supported
+every daily OS image. Consult https://kairna.entropy.quest/kde-linux/ for supported
 images and the optional coordinated staging/rollback workflow.
 
 COMPANION RETENTION

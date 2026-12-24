@@ -5,7 +5,7 @@
 
 #include <QString>
 
-#include "dwarfsctljson.h"
+#include "kairnajson.h"
 
 namespace dwarfsplugin {
 
@@ -13,14 +13,14 @@ namespace dwarfsplugin {
 ///
 /// Single owner for the "turn a tool payload into one summary line" rule used
 /// by the checksum and integrity dialogs. The split is on '\n' only: both
-/// dwarfsctl and dwarfsck emit LF on every platform this ships on, and a stray
+/// kairna and dwarfsck emit LF on every platform this ships on, and a stray
 /// '\r' is removed by the trim.
 QString firstNonEmptyLine(const QString &s);
 
 /// The first meaningful line of a tool's output from an envelope.
 ///
 /// Preferred schema: `details.tool.{stderr|stdout}`. Falls back to the raw io
-/// that DwarfsctlJob attaches under `details._stderr`/`details._stdout` when a
+/// that KairnaJob attaches under `details._stderr`/`details._stdout` when a
 /// command has no tool payload. stderr wins over stdout because it carries the
 /// failure text when a command fails.
 QString firstLineFromToolPayload(const Envelope &env);

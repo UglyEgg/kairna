@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 
-stage = Path(sys.argv[1]) / "usr/share/licenses/dwarfsctl/headers"
+stage = Path(sys.argv[1]) / "usr/share/licenses/kairna/headers"
 packages = {
     "tomlplusplus": ("/usr/share/doc/libtomlplusplus-dev/copyright", "/usr/share/licenses/tomlplusplus-devel/*", "/usr/share/licenses/tomlplusplus/*"),
     "boost": ("/usr/share/doc/libboost*-dev/copyright", "/usr/share/licenses/boost-devel/*", "/usr/share/licenses/boost/*", "/usr/share/licenses/spdx/BSL-1.0.txt"),

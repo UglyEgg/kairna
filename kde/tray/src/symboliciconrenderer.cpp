@@ -6,7 +6,7 @@
 #include <QPainter>
 #include <QSvgRenderer>
 
-namespace dwarfsctl_tray {
+namespace kairna_tray {
 
 QImage renderSymbolicIcon(const QString& path, const QColor& foreground, const QSize& pixelSize)
 {
@@ -37,4 +37,4 @@ QImage renderSymbolicIcon(const QString& path, const QColor& foreground, const Q
     return image;
 }
 
-} // namespace dwarfsctl_tray
+} // namespace kairna_tray

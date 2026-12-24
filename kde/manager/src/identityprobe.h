@@ -10,7 +10,7 @@
 #include <functional>
 #include <memory>
 
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 using ImagePair = std::array<QString, 2>;
 using IdentityPair = std::array<std::optional<FileIdentity>, 2>;
 

@@ -28,7 +28,7 @@
 #include <array>
 
 namespace {
-using Identity = dwarfsctl_kde::FileIdentity;
+using Identity = kairna_kde::FileIdentity;
 using Extract = std::function<void(const QString &, const QStringList &, const Identity &)>;
 
 QString describe(const QJsonArray &changes)
@@ -210,7 +210,7 @@ private:
             enabled[i] = widgets[i]->isEnabled();
             widgets[i]->setEnabled(false);
         }
-        dwarfsctl_kde::probeImages(this, images, [this, nextStep, widgets, enabled](const auto &current) {
+        kairna_kde::probeImages(this, images, [this, nextStep, widgets, enabled](const auto &current) {
             if (closed) return;
             probing = false;
             for (size_t i = 0; i < widgets.size(); ++i) widgets[i]->setEnabled(enabled[i]);
@@ -281,8 +281,8 @@ private:
             });
             return;
         }
-        const auto engine = qEnvironmentVariable("DWARFSCTL_ENGINE",
-            QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../libexec/dwarfsctl-engine")));
+        const auto engine = qEnvironmentVariable("KAIRNA_ENGINE",
+            QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../libexec/kairna-engine")));
         auto *job = new QProcess(qApp);
         worker = job;
         job->setStandardErrorFile(QProcess::nullDevice());

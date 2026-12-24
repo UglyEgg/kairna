@@ -4,7 +4,7 @@
 #include <QByteArray>
 #include <QList>
 #include <QString>
-namespace dwarfsctl_tray {
+namespace kairna_tray {
 struct ImagePlace {
     QString image;
     QString mountpoint;

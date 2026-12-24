@@ -5,11 +5,11 @@
 
 #include <QDialog>
 
-#include "dwarfsctljson.h"
+#include "kairnajson.h"
 
 namespace dwarfsplugin {
 
-// Unified details viewer for dwarfsctl JSON envelopes.
+// Unified details viewer for kairna JSON envelopes.
 // This is the single place in the plugin where we render:
 // - warning_objects[]
 // - error

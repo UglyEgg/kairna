@@ -8,24 +8,29 @@ appdir=$(realpath -m "${2:?missing AppDir}")
 tools=$(realpath -e "${3:?missing tools directory}")
 (cd "$tools" && sha256sum --check --strict "$repo/packaging/portable/tool-checksums.sha256")
 test ! -e "$appdir"
-id=org.quest.entropy.dwarfsctl.Utility
+id=quest.entropy.kairna.Utility
 portable="$repo/packaging/portable"
 mkdir -p "$appdir"
-for executable in bin/dwarfsctl bin/dwarfsctl-manager libexec/dwarfsctl-engine; do
+for executable in bin/kairna bin/kairna-manager libexec/kairna-engine; do
     install -Dm755 "$stage/usr/$executable" "$appdir/usr/$executable"
 done
-install -Dm755 "$portable/dwarfsctl-utility" "$appdir/usr/bin/dwarfsctl-utility"
+install -Dm755 "$portable/kairna-utility" "$appdir/usr/bin/kairna-utility"
 install -Dm644 "$portable/$id.desktop" "$appdir/usr/share/applications/$id.desktop"
 install -Dm644 "$portable/$id.metainfo.xml" "$appdir/usr/share/metainfo/$id.metainfo.xml"
-install -Dm644 "$repo/kde/tray/resources/dwarfsctl-app.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/$id.svg"
+install -Dm644 "$repo/kde/tray/resources/kairna-app.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/$id.svg"
 install -Dm644 "$repo/kde/mime/packages/application-x-dwarfs.xml" "$appdir/usr/share/mime/packages/$id.xml"
-install -Dm644 "$repo/kde/mime/icons/dwarfsctlimage.svg" "$appdir/usr/share/icons/hicolor/scalable/mimetypes/dwarfsctlimage.svg"
-ln -s "$id.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/dwarfsctl.svg"
-cp -a "$stage/usr/share/dwarfsctl" "$appdir/usr/share/"
-install -Dm644 "$repo/LICENSE" "$appdir/usr/share/licenses/dwarfsctl/LICENSE"
-install -Dm644 "$repo/THIRD_PARTY_NOTICES.md" "$appdir/usr/share/licenses/dwarfsctl/THIRD_PARTY_NOTICES.md"
-if [[ -d "$stage/usr/share/licenses/dwarfsctl/dwarfs" ]]; then
-    cp -a "$stage/usr/share/licenses/dwarfsctl/dwarfs" "$appdir/usr/share/licenses/dwarfsctl/"
+install -Dm644 "$repo/kde/mime/icons/application-x-dwarfs.svg" "$appdir/usr/share/icons/hicolor/scalable/mimetypes/application-x-dwarfs.svg"
+for size in 16 22; do
+    dest="$appdir/usr/share/icons/hicolor/${size}x${size}"
+    install -Dm644 "$repo/kde/tray/resources/kairna-app-$size.svg" "$dest/apps/$id.svg"
+    install -Dm644 "$repo/kde/mime/icons/application-x-dwarfs-$size.svg" "$dest/mimetypes/application-x-dwarfs.svg"
+done
+ln -s "$id.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/kairna.svg"
+cp -a "$stage/usr/share/kairna" "$appdir/usr/share/"
+install -Dm644 "$repo/LICENSE" "$appdir/usr/share/licenses/kairna/LICENSE"
+install -Dm644 "$repo/THIRD_PARTY_NOTICES.md" "$appdir/usr/share/licenses/kairna/THIRD_PARTY_NOTICES.md"
+if [[ -d "$stage/usr/share/licenses/kairna/dwarfs" ]]; then
+    cp -a "$stage/usr/share/licenses/kairna/dwarfs" "$appdir/usr/share/licenses/kairna/"
 fi
 
 export APPIMAGE_EXTRACT_AND_RUN=1 QMAKE=${QMAKE:-qmake6}
@@ -47,20 +52,20 @@ done
 "$tools/linuxdeploy-x86_64.AppImage" --appdir "$appdir" \
     --desktop-file "$appdir/usr/share/applications/$id.desktop" \
     --icon-file "$appdir/usr/share/icons/hicolor/scalable/apps/$id.svg" \
-    --executable "$appdir/usr/bin/dwarfsctl-manager" \
-    --executable "$appdir/usr/bin/dwarfsctl" \
-    --executable "$appdir/usr/libexec/dwarfsctl-engine" \
+    --executable "$appdir/usr/bin/kairna-manager" \
+    --executable "$appdir/usr/bin/kairna" \
+    --executable "$appdir/usr/libexec/kairna-engine" \
     "${plugin_dependencies[@]}" --plugin qt
 for plugin in "${required_plugins[@]}"; do
     mkdir -p "$appdir/usr/plugins/$(dirname -- "$plugin")"
     mv -f "$appdir/usr/lib/${plugin##*/}" "$appdir/usr/plugins/$plugin"
 done
 # linuxdeploy also places explicitly supplied executables under usr/bin.
-rm -f "$appdir/usr/bin/dwarfsctl-engine"
+rm -f "$appdir/usr/bin/kairna-engine"
 install -Dm755 "$portable/AppRun" "$appdir/AppRun"
 # Use the Wayland platform plugin in the standalone packages.
 find "$appdir/usr" -type f -name libqxcb.so -delete
-license_dir="$appdir/usr/share/licenses/dwarfsctl"
+license_dir="$appdir/usr/share/licenses/kairna"
 for package in "$appdir/usr/share/doc/"*; do
     dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' "${package##*/}"
 done | sort -u > "$license_dir/portable-debian-sources.tsv"

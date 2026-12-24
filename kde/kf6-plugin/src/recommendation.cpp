@@ -5,7 +5,7 @@ namespace dwarfsplugin {
 Recommendation parseRecommendation(const QJsonObject &details)
 {
     Recommendation result;
-    if (details.value(QStringLiteral("schema")).toString() != QLatin1String("dwarfsctl.recommend.v1"))
+    if (details.value(QStringLiteral("schema")).toString() != QLatin1String("kairna.recommend.v1"))
         return result;
     const auto rec = details.value(QStringLiteral("recommendation")).toObject();
     auto strings = [&](const QString &key, QStringList &out) {

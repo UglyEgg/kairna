@@ -25,7 +25,7 @@
 #include <QXmlStreamReader>
 #include <KLocalizedString>
 
-namespace dwarfsctl_tray {
+namespace kairna_tray {
 
 namespace {
 
@@ -49,7 +49,7 @@ QString labelForImage(const QString &imagePath, const QString &mountpoint)
 
 QString placesIconForImage(const QString &imagePath)
 {
-    const QString fallback = QStringLiteral("dwarfsctl-volume");
+    const QString fallback = QStringLiteral("kairna-volume");
     const auto bytes = boundedRegularFileRead(imagePath + QStringLiteral(".meta.json"));
     if (bytes.isEmpty()) return fallback;
     QJsonParseError error {};
@@ -75,9 +75,9 @@ QString placesIconForImage(const QString &imagePath)
 
 
 namespace {
-const QString ownerKey = QStringLiteral("dwarfsctl-managed");
-const QString imageKey = QStringLiteral("dwarfsctl-image");
-const QString pointKey = QStringLiteral("dwarfsctl-mountpoint");
+const QString ownerKey = QStringLiteral("kairna-managed");
+const QString imageKey = QStringLiteral("kairna-image");
+const QString pointKey = QStringLiteral("kairna-mountpoint");
 
 bool readPlaces(const QString &path, QByteArray &bytes)
 {
@@ -134,12 +134,12 @@ bool editPlaces(const QList<ImagePlace> &mounted, const QList<ImagePlace> &known
     QMap<QString, ImagePlace> active, candidates;
     for (auto place : known) {
         if (place.image.isEmpty() || !QDir::isAbsolutePath(place.mountpoint)) continue;
-        if (place.icon.isEmpty()) place.icon = QStringLiteral("dwarfsctl-volume");
+        if (place.icon.isEmpty()) place.icon = QStringLiteral("kairna-volume");
         candidates.insert(place.mountpoint, place);
     }
     for (auto place : mounted) {
         if (place.image.isEmpty() || !QDir::isAbsolutePath(place.mountpoint)) continue;
-        if (place.icon.isEmpty()) place.icon = QStringLiteral("dwarfsctl-volume");
+        if (place.icon.isEmpty()) place.icon = QStringLiteral("kairna-volume");
         active.insert(place.mountpoint, place);
         candidates.insert(place.mountpoint, place);
     }
@@ -207,7 +207,7 @@ QByteArray finishPlacesUnmount(const QByteArray &result)
         if (row.value(QStringLiteral("ok")).toBool() && details.value(QStringLiteral("mounted")).isBool()
             && !details.value(QStringLiteral("mounted")).toBool() && QDir::isAbsolutePath(point)) {
             removed.insert(point);
-            known.append({row.value(QStringLiteral("image")).toString(), point, QStringLiteral("dwarfsctl-volume")});
+            known.append({row.value(QStringLiteral("image")).toString(), point, QStringLiteral("kairna-volume")});
         }
     };
     collect(envelope);
@@ -217,7 +217,7 @@ QByteArray finishPlacesUnmount(const QByteArray &result)
     envelope.insert(QStringLiteral("ok"), false);
     envelope.insert(QStringLiteral("error"), QJsonObject{
         {QStringLiteral("code"), 1}, {QStringLiteral("kind"), QStringLiteral("DesktopIntegration")},
-        {QStringLiteral("message"), i18n("The volume was unmounted, but its Places entry could not be saved. Check that your home folder is writable, then restart DwarFSctl.")}});
+        {QStringLiteral("message"), i18n("The volume was unmounted, but its Places entry could not be saved. Check that your home folder is writable, then restart Kairna.")}});
     return QJsonDocument(envelope).toJson(QJsonDocument::Compact);
 }
-} // namespace dwarfsctl_tray
+} // namespace kairna_tray

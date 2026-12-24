@@ -5,7 +5,7 @@
 #include <QStringList>
 #include <QSet>
 
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 // Return the shortest parent suffix that distinguishes equal display names.
 // Full paths remain available in the owning view's tooltip/details. Equal stems
 // in the same parent need a filename-inclusive suffix (for example .dwarfs/.DWARFS).

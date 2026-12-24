@@ -23,7 +23,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-namespace dwarfsctl_tray {
+namespace kairna_tray {
 
 QString unescapeMountinfoField(QString s)
 {
@@ -393,4 +393,4 @@ bool mountsUsable(const QString& mountpoint)
     return true;
 }
 
-} // namespace dwarfsctl_tray
+} // namespace kairna_tray

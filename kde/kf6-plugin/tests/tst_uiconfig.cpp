@@ -11,7 +11,7 @@
 
 #include <limits>
 
-using namespace dwarfsctl_kde;
+using namespace kairna_kde;
 
 namespace {
 
@@ -90,7 +90,7 @@ private Q_SLOTS:
         QVERIFY(!out.from_backend);
     }
 
-    /// Every key must be present with the declared type. dwarfsctl emits all
+    /// Every key must be present with the declared type. kairna emits all
     /// three unconditionally, so anything else is a different backend, and
     /// defaulting the missing key would hide that.
     void missingOrMistypedKeysAreRejected()

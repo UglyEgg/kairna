@@ -3,9 +3,9 @@
 
 #include "dwarfs_worker.h"
 
-#include "dwarfsctl_cat.h"
+#include "kairna_cat.h"
 #include "error_mapping.h"
-#include "dwarfsctl_ls.h"
+#include "kairna_ls.h"
 #include "url_resolver.h"
 
 #include <QDebug>
@@ -97,7 +97,7 @@ DwarfsWorker::~DwarfsWorker() = default;
 
 // Enumerate a directory inside the image.
 //
-// The listing comes from `dwarfsctl ls`, never from the worker running DwarFS
+// The listing comes from `kairna ls`, never from the worker running DwarFS
 // tools itself. Every image operation goes through the backend, which also keeps
 // this component free of DwarFS knowledge.
 //
@@ -194,7 +194,7 @@ KIO::WorkerResult DwarfsWorker::stat(const QUrl &url)
 
 // Serve file contents.
 //
-// The bytes come from `dwarfsctl cat`, which materialises exactly one file into a
+// The bytes come from `kairna cat`, which materialises exactly one file into a
 // private temp path. The worker never runs DwarFS tools itself, so the
 // two traps in that tool -- it cannot stream to stdout, and its `--pattern`
 // silently matches nothing when given an absolute path while still exiting 0 --

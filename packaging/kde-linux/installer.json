@@ -1,5 +1,5 @@
 {
-  "app": "dwarfsctl-companion-installer",
+  "app": "kairna-companion-installer",
   "files": {
     "coordination.py": "068d6ba3a8c5c019b2e25c32026d8cc3a73d39a276fc7e5b2395a4cc5752974c",
     "install.sh": "b6a40a7f8ff669d2ca47817c5dd084f29a5d8b94e2dd7905003176482486f5eb",

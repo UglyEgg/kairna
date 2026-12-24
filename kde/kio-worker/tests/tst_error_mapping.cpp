@@ -69,7 +69,7 @@ private Q_SLOTS:
 
     void badCliUsageIsInternal()
     {
-        // Means the worker built an argv dwarfsctl rejected: our bug, and it should
+        // Means the worker built an argv kairna rejected: our bug, and it should
         // read as one rather than as something the user did.
         QCOMPARE(classify(QStringLiteral("BadCliUsage")).kioCode, int(KIO::ERR_INTERNAL));
     }

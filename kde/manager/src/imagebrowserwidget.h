@@ -16,7 +16,7 @@ class ImageEntryModel;
 class QSortFilterProxyModel;
 class QToolButton;
 class QTreeView;
-namespace dwarfsplugin { class DwarfsctlJob; class BackendReadRetry; }
+namespace dwarfsplugin { class KairnaJob; class BackendReadRetry; }
 
 class ImageBrowserWidget final : public QWidget {
     Q_OBJECT
@@ -53,9 +53,9 @@ private:
     bool m_direct = false;
     void fail(const QString &message);
     void updateNavigation();
-    std::optional<dwarfsctl_kde::FileIdentity> identity() const;
+    std::optional<kairna_kde::FileIdentity> identity() const;
     QString m_image;
-    std::optional<dwarfsctl_kde::FileIdentity> m_identity;
+    std::optional<kairna_kde::FileIdentity> m_identity;
     QString m_directory = QStringLiteral("/");
     QStringList m_history;
     QString m_query;
@@ -69,7 +69,7 @@ private:
     quint64 m_generation = 0;
     bool m_ready = false;
     bool m_defaultOpenAvailable = false;
-    QPointer<dwarfsplugin::DwarfsctlJob> m_job;
+    QPointer<dwarfsplugin::KairnaJob> m_job;
     QTreeView *m_view;
     ImageEntryModel *m_model;
     QSortFilterProxyModel *m_proxy;

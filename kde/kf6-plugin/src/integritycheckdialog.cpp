@@ -4,7 +4,7 @@
 #include "bannerwidget.h"
 #include "integrityhistory.h"
 #include "detailsdialog.h"
-#include "dwarfsctljob.h"
+#include "kairnajob.h"
 #include "operationstatus.h"
 #include "uipresentation.h"
 #include <QCloseEvent>
@@ -70,15 +70,15 @@ IntegrityCheckDialog::IntegrityCheckDialog(const QString &imagePath, QWidget *pa
     setMinimumWidth(480);
     resize(560, 180);
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(dwarfsctl_kde::contentMargins(this));
-    root->setSpacing(dwarfsctl_kde::layoutSpacing(this));
+    root->setContentsMargins(kairna_kde::contentMargins(this));
+    root->setSpacing(kairna_kde::layoutSpacing(this));
 
     auto *header = new QWidget(this);
     auto *headerLayout = new QHBoxLayout(header);
     headerLayout->setContentsMargins(0, 0, 0, 0);
-    headerLayout->setSpacing(dwarfsctl_kde::layoutSpacing(this));
+    headerLayout->setSpacing(kairna_kde::layoutSpacing(this));
     auto *icon = new QLabel(header);
-    icon->setPixmap(QIcon::fromTheme(QStringLiteral("dwarfsctlimage"),
+    icon->setPixmap(QIcon::fromTheme(QStringLiteral("application-x-dwarfs"),
         QIcon::fromTheme(QStringLiteral("drive-harddisk"))).pixmap(48, 48));
     headerLayout->addWidget(icon, 0, Qt::AlignTop);
     auto *heading = new QWidget(header);
@@ -89,7 +89,7 @@ IntegrityCheckDialog::IntegrityCheckDialog(const QString &imagePath, QWidget *pa
     auto *name = new QLabel(image.fileName().isEmpty() ? i18n("DwarFS image") : image.fileName(), heading);
     name->setObjectName(QStringLiteral("integrityImageName"));
     name->setTextFormat(Qt::PlainText);
-    name->setFont(dwarfsctl_kde::headingFont(name->font()));
+    name->setFont(kairna_kde::headingFont(name->font()));
     name->setWordWrap(true);
     name->setToolTip(image.absoluteFilePath());
     name->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -101,7 +101,7 @@ IntegrityCheckDialog::IntegrityCheckDialog(const QString &imagePath, QWidget *pa
     headerLayout->addWidget(heading, 1);
     root->addWidget(header);
 
-    m_status = new dwarfsctl_kde::OperationStatus(this, QStringLiteral("integrityStatusText"));
+    m_status = new kairna_kde::OperationStatus(this, QStringLiteral("integrityStatusText"));
     m_status->setCompactCompletion(true);
     m_status->hide();
     root->addWidget(m_status);
@@ -152,7 +152,7 @@ void IntegrityCheckDialog::start()
     m_status->show();
     m_status->begin(i18n("Checking image integrity…"));
     m_preparing = true;
-    dwarfsctl_kde::historyTask(this, [path = m_imagePath] { return dwarfsctl_kde::beginIntegrityCheck(path); },
+    kairna_kde::historyTask(this, [path = m_imagePath] { return kairna_kde::beginIntegrityCheck(path); },
         [this, id = ++m_request](const auto &history) {
             if (id != m_request) return;
             m_preparing = false;
@@ -160,9 +160,9 @@ void IntegrityCheckDialog::start()
         });
 }
 
-void IntegrityCheckDialog::launch(const dwarfsctl_kde::IntegrityHistory &history)
+void IntegrityCheckDialog::launch(const kairna_kde::IntegrityHistory &history)
 {
-    auto *job = new DwarfsctlJob({i18n("Integrity Check"),
+    auto *job = new KairnaJob({i18n("Integrity Check"),
         {QStringLiteral("fsck"), m_imagePath, QStringLiteral("--arg"), QStringLiteral("--check-integrity")}, 0, false}, this);
     m_job = job;
     connect(job, &KJob::result, this, [this, job, history] {
@@ -175,11 +175,11 @@ void IntegrityCheckDialog::launch(const dwarfsctl_kde::IntegrityHistory &history
         const bool checkerRan = m_lastEnv.details.value(QStringLiteral("tool")).toObject()
                                     .value(QStringLiteral("exit_code")).toInt(-1) >= 0;
         m_cancelBtn->hide();
-        dwarfsctl_kde::historyTask(this, [history, path = m_imagePath, cancelled, failed, checkerRan, time = QDateTime::currentDateTimeUtc()] {
-            const bool changed = !history.identity.isEmpty() && dwarfsctl_kde::integrityIdentity(path) != history.identity;
+        kairna_kde::historyTask(this, [history, path = m_imagePath, cancelled, failed, checkerRan, time = QDateTime::currentDateTimeUtc()] {
+            const bool changed = !history.identity.isEmpty() && kairna_kde::integrityIdentity(path) != history.identity;
             const auto outcome = cancelled ? QStringLiteral("cancelled") : (changed || (failed && !checkerRan)) ? QStringLiteral("incomplete")
                 : failed ? QStringLiteral("failed") : QStringLiteral("passed");
-            dwarfsctl_kde::recordIntegrityCheck(history, outcome, time);
+            kairna_kde::recordIntegrityCheck(history, outcome, time);
             return changed;
         }, [this, cancelled, failed, errorText = job->errorString()](bool changed) {
             m_runBtn->setEnabled(true);
@@ -213,7 +213,7 @@ void IntegrityCheckDialog::launch(const dwarfsctl_kde::IntegrityHistory &history
                 m_warnings->show();
             }
             const bool detailsAvailable = hasDetails(m_lastEnv)
-                && m_status->state() != dwarfsctl_kde::OperationStatus::State::Cancelled;
+                && m_status->state() != kairna_kde::OperationStatus::State::Cancelled;
             m_detailsBtn->setVisible(detailsAvailable);
             m_detailsBtn->setEnabled(detailsAvailable);
             if (m_closeWhenStopped) QDialog::reject();

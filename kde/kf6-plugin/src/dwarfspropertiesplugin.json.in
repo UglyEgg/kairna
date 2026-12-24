@@ -2,10 +2,10 @@
   "KPlugin": {
     "Name": "DwarFS Properties",
     "Description": "Properties for DwarFS images",
-    "Version": "@DWARFSCTL_DOLPHIN_VERSION@",
+    "Version": "@KAIRNA_DOLPHIN_VERSION@",
     "License": "GPL-3.0-or-later",
     "EnabledByDefault": true,
-    "Icon": "dwarfsctlimage",
+    "Icon": "application-x-dwarfs",
     "MimeTypes": ["application/x-dwarfs", "application/x-dwarfs-image"]
   },
   "MimeType": "application/x-dwarfs;application/x-dwarfs-image",

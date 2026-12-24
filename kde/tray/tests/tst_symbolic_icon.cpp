@@ -6,7 +6,7 @@
 #include <QImage>
 #include <QTest>
 
-using dwarfsctl_tray::renderSymbolicIcon;
+using kairna_tray::renderSymbolicIcon;
 
 class SymbolicIconTest : public QObject {
     Q_OBJECT
@@ -22,7 +22,7 @@ private slots:
     void followsPaletteColor()
     {
         QFETCH(QColor, foreground);
-        const QImage image = renderSymbolicIcon(QStringLiteral(DWARFSCTL_TEST_ICON),
+        const QImage image = renderSymbolicIcon(QStringLiteral(KAIRNA_TEST_ICON),
                                                 foreground,
                                                 QSize(88, 88));
         QVERIFY(!image.isNull());

@@ -109,7 +109,7 @@ J estimate(Input const &in) {
   CompressionSample sample(root);
   auto profile = inspectSource(root, &sample);
   auto result = sample.measure();
-  result["schema"] = "dwarfsctl.sample.v1";
+  result["schema"] = "kairna.sample.v1";
   result["partial"] = profile.at("truncated").get<bool>() ||
                       number(profile, "unreadable") || number(profile, "skipped_special") ||
                       number(profile, "skipped_symlinks") || sample.limited();
@@ -198,7 +198,7 @@ J recommend(Input const &in) {
            {"notes", notes},
            {"warnings", warnings},
            {"confidence", confidence}};
-  J result = {{"schema", "dwarfsctl.recommend.v1"},
+  J result = {{"schema", "kairna.recommend.v1"},
               {"goal", goal},
               {"profile", p},
               {"recommendation", rec},
@@ -215,7 +215,7 @@ J recommend(Input const &in) {
   else
     return result;
   auto path =
-      base / "dwarfsctl/recommend" / (hash(resolved_path(root)) + ".json");
+      base / "kairna/recommend" / (hash(resolved_path(root)) + ".json");
   std::error_code ec;
   auto size = fs::file_size(path, ec);
   if (!ec && size < 65536) {

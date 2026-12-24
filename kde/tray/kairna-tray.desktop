@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Kairna Volumes
+Comment=Manage mounted DwarFS filesystem images
+Exec=kairna-tray
+Icon=kairna
+Terminal=false
+Categories=Utility;

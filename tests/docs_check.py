@@ -58,8 +58,8 @@ if "-----BEGIN PGP PUBLIC KEY BLOCK-----" not in release_key:
     raise SystemExit("release-signing key is not an armored GPG public key")
 
 version = (root / "VERSION").read_text().strip()
-manual = (root / "man/dwarfsctl.1").read_text()
-if f'"dwarfsctl {version}"' not in manual:
+manual = (root / "man/kairna.1").read_text()
+if f'"kairna {version}"' not in manual:
     raise SystemExit("manual version does not match VERSION")
 
 print("Public documentation inventory and links passed")

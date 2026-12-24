@@ -36,7 +36,7 @@ BuildFeedback::BuildFeedback(const QString &output, QWidget *parent, bool previe
     setMinimumWidth(520);
     if (preview) {
         const auto parentDir = QFileInfo(QFileInfo(output).absolutePath()).canonicalFilePath();
-        if (!parentDir.isEmpty()) m_stage = std::make_unique<QTemporaryDir>(parentDir + QStringLiteral("/.dwarfsctl-preview-XXXXXX"));
+        if (!parentDir.isEmpty()) m_stage = std::make_unique<QTemporaryDir>(parentDir + QStringLiteral("/.kairna-preview-XXXXXX"));
         if (m_stage && m_stage->isValid()) {
             m_stageFd = ::open(QFile::encodeName(m_stage->path()).constData(),
                                O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
@@ -47,7 +47,7 @@ BuildFeedback::BuildFeedback(const QString &output, QWidget *parent, bool previe
             struct stat marked {};
             if (ready) {
                 ready = ::fstat(m_stageFd, &marked) == 0
-                    && ((marked.st_mode & S_ISVTX) || dwarfsctl::createPreviewMarker(m_stageFd));
+                    && ((marked.st_mode & S_ISVTX) || kairna::createPreviewMarker(m_stageFd));
             }
             if (!ready) discardStage();
         } else {
@@ -55,14 +55,14 @@ BuildFeedback::BuildFeedback(const QString &output, QWidget *parent, bool previe
         }
     }
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(dwarfsctl_kde::contentMargins(this));
-    layout->setSpacing(dwarfsctl_kde::layoutSpacing(this));
+    layout->setContentsMargins(kairna_kde::contentMargins(this));
+    layout->setSpacing(kairna_kde::layoutSpacing(this));
     auto *name = new QLabel(QFileInfo(output).fileName(), this);
     name->setTextFormat(Qt::PlainText);
     name->setWordWrap(true);
-    name->setFont(dwarfsctl_kde::headingFont(name->font()));
+    name->setFont(kairna_kde::headingFont(name->font()));
     layout->addWidget(name);
-    m_status = new dwarfsctl_kde::OperationStatus(this, QStringLiteral("buildStatus"));
+    m_status = new kairna_kde::OperationStatus(this, QStringLiteral("buildStatus"));
     m_status->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     m_status->setCompactCompletion(true);
     m_status->begin(preview ? i18n("Measuring image…") : i18n("Preparing image…"));
@@ -212,7 +212,7 @@ void BuildFeedback::phase(const QString &value)
 }
 void BuildFeedback::progressSample(const QJsonObject &sample)
 {
-    if (m_status->state() != dwarfsctl_kde::OperationStatus::State::Running || m_publishing) return;
+    if (m_status->state() != kairna_kde::OperationStatus::State::Running || m_publishing) return;
     const auto count = sample.value(QStringLiteral("files_processed")).toInteger(-1);
     const auto total = sample.value(QStringLiteral("files_total")).toInteger(-1);
     const auto read = sample.value(QStringLiteral("bytes_read")).toInteger(-1);

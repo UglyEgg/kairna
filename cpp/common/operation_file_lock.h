@@ -9,7 +9,7 @@
 #include <thread>
 #include <unistd.h>
 
-namespace dwarfsctl {
+namespace kairna {
 
 class OperationFileLock {
 public:
@@ -57,4 +57,4 @@ private:
     int fd = -1;
 };
 
-} // namespace dwarfsctl
+} // namespace kairna

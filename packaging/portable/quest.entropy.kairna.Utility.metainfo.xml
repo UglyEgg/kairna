@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest> -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>quest.entropy.kairna.Utility</id>
+  <name>Kairna</name>
+  <summary>Create, browse and extract DwarFS images</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="quest.entropy"><name>Richard Majewski</name></developer>
+  <description>
+    <p>Open a compressed DwarFS filesystem image, browse or search its contents,
+       check its integrity and extract individual files or the entire image.
+       Build new images from folders.</p>
+    <p>The standalone edition operates on images directly. The native Kairna
+       package provides mounting, Dolphin plugins and Plasma tray controls.</p>
+  </description>
+  <launchable type="desktop-id">quest.entropy.kairna.Utility.desktop</launchable>
+  <url type="homepage">https://kairna.entropy.quest/</url>
+  <url type="bugtracker">https://github.com/UglyEgg/kairna/issues</url>
+  <releases>
+    <release version="1.5.0" type="development" date="2026-12-23"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

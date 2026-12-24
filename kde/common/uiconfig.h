@@ -12,13 +12,13 @@
 #include <limits>
 #include <cmath>
 
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 
 /// The resolved `[ui]` values the KDE front ends consume.
 ///
 /// The front ends do not read the config file. Precedence (user over system),
-/// environment expansion and defaults are dwarfsctl's, and this is the one
-/// surface they are read through: `dwarfsctl config show --section ui`. A
+/// environment expansion and defaults are kairna's, and this is the one
+/// surface they are read through: `kairna config show --section ui`. A
 /// front end that opened the TOML itself would be a second implementation of
 /// that resolution, and the two would disagree the first time either changed.
 struct UiConfig {
@@ -34,11 +34,11 @@ struct UiConfig {
     bool from_backend = false;
 };
 
-/// Parse the envelope of `dwarfsctl config show --section ui` into `*out`.
+/// Parse the envelope of `kairna config show --section ui` into `*out`.
 ///
 /// Returns true only for a successful envelope carrying all three keys with
 /// the types the backend declares. `*out` is untouched on failure, so a
-/// caller's existing values survive. Strict on purpose: dwarfsctl emits all
+/// caller's existing values survive. Strict on purpose: kairna emits all
 /// three keys unconditionally, so anything else means this is not the backend
 /// this front end was written against, and guessing a value would hide that.
 inline bool parseUiConfig(const QByteArray &envelope_json, UiConfig *out)
@@ -90,4 +90,4 @@ inline bool parseUiConfig(const QByteArray &envelope_json, UiConfig *out)
     return true;
 }
 
-} // namespace dwarfsctl_kde
+} // namespace kairna_kde

@@ -8,7 +8,7 @@
 // worker never mounts anything and never becomes a second authority for mount
 // state (docs/DBUS_API.md).
 //
-// Image access goes through the public dwarfsctl interface. Its packaged
+// Image access goes through the public kairna interface. Its packaged
 // private engine supplies DwarFS, keeping format-specific behavior out of this
 // worker process.
 //

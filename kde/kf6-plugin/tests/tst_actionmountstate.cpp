@@ -32,7 +32,7 @@ public:
     bool failNext = false;
     QString introspect(const QString &) const override
     {
-        return QStringLiteral("<interface name='org.quest.entropy.dwarfsctl.Mounts1'>"
+        return QStringLiteral("<interface name='quest.entropy.kairna.Mounts1'>"
             "<method name='ListMounts'><arg type='s' direction='out'/></method>"
             "<signal name='MountsChanged'><arg type='s'/></signal></interface>");
     }
@@ -87,7 +87,7 @@ class ActionMountStateTest final : public QObject
 private Q_SLOTS:
     void heldMenuFollowsAuthorityRecovery()
     {
-        QVERIFY(qEnvironmentVariable("DWARFSCTL_TEST_PRIVATE_BUS") == QLatin1String("1"));
+        QVERIFY(qEnvironmentVariable("KAIRNA_TEST_PRIVATE_BUS") == QLatin1String("1"));
         auto bus = QDBusConnection::sessionBus();
         QVERIFY(bus.isConnected());
         const QString service = QString::fromLatin1(dwarfsplugin::kTrayDbusService);
@@ -118,14 +118,14 @@ private Q_SLOTS:
         backend.write("#!/usr/bin/python3\nimport json\nprint(json.dumps(dict(ok=True,details=dict(tools=[]))))\n");
         backend.close();
         QVERIFY(backend.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-        const auto oldBackend = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", backend.fileName().toUtf8());
+        const auto oldBackend = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", backend.fileName().toUtf8());
         const auto restore = qScopeGuard([oldBackend] {
-            if (oldBackend.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", oldBackend);
+            if (oldBackend.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", oldBackend);
         });
         QFile image(directory.filePath(QStringLiteral("fixture.dwarfs")));
         QVERIFY(image.open(QIODevice::WriteOnly)); image.write("DWARFS"); image.close();
-        QPluginLoader loader(QStringLiteral(DWARFSCTL_ACTION_PLUGIN));
+        QPluginLoader loader(QStringLiteral(KAIRNA_ACTION_PLUGIN));
         auto *factory = qobject_cast<KPluginFactory *>(loader.instance());
         QVERIFY2(factory, qPrintable(loader.errorString()));
         QWidget parent;

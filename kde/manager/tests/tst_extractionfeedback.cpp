@@ -12,7 +12,7 @@
 class ExtractionFeedbackTest final : public QObject {
     Q_OBJECT
 private Q_SLOTS:
-    void initTestCase() { KLocalizedString::setApplicationDomain("dwarfsctl"); }
+    void initTestCase() { KLocalizedString::setApplicationDomain("kairna"); }
     void closingRequestsOneCancellationAndWaitsForCleanup()
     {
         QPointer<ExtractionFeedback> dialog = new ExtractionFeedback(QStringLiteral("/tmp/example"), true);

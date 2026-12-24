@@ -26,7 +26,7 @@ private Q_SLOTS:
         QCOMPARE(image.write("DWARFS"), 6);
         image.close();
 
-        QFile backend(directory.filePath(QStringLiteral("dwarfsctl")));
+        QFile backend(directory.filePath(QStringLiteral("kairna")));
         QVERIFY(backend.open(QIODevice::WriteOnly));
         const QByteArray response =
             "#!/bin/sh\n"
@@ -37,8 +37,8 @@ private Q_SLOTS:
         QCOMPARE(backend.write(response), response.size());
         backend.close();
         QVERIFY(backend.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-        const QByteArray originalBackend = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", backend.fileName().toUtf8());
+        const QByteArray originalBackend = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", backend.fileName().toUtf8());
 
         const KFileItem item(QUrl::fromLocalFile(path), KFileItem::SkipMimeTypeFromContent);
         QCOMPARE(item.mimetype(), QStringLiteral("application/x-dwarfs"));
@@ -54,9 +54,9 @@ private Q_SLOTS:
         QVERIFY(mountpoint);
         QCOMPARE(mountpoint->textFormat(), Qt::PlainText);
         if (originalBackend.isNull()) {
-            qunsetenv("DWARFSCTL_BIN");
+            qunsetenv("KAIRNA_BIN");
         } else {
-            qputenv("DWARFSCTL_BIN", originalBackend);
+            qputenv("KAIRNA_BIN", originalBackend);
         }
     }
 };

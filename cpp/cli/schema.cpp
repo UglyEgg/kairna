@@ -31,7 +31,7 @@ void validate_profile(std::vector<std::string> const &args, bool build) {
     auto eq = token.find('=');
     auto key = canonical(token.substr(0, eq));
     if (forbidden.contains(key))
-      throw Error(2, "option is controlled by dwarfsctl: " + key);
+      throw Error(2, "option is controlled by kairna: " + key);
     if (key == "--force" || key == "-f") {
       if (!build)
         throw Error(2, "force is build-level, not a profile option");

@@ -12,12 +12,12 @@
 #include <QString>
 #include <QStringList>
 
-namespace dwarfsctl_tray {
+namespace kairna_tray {
 
 // Keep tray state (like recently mounted items) in a user-friendly config file.
 inline QString traySettingsPath()
 {
-    return dwarfsctl_kde::imageHistoryPath();
+    return kairna_kde::imageHistoryPath();
 }
 
 inline QSettings traySettings()
@@ -27,21 +27,21 @@ inline QSettings traySettings()
 
 inline bool advancedUserEnabled()
 {
-    dwarfsctl_kde::image_history_detail::FreshSettings fresh(traySettingsPath());
+    kairna_kde::image_history_detail::FreshSettings fresh(traySettingsPath());
     return fresh.get() && fresh.get()->value(QStringLiteral("ui/advanced-user"), false).toBool();
 }
 
 inline bool setAdvancedUserEnabled(bool enabled)
 {
-    return dwarfsctl_kde::image_history_detail::edit([enabled](dwarfsctl_kde::image_history_detail::SettingsValues &settings) {
+    return kairna_kde::image_history_detail::edit([enabled](kairna_kde::image_history_detail::SettingsValues &settings) {
         settings.setValue(QStringLiteral("ui/advanced-user"), enabled);
     });
 }
 
-inline int recentlyMountedLimit() { return dwarfsctl_kde::recentImageLimit(); }
-inline void setRecentlyMountedLimit(int limit) { (void)dwarfsctl_kde::setRecentImageLimit(limit); }
-inline QStringList recentlyMountedImages() { return dwarfsctl_kde::recentImages(); }
-inline bool clearRecentlyMountedImages() { return dwarfsctl_kde::clearRecentImages(); }
+inline int recentlyMountedLimit() { return kairna_kde::recentImageLimit(); }
+inline void setRecentlyMountedLimit(int limit) { (void)kairna_kde::setRecentImageLimit(limit); }
+inline QStringList recentlyMountedImages() { return kairna_kde::recentImages(); }
+inline bool clearRecentlyMountedImages() { return kairna_kde::clearRecentImages(); }
 
 inline QString canonicalOrOriginal(const QString& path)
 {
@@ -73,7 +73,7 @@ inline QString recentLabelForImage(const QString& imagePath)
 
 inline void recordRecentlyMountedImage(const QString& imagePath)
 {
-    (void)dwarfsctl_kde::rememberImage(imagePath);
+    (void)kairna_kde::rememberImage(imagePath);
 }
 
-} // namespace dwarfsctl_tray
+} // namespace kairna_tray

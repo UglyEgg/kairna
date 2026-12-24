@@ -6,21 +6,21 @@
 #include <QDialog>
 #include <QPointer>
 
-#include "dwarfsctljson.h"
+#include "kairnajson.h"
 
 class QComboBox;
 class QLineEdit;
 class QPushButton;
 class QCloseEvent;
-namespace dwarfsctl_kde { class OperationStatus; }
+namespace kairna_kde { class OperationStatus; }
 
 namespace dwarfsplugin {
 
-class DwarfsctlJob;
+class KairnaJob;
 
 // UI for vanilla-style checksum export and optional verification.
-// Export wraps: dwarfsctl checksum export <image> --algo <algo> --output <file>
-// Verify wraps: dwarfsctl checksum verify <image> --algo <algo> --input <file> [--dir <dir>]
+// Export wraps: kairna checksum export <image> --algo <algo> --output <file>
+// Verify wraps: kairna checksum verify <image> --algo <algo> --input <file> [--dir <dir>]
 class ChecksumDialog final : public QDialog {
     Q_OBJECT
 public:
@@ -56,8 +56,8 @@ private:
     QLineEdit *m_verifyInput{nullptr};
     QLineEdit *m_verifyDir{nullptr};
 
-    dwarfsctl_kde::OperationStatus *m_status{nullptr};
-    QPointer<DwarfsctlJob> m_job;
+    kairna_kde::OperationStatus *m_status{nullptr};
+    QPointer<KairnaJob> m_job;
     bool m_cancelling{false};
     bool m_closeWhenStopped = false;
     QPushButton *m_cancelBtn{nullptr};

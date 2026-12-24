@@ -19,7 +19,7 @@
 
 #include "operationstatus.h"
 #include "detailsdialog.h"
-#include "dwarfsctljob.h"
+#include "kairnajob.h"
 
 namespace dwarfsplugin {
 
@@ -117,7 +117,7 @@ ChecksumDialog::ChecksumDialog(const QString &imagePath, QWidget *parent)
         form->addRow(i18n("Verify in"), row);
     }
 
-    m_status = new dwarfsctl_kde::OperationStatus(this, QStringLiteral("checksumStatusText"));
+    m_status = new kairna_kde::OperationStatus(this, QStringLiteral("checksumStatusText"));
     root->addWidget(m_status);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
@@ -231,7 +231,7 @@ void ChecksumDialog::startJob(const QStringList &args, const QString &running, c
     m_closeWhenStopped = false;
     m_hasEnv = false;
     m_status->begin(running);
-    auto *job = new DwarfsctlJob({i18n("Checksums"), args, 0, false}, this);
+    auto *job = new KairnaJob({i18n("Checksums"), args, 0, false}, this);
     m_job = job;
     setBusy(true);
     const QString failure = args.value(1) == QLatin1String("verify")

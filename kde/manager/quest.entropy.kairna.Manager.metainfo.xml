@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest> -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>quest.entropy.kairna.Manager</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Kairna</name>
+  <summary>Create, browse, and extract compressed filesystem images</summary>
+  <developer id="quest.entropy">
+    <name>Richard Majewski</name>
+  </developer>
+  <description>
+    <p>Kairna manages compressed DwarFS filesystem images on KDE Plasma. Inspect an image, compare its original and compressed sizes, and explore which folders take up the most space.</p>
+    <p>Browse an image and extract selected files without mounting it. Mount the image read-only to open it as a volume in Dolphin. The same installation also provides image actions in Dolphin and volume controls in the system tray.</p>
+  </description>
+  <launchable type="desktop-id">quest.entropy.kairna.Manager.desktop</launchable>
+  <provides>
+    <binary>kairna-manager</binary>
+  </provides>
+  <url type="homepage">https://kairna.entropy.quest/</url>
+  <url type="bugtracker">https://github.com/UglyEgg/kairna/issues</url>
+  <url type="help">https://kairna.entropy.quest/guide/</url>
+  <url type="vcs-browser">https://github.com/UglyEgg/kairna</url>
+  <releases>
+    <release version="1.5.0" type="development" date="2026-12-23"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

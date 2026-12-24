@@ -27,8 +27,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
-#ifndef DWARFSCTL_PLUGIN_VERSION
-#define DWARFSCTL_PLUGIN_VERSION "(unknown)"
+#ifndef KAIRNA_PLUGIN_VERSION
+#define KAIRNA_PLUGIN_VERSION "(unknown)"
 #endif
 
 namespace {
@@ -157,7 +157,7 @@ QToolButton *artworkLinkButton(const QString &resourcePath,
 AboutDialog::AboutDialog(QWidget *parent)
     : KPageDialog(parent)
 {
-    setWindowTitle(i18n("About DwarFSctl"));
+    setWindowTitle(i18n("About Kairna"));
     setFaceType(KPageDialog::Tabbed);
     setStandardButtons(QDialogButtonBox::Close);
     resize(720, 580);
@@ -165,8 +165,8 @@ AboutDialog::AboutDialog(QWidget *parent)
 
     auto *aboutContent = new QWidget(this);
     auto *root = new QVBoxLayout(aboutContent);
-    root->setContentsMargins(dwarfsctl_kde::contentMargins(aboutContent));
-    root->setSpacing(2 * dwarfsctl_kde::layoutSpacing(aboutContent));
+    root->setContentsMargins(kairna_kde::contentMargins(aboutContent));
+    root->setSpacing(2 * kairna_kde::layoutSpacing(aboutContent));
 
     auto *hero = new QGridLayout();
     hero->setContentsMargins(0, 0, 0, 0);
@@ -175,15 +175,12 @@ AboutDialog::AboutDialog(QWidget *parent)
 
     auto *artButton = new QToolButton(aboutContent);
     artButton->setAutoRaise(true);
-    artButton->setAccessibleName(i18n("DwarFSctl artwork"));
+    artButton->setAccessibleName(i18n("Kairna artwork"));
     artButton->setToolTip(i18n("Show the DwarFS banner"));
     artButton->setCursor(Qt::PointingHandCursor);
     artButton->setFixedSize(184, 184);
-    const QPixmap artwork(QStringLiteral(":/dwarfsctl/dwarfsctl_about.png"));
-    if (!artwork.isNull()) {
-        artButton->setIcon(QIcon(artwork));
-        artButton->setIconSize(QSize(176, 176));
-    }
+    artButton->setIcon(QIcon(QStringLiteral(":/kairna-tray/resources/kairna-app.svg")));
+    artButton->setIconSize(QSize(176, 176));
     QObject::connect(artButton, &QToolButton::clicked, this, [this] {
         showAsciiEasterEgg(this);
     });
@@ -193,16 +190,16 @@ AboutDialog::AboutDialog(QWidget *parent)
     identity->setContentsMargins(0, 2, 0, 0);
     identity->setSpacing(8);
 
-    auto *title = new QLabel(i18n("DwarFSctl"), aboutContent);
+    auto *title = new QLabel(i18n("Kairna"), aboutContent);
     QFont brandFont = title->font();
     brandFont.setPointSizeF(brandFont.pointSizeF() * 1.7);
     brandFont.setBold(true);
     title->setFont(brandFont);
     identity->addWidget(title);
 
-    identity->addWidget(wrappedLabel(i18n("<b>DwarFS images, at home in KDE Plasma.</b>"), aboutContent));
+    identity->addWidget(wrappedLabel(i18n("<b>Filesystem image manager for KDE Plasma</b>"), aboutContent));
     identity->addWidget(wrappedLabel(
-        i18n("Create, browse, mount, and extract compressed filesystem images with DwarFS Utility and Dolphin."),
+        i18n("Create, browse, mount, and extract compressed filesystem images with Kairna and Dolphin."),
         aboutContent));
     auto *linkRow = new QHBoxLayout();
     linkRow->setContentsMargins(0, 4, 0, 0);
@@ -213,20 +210,16 @@ AboutDialog::AboutDialog(QWidget *parent)
         linkRow->addWidget(button);
         connect(button, &QToolButton::clicked, this, [url] { QDesktopServices::openUrl(url); });
     };
-    addLink(QStringLiteral(":/dwarfsctl/homepage-icon.png"),
-            i18n("Visit the DwarFSctl homepage"),
+    addLink(QStringLiteral(":/kairna/homepage-icon.png"),
+            i18n("Visit the Kairna homepage"),
             i18n("Project homepage"),
-            QUrl(QStringLiteral("https://dwfs.entropy.quest/")));
-    addLink(QStringLiteral(":/dwarfsctl/repository-icon.png"),
-            i18n("Open the DwarFSctl project on GitHub"),
+            QUrl(QStringLiteral("https://kairna.entropy.quest/")));
+    addLink(QStringLiteral(":/kairna/repository-icon.png"),
+            i18n("Open the Kairna project on GitHub"),
             i18n("GitHub project"),
-            QUrl(QStringLiteral("https://github.com/UglyEgg/dwarfsctl")));
-    addLink(QStringLiteral(":/dwarfsctl/opendesktop-icon.png"),
-            i18n("Open the DwarFSctl listing on OpenDesktop"),
-            i18n("OpenDesktop listing"),
-            QUrl(QStringLiteral("https://www.opendesktop.org/p/2381869/")));
+            QUrl(QStringLiteral("https://github.com/UglyEgg/kairna")));
     auto *licenseButton = artworkLinkButton(
-        QStringLiteral(":/dwarfsctl/gplv3plus-icon.png"),
+        QStringLiteral(":/kairna/gplv3plus-icon.png"),
         i18n("View the GPLv3+ license"),
         i18n("GPLv3+ license"),
         aboutContent);
@@ -269,14 +262,14 @@ AboutDialog::AboutDialog(QWidget *parent)
     connect(versionRetry, &QToolButton::clicked, versionsBox, loadVersion);
     versions->addRow(i18n("Command-line tool:"), versionRow);
     loadVersion();
-    versions->addRow(i18n("Tray integration:"), new QLabel(QString::fromLatin1(DWARFSCTL_TRAY_VERSION), versionsBox));
-    versions->addRow(i18n("Dolphin integration:"), new QLabel(QString::fromLatin1(DWARFSCTL_PLUGIN_VERSION), versionsBox));
-    versions->addRow(i18n("D-Bus interface:"), new QLabel(QString::number(DWARFSCTL_DBUS_API_MAJOR), versionsBox));
+    versions->addRow(i18n("Tray integration:"), new QLabel(QString::fromLatin1(KAIRNA_TRAY_VERSION), versionsBox));
+    versions->addRow(i18n("Dolphin integration:"), new QLabel(QString::fromLatin1(KAIRNA_PLUGIN_VERSION), versionsBox));
+    versions->addRow(i18n("D-Bus interface:"), new QLabel(QString::number(KAIRNA_DBUS_API_MAJOR), versionsBox));
     root->addWidget(versionsBox);
 
     root->addWidget(separator(aboutContent));
     root->addWidget(wrappedLabel(
-        i18n("DwarFSctl is an independent project and is not affiliated with or endorsed by the DwarFS project. "
+        i18n("Kairna is an independent project and is not affiliated with or endorsed by the DwarFS project. "
              "DwarFS was created by Marcus Holland-Moritz."),
         aboutContent));
     auto *copyright = new QLabel(QStringLiteral("© 2026 Richard Majewski"), aboutContent);
@@ -285,21 +278,21 @@ AboutDialog::AboutDialog(QWidget *parent)
     root->addStretch(1);
 
     auto *aboutItem = addPage(scrollPage(aboutContent, this), i18n("About"));
-    aboutItem->setIcon(QIcon(QStringLiteral(":/dwarfsctl-tray/resources/dwarfsctl-app.svg")));
+    aboutItem->setIcon(QIcon(QStringLiteral(":/kairna-tray/resources/kairna-app.svg")));
 
     auto *creditsContent = new QWidget(this);
     auto *creditsLayout = new QVBoxLayout(creditsContent);
-    creditsLayout->setContentsMargins(dwarfsctl_kde::contentMargins(creditsContent));
-    creditsLayout->setSpacing(2 * dwarfsctl_kde::layoutSpacing(creditsContent));
+    creditsLayout->setContentsMargins(kairna_kde::contentMargins(creditsContent));
+    creditsLayout->setSpacing(2 * kairna_kde::layoutSpacing(creditsContent));
 
     auto *creditsTitle = new QLabel(i18n("People and projects"), creditsContent);
-    creditsTitle->setFont(dwarfsctl_kde::headingFont(creditsTitle->font()));
+    creditsTitle->setFont(kairna_kde::headingFont(creditsTitle->font()));
     creditsLayout->addWidget(creditsTitle);
     creditsLayout->addWidget(wrappedLabel(
-        i18n("DwarFSctl stands on the work of the following people and open-source communities."),
+        i18n("Kairna stands on the work of the following people and open-source communities."),
         creditsContent));
 
-    auto *projectBox = new QGroupBox(i18n("DwarFSctl"), creditsContent);
+    auto *projectBox = new QGroupBox(i18n("Kairna"), creditsContent);
     auto *projectLayout = new QVBoxLayout(projectBox);
     projectLayout->addWidget(creditRow(
         QStringLiteral("user-identity"),
@@ -307,8 +300,7 @@ AboutDialog::AboutDialog(QWidget *parent)
         i18n("Application design and development, KDE integration, packaging, and visual identity."),
         projectBox));
     projectLayout->addWidget(wrappedLabel(
-        i18n("Richard Majewski created the main About illustration with GPT‑5.5 Pro and ChatGPT Images 2.0. "
-             "The four About shortcut icons were created with image generation in OpenAI Codex."),
+        i18n("Kairna’s application, document and shortcut artwork was created with assistance from OpenAI Codex."),
         projectBox));
     creditsLayout->addWidget(projectBox);
 
@@ -318,7 +310,7 @@ AboutDialog::AboutDialog(QWidget *parent)
         QStringLiteral("folder-compress"),
         i18n("DwarFS"),
         i18n("Created by <a href=\"%1\">Marcus Holland-Moritz and contributors</a>. "
-             "DwarFSctl builds and ships checksum-pinned DwarFS 0.15.10 libraries.",
+             "Kairna builds and ships checksum-pinned DwarFS 0.15.10 libraries.",
              QStringLiteral("https://github.com/mhx/dwarfs")),
         foundationBox));
     foundationLayout->addWidget(separator(foundationBox));
@@ -350,7 +342,7 @@ AboutDialog::AboutDialog(QWidget *parent)
     creditsItem->setIcon(QIcon::fromTheme(QStringLiteral("help-about")));
 
     auto *license = documentPage(
-        resourceText(QStringLiteral(":/dwarfsctl/LICENSE.txt"), i18n("License text is unavailable.")),
+        resourceText(QStringLiteral(":/kairna/LICENSE.txt"), i18n("License text is unavailable.")),
         this);
     auto *licenseItem = addPage(license, i18n("License"));
     licenseItem->setIcon(QIcon::fromTheme(QStringLiteral("text-x-copying")));
@@ -359,7 +351,7 @@ AboutDialog::AboutDialog(QWidget *parent)
     });
 
     auto *changeLog = documentPage(
-        resourceText(QStringLiteral(":/dwarfsctl/CHANGELOG.md"), i18n("Change log is unavailable.")),
+        resourceText(QStringLiteral(":/kairna/CHANGELOG.md"), i18n("Change log is unavailable.")),
         this);
     changeLog->setObjectName(QStringLiteral("changeLogBrowser"));
     changeLog->setAccessibleName(i18n("Release history"));

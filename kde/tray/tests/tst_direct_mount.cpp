@@ -23,13 +23,13 @@ class DirectMountTest final : public QObject {
         return nullptr;
     }
 private Q_SLOTS:
-    void initTestCase() { KLocalizedString::setApplicationDomain("dwarfsctl"); }
+    void initTestCase() { KLocalizedString::setApplicationDomain("kairna"); }
     void workerRemainsResponsiveAndCannotOverlapOrCancel()
     {
-        dwarfsctl_tray::DirectMountOperation operation;
+        kairna_tray::DirectMountOperation operation;
         const auto gate = std::make_shared<QSemaphore>();
         const auto started = std::make_shared<std::atomic<bool>>(false);
-        QSignalSpy result(&operation, &dwarfsctl_tray::DirectMountOperation::finished);
+        QSignalSpy result(&operation, &kairna_tray::DirectMountOperation::finished);
         QVERIFY(operation.start(QStringLiteral("Mount"), QStringLiteral("Mounting…"), QStringLiteral("Mounted"), [gate, started] {
             started->store(true);
             gate->acquire();
@@ -70,8 +70,8 @@ private Q_SLOTS:
     void failuresAndInvalidResponsesStayInTheSamePlainTextSurface()
     {
         QFETCH(QByteArray, payload); QFETCH(QString, text);
-        dwarfsctl_tray::DirectMountOperation operation;
-        QSignalSpy result(&operation, &dwarfsctl_tray::DirectMountOperation::finished);
+        kairna_tray::DirectMountOperation operation;
+        QSignalSpy result(&operation, &kairna_tray::DirectMountOperation::finished);
         QVERIFY(operation.start(QStringLiteral("Mount"), QStringLiteral("Mounting…"), QStringLiteral("Mounted"), [payload] { return payload; }));
         auto *dialog = feedback(); QVERIFY(dialog);
         QTRY_COMPARE(result.count(), 1);
@@ -87,7 +87,7 @@ private Q_SLOTS:
     {
         auto done = std::make_shared<std::atomic<bool>>(false);
         {
-            dwarfsctl_tray::DirectMountOperation operation;
+            kairna_tray::DirectMountOperation operation;
             QVERIFY(operation.start(QStringLiteral("Mount"), {}, {}, [done] {
                 QThread::msleep(30);
                 done->store(true);

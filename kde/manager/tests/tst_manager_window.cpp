@@ -9,7 +9,7 @@
 #include "imagelabel.h"
 #include "mountscache.h"
 #include "traydbus.h"
-#include "dwarfsctljob.h"
+#include "kairnajob.h"
 #include <memory>
 #include "visualizationwidgets.h"
 
@@ -54,7 +54,7 @@ class MountFixture final : public QDBusVirtualObject {
     QJsonArray m_mounts;
 public:
     QString introspect(const QString &) const override {
-        return QStringLiteral("<interface name='org.quest.entropy.dwarfsctl.Mounts1'>"
+        return QStringLiteral("<interface name='quest.entropy.kairna.Mounts1'>"
             "<method name='ListMounts'><arg type='s' direction='out'/></method>"
             "<method name='SetMounts'><arg type='s' direction='in'/></method>"
             "<signal name='MountsChanged'><arg type='s'/></signal></interface>");
@@ -82,15 +82,15 @@ public:
 class BrowserBackend final {
 public:
     BrowserBackend()
-        : oldConfig(qgetenv("XDG_CONFIG_HOME")), oldBackend(qgetenv("DWARFSCTL_BIN"))
+        : oldConfig(qgetenv("XDG_CONFIG_HOME")), oldBackend(qgetenv("KAIRNA_BIN"))
     {
         qputenv("XDG_CONFIG_HOME", directory.path().toUtf8());
-        qputenv("DWARFSCTL_BIN", directory.filePath(QStringLiteral("backend")).toUtf8());
+        qputenv("KAIRNA_BIN", directory.filePath(QStringLiteral("backend")).toUtf8());
     }
     ~BrowserBackend()
     {
         if (oldConfig.isNull()) qunsetenv("XDG_CONFIG_HOME"); else qputenv("XDG_CONFIG_HOME", oldConfig);
-        if (oldBackend.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", oldBackend);
+        if (oldBackend.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", oldBackend);
     }
     bool prepare()
     {
@@ -128,7 +128,7 @@ elif command=='ls':
     time.sleep(0.15)
     details=dict(entries=[dict(name='<literal>[*] Ω.dwarfs',path='/<literal>[*] Ω.dwarfs',mode=33188,is_dir=False,size=42)])
 elif command=='usage':
-    details=dict(schema='dwarfsctl.usage.v1',root=dict(name='',path='/',type='directory',size=84 if sys.argv[2].endswith('/usage-delayed.dwarfs') else 42,files=1,directories=0,children=[]))
+    details=dict(schema='kairna.usage.v1',root=dict(name='',path='/',type='directory',size=84 if sys.argv[2].endswith('/usage-delayed.dwarfs') else 42,files=1,directories=0,children=[]))
 else:
     if command=='status' and sys.argv[2].endswith('/delayed.dwarfs'): time.sleep(0.35)
     details=dict(mounted=False)
@@ -150,7 +150,7 @@ print(json.dumps(dict(ok=True,command=command,details=details)))
     }
     QSettings settings() const
     {
-        const auto folder = directory.filePath(QStringLiteral("dwarfsctl"));
+        const auto folder = directory.filePath(QStringLiteral("kairna"));
         QDir().mkpath(folder);
         return QSettings(QDir(folder).filePath(QStringLiteral("manager.ini")), QSettings::IniFormat);
     }
@@ -236,8 +236,8 @@ class ManagerWindowTest final : public QObject {
 private Q_SLOTS:
     void initTestCase()
     {
-        KLocalizedString::setApplicationDomain("dwarfsctl");
-        QVERIFY(qEnvironmentVariable("DWARFSCTL_TEST_PRIVATE_BUS") == QLatin1String("1"));
+        KLocalizedString::setApplicationDomain("kairna");
+        QVERIFY(qEnvironmentVariable("KAIRNA_TEST_PRIVATE_BUS") == QLatin1String("1"));
         auto bus = QDBusConnection::sessionBus();
         QVERIFY(bus.isConnected());
         QVERIFY(!bus.interface()->isServiceRegistered(QString::fromLatin1(dwarfsplugin::kTrayDbusService)));
@@ -483,7 +483,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         BrowserBackend backend;
         QVERIFY(backend.prepare());
         const auto path = backend.image(QStringLiteral("startup.dwarfs"));
-        QVERIFY(dwarfsctl_kde::rememberImage(path));
+        QVERIFY(kairna_kde::rememberImage(path));
         DwarfsManagerWindow window;
         QTRY_VERIFY(imageList(window)->currentItem());
         QCOMPARE(imageList(window)->currentItem()->data(Qt::UserRole + 1).toString(), path);
@@ -522,7 +522,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QTRY_VERIFY(imageItem(window, missing));
         QTRY_VERIFY(!backend.settings().contains(QStringLiteral("recent/images")));
         QTRY_COMPARE(backend.settings().value(QStringLiteral("view/selected")).toString(), QStringLiteral("files"));
-        QCOMPARE(dwarfsctl_kde::readRecentImages(), QStringList{missing});
+        QCOMPARE(kairna_kde::readRecentImages(), QStringList{missing});
     }
 
     void unavailableHistoryRemainsVisibleAndCanBeLocated()
@@ -530,7 +530,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         BrowserBackend backend;
         QVERIFY(backend.prepare());
         const auto missing = backend.directory.filePath(QStringLiteral("missing.dwarfs"));
-        QVERIFY(dwarfsctl_kde::rememberImage(missing));
+        QVERIFY(kairna_kde::rememberImage(missing));
         { auto settings = backend.settings(); settings.setValue(QStringLiteral("view/selected"), QStringLiteral("files")); settings.sync(); }
         DwarfsManagerWindow window;
         QTRY_VERIFY(imageItem(window, missing));
@@ -566,8 +566,8 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         const auto missing = backend.directory.filePath(QStringLiteral("mounted-source.dwarfs"));
         const auto preserved = backend.image(QStringLiteral("preserved.dwarfs"));
         const QString mountpoint = QStringLiteral("/synthetic/mounted-volume");
-        QVERIFY(dwarfsctl_kde::rememberImage(preserved));
-        QVERIFY(dwarfsctl_kde::rememberImage(missing));
+        QVERIFY(kairna_kde::rememberImage(preserved));
+        QVERIFY(kairna_kde::rememberImage(missing));
         setCachedMounts(missing, mountpoint);
         DwarfsManagerWindow window;
         QVERIFY(imageItem(window, missing));
@@ -582,12 +582,12 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         sourceActionsDisabled(window);
         QTRY_VERIFY(action(window, "forgetImageAction")->isEnabled());
         action(window, "forgetImageAction")->trigger();
-        QTRY_VERIFY(!dwarfsctl_kde::readRecentImages().contains(missing));
+        QTRY_VERIFY(!kairna_kde::readRecentImages().contains(missing));
         QVERIFY(imageItem(window, missing));
         QVERIFY(action(window, "mountAction")->isEnabled());
         QTRY_VERIFY(action(window, "clearRecentImagesAction")->isEnabled());
         action(window, "clearRecentImagesAction")->trigger();
-        QTRY_VERIFY(dwarfsctl_kde::readRecentImages().isEmpty());
+        QTRY_VERIFY(kairna_kde::readRecentImages().isEmpty());
         QVERIFY(imageItem(window, missing));
         QTRY_COMPARE(imageList(window)->count(), 2); // Mounted heading plus its retained image.
         QFile file(preserved);
@@ -600,13 +600,13 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
     {
         BrowserBackend backend;
         QVERIFY(backend.prepare());
-        QVERIFY(dwarfsctl_kde::setRecentImageLimit(0));
+        QVERIFY(kairna_kde::setRecentImageLimit(0));
         const auto path = backend.image(QStringLiteral("session.dwarfs"));
         DwarfsManagerWindow window;
         window.openImages({path});
         QVERIFY(imageItem(window, path));
         QCOMPARE(imageList(window)->item(0)->text(), QStringLiteral("Open Images"));
-        QVERIFY(dwarfsctl_kde::recentImages().isEmpty());
+        QVERIFY(kairna_kde::recentImages().isEmpty());
         QTRY_VERIFY_WITH_TIMEOUT(action(window, "extractAction")->isEnabled(), 5000);
         QVERIFY(!action(window, "clearRecentImagesAction")->isEnabled());
         QTRY_VERIFY(action(window, "forgetImageAction")->isEnabled());
@@ -652,7 +652,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QVERIFY(backend.prepare());
         const auto missing = backend.directory.filePath(QStringLiteral("old-location.dwarfs"));
         const auto replacement = backend.image(QStringLiteral("new-location.dwarfs"));
-        QVERIFY(dwarfsctl_kde::rememberImage(missing));
+        QVERIFY(kairna_kde::rememberImage(missing));
         { auto settings = backend.settings(); settings.setValue(QStringLiteral("view/selected"), QStringLiteral("files")); settings.sync(); }
         DwarfsManagerWindow window;
         window.show();
@@ -697,8 +697,8 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QVERIFY(chooserOpened);
         QVERIFY(!timedOut);
         if (originalReturns) {
-            QVERIFY(dwarfsctl_kde::recentImages().contains(missing));
-            QVERIFY(!dwarfsctl_kde::recentImages().contains(replacement));
+            QVERIFY(kairna_kde::recentImages().contains(missing));
+            QVERIFY(!kairna_kde::recentImages().contains(replacement));
             QVERIFY(imageItem(window, missing));
             QCOMPARE(imageList(window)->currentItem()->data(Qt::UserRole + 1).toString(), missing);
             QFile original(missing);
@@ -706,8 +706,8 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
             QCOMPARE(original.readAll(), QByteArray("original returned"));
         } else {
             QTRY_VERIFY(!imageItem(window, missing));
-            QVERIFY(!dwarfsctl_kde::readRecentImages().contains(missing));
-            QVERIFY(dwarfsctl_kde::readRecentImages().contains(replacement));
+            QVERIFY(!kairna_kde::readRecentImages().contains(missing));
+            QVERIFY(kairna_kde::readRecentImages().contains(replacement));
             QCOMPARE(imageList(window)->currentItem()->data(Qt::UserRole + 1).toString(), replacement);
             QVERIFY(!QFileInfo::exists(missing));
         }
@@ -725,16 +725,16 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QVERIFY(backend.prepare());
         const auto first = backend.directory.filePath(QStringLiteral("first-unavailable.dwarfs"));
         const auto second = backend.directory.filePath(QStringLiteral("second-unavailable.dwarfs"));
-        QVERIFY(dwarfsctl_kde::rememberImage(first));
+        QVERIFY(kairna_kde::rememberImage(first));
         DwarfsManagerWindow window;
         QTRY_VERIFY(imageItem(window, first));
-        QVERIFY(dwarfsctl_kde::rememberImage(second));
+        QVERIFY(kairna_kde::rememberImage(second));
         QTRY_VERIFY_WITH_TIMEOUT(imageItem(window, second), 5000);
-        QVERIFY(dwarfsctl_kde::forgetImage(first));
+        QVERIFY(kairna_kde::forgetImage(first));
         QTRY_VERIFY_WITH_TIMEOUT(!imageItem(window, first), 5000);
         QCOMPARE(imageList(window)->currentItem()->data(Qt::UserRole + 1).toString(), second);
         QVERIFY(action(window, "locateImageAction")->isEnabled());
-        QVERIFY(dwarfsctl_kde::clearRecentImages());
+        QVERIFY(kairna_kde::clearRecentImages());
         QTRY_COMPARE_WITH_TIMEOUT(imageList(window)->count(), 0, 5000);
     }
     void staleStatusCompletionCannotLeaveUnavailableSelectionDisabled()
@@ -743,8 +743,8 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QVERIFY(backend.prepare());
         const auto available = backend.image(QStringLiteral("delayed.dwarfs"));
         const auto missing = backend.directory.filePath(QStringLiteral("missing-after-delay.dwarfs"));
-        QVERIFY(dwarfsctl_kde::rememberImage(missing));
-        QVERIFY(dwarfsctl_kde::rememberImage(available));
+        QVERIFY(kairna_kde::rememberImage(missing));
+        QVERIFY(kairna_kde::rememberImage(available));
         DwarfsManagerWindow window;
         QTRY_VERIFY(imageItem(window, available));
         QVERIFY(imageItem(window, missing));
@@ -764,14 +764,14 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QVERIFY(backend.prepare());
         const auto first = backend.image(QStringLiteral("racing.dwarfs"));
         const auto other = backend.image(QStringLiteral("other.dwarfs"));
-        QVERIFY(dwarfsctl_kde::rememberImage(other));
-        QVERIFY(dwarfsctl_kde::rememberImage(first));
+        QVERIFY(kairna_kde::rememberImage(other));
+        QVERIFY(kairna_kde::rememberImage(first));
         { auto settings = backend.settings(); settings.setValue(QStringLiteral("view/selected"), QStringLiteral("files")); settings.sync(); }
         DwarfsManagerWindow window;
         QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(backend.directory.filePath(QStringLiteral("backend.race-started"))), 5000);
-        const auto originalJobs = window.findChildren<dwarfsplugin::DwarfsctlJob *>();
+        const auto originalJobs = window.findChildren<dwarfsplugin::KairnaJob *>();
         QCOMPARE(originalJobs.size(), 1);
-        QPointer<dwarfsplugin::DwarfsctlJob> originalJob = originalJobs.constFirst();
+        QPointer<dwarfsplugin::KairnaJob> originalJob = originalJobs.constFirst();
         QSignalSpy originalFinished(originalJob, &KJob::result);
         imageList(window)->setCurrentItem(imageItem(window, other));
         imageList(window)->setCurrentItem(imageItem(window, first));
@@ -797,7 +797,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QVERIFY(backend.prepare());
         const auto first = backend.image(QStringLiteral("usage-first.dwarfs"));
         const auto delayed = backend.image(QStringLiteral("usage-delayed.dwarfs"));
-        const auto identity = dwarfsctl_kde::fileIdentity(first);
+        const auto identity = kairna_kde::fileIdentity(first);
         QVERIFY(identity);
         DwarfsManagerWindow window;
         window.findChild<QTabWidget *>(QStringLiteral("imageViews"))->setCurrentIndex(2);
@@ -820,14 +820,14 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QTest::qWait(150);
         QVERIFY(rings->hasUsage());
         QCOMPARE(rings->totalBytes(), quint64(42));
-        QVERIFY(dwarfsctl_kde::fileIdentity(first) == identity);
+        QVERIFY(kairna_kde::fileIdentity(first) == identity);
     }
     void imageReplacementEndsUsageLoadingAndCanBeRetried()
     {
         BrowserBackend backend;
         QVERIFY(backend.prepare());
         const auto path = backend.image(QStringLiteral("usage-delayed.dwarfs"));
-        const auto original = dwarfsctl_kde::fileIdentity(path);
+        const auto original = kairna_kde::fileIdentity(path);
         QVERIFY(original);
         DwarfsManagerWindow window;
         window.findChild<QTabWidget *>(QStringLiteral("imageViews"))->setCurrentIndex(2);
@@ -842,7 +842,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         const QByteArray replacementContents("replacement image");
         QCOMPARE(replacement.write(replacementContents), replacementContents.size());
         QVERIFY(replacement.commit());
-        QVERIFY(dwarfsctl_kde::fileIdentity(path) != original);
+        QVERIFY(kairna_kde::fileIdentity(path) != original);
 
         QFile release(backend.directory.filePath(QStringLiteral("backend.usage-release")));
         QVERIFY(release.open(QIODevice::WriteOnly));
@@ -864,7 +864,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         BrowserBackend backend;
         QVERIFY(backend.prepare());
         const auto first = backend.image(QStringLiteral("usage-recovery.dwarfs"));
-        const auto identity = dwarfsctl_kde::fileIdentity(first);
+        const auto identity = kairna_kde::fileIdentity(first);
         DwarfsManagerWindow window;
         window.findChild<QTabWidget *>(QStringLiteral("imageViews"))->setCurrentIndex(2);
         auto *rings = static_cast<ContentRingsWidget *>(window.findChild<QWidget *>(QStringLiteral("contentRings")));
@@ -878,7 +878,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QVERIFY(QMetaObject::invokeMethod(&window, "refreshImages"));
         QTRY_VERIFY_WITH_TIMEOUT(rings->hasUsage(), 5000);
         QCOMPARE(rings->totalBytes(), quint64(42));
-        QVERIFY(dwarfsctl_kde::fileIdentity(first) == identity);
+        QVERIFY(kairna_kde::fileIdentity(first) == identity);
     }
 
     void visualizationsUseExactAggregateData()
@@ -890,7 +890,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
 
         ContentRingsWidget rings;
         const QJsonObject usage{
-            {QStringLiteral("schema"), QStringLiteral("dwarfsctl.usage.v1")},
+            {QStringLiteral("schema"), QStringLiteral("kairna.usage.v1")},
             {QStringLiteral("root"), QJsonObject{
                 {QStringLiteral("name"), QString()},
                 {QStringLiteral("path"), QStringLiteral("/")},
@@ -1038,10 +1038,10 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
 
     void captureDocumentationScreenshots()
     {
-        const QString directory = qEnvironmentVariable("DWARFSCTL_SCREENSHOT_DIR");
+        const QString directory = qEnvironmentVariable("KAIRNA_SCREENSHOT_DIR");
         if (directory.isEmpty())
             QSKIP("Documentation capture was not requested");
-        const QString image = qEnvironmentVariable("DWARFSCTL_SCREENSHOT_IMAGE");
+        const QString image = qEnvironmentVariable("KAIRNA_SCREENSHOT_IMAGE");
         QVERIFY(QFileInfo::exists(image));
         DwarfsManagerWindow window;
         window.resize(1100, 760);
@@ -1061,7 +1061,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         auto *browser = window.findChild<ImageBrowserWidget *>();
         QVERIFY(browser);
         QTRY_VERIFY_WITH_TIMEOUT(browser->isReady(), 10000);
-        const auto folder = qEnvironmentVariable("DWARFSCTL_SCREENSHOT_FOLDER");
+        const auto folder = qEnvironmentVariable("KAIRNA_SCREENSHOT_FOLDER");
         if (!folder.isEmpty()) {
             auto *tree = browser->findChild<QTreeView *>(QStringLiteral("imageBrowserView"));
             QVERIFY(tree);

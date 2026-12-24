@@ -29,11 +29,11 @@ case "$distro" in
  fedora)
   host_arch=$(rpm --eval '%{_arch}')
   [[ "$host_arch" == "$FEDORA_ARCH" ]] || { echo "Fedora target architecture $FEDORA_ARCH does not match this host ($host_arch)" >&2; exit 2; }
-  package="$PWD/build-out/fedora/dwarfs-dolphin-$version-1.fc$FEDORA_RELEASE.$host_arch.rpm"
+  package="$PWD/build-out/fedora/kairna-$version-1.fc$FEDORA_RELEASE.$host_arch.rpm"
   ;;
- debian) package="$PWD/build-out/debian/dwarfs-dolphin_${version}-1_debian13_amd64.deb" ;;
- ubuntu) package="$PWD/build-out/ubuntu/dwarfs-dolphin_${version}-1_ubuntu26.04_amd64.deb" ;;
- neon) package="$PWD/build-out/neon/dwarfs-dolphin_${version}-1_neon24.04_amd64.deb" ;;
+ debian) package="$PWD/build-out/debian/kairna_${version}-1_debian13_amd64.deb" ;;
+ ubuntu) package="$PWD/build-out/ubuntu/kairna_${version}-1_ubuntu26.04_amd64.deb" ;;
+ neon) package="$PWD/build-out/neon/kairna_${version}-1_neon24.04_amd64.deb" ;;
 esac
 [[ -f "$package" ]] || { echo "Built package not found: $package" >&2; exit 1; }
 case "$distro" in

@@ -43,14 +43,14 @@ else:
 )PY");
         backend.close();
         QVERIFY(backend.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-        const auto original = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", executable.toUtf8());
-        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", original); });
+        const auto original = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", executable.toUtf8());
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
         QFile image(directory.filePath(QStringLiteral("sample.dwarfs")));
         QVERIFY(image.open(QIODevice::WriteOnly));
         image.write("DWARFS");
         image.close();
-        QPluginLoader loader(QStringLiteral(DWARFSCTL_ACTION_PLUGIN));
+        QPluginLoader loader(QStringLiteral(KAIRNA_ACTION_PLUGIN));
         auto *factory = qobject_cast<KPluginFactory *>(loader.instance());
         QVERIFY2(factory, qPrintable(loader.errorString()));
         QWidget parent;

@@ -17,11 +17,11 @@
 #include <functional>
 #include <memory>
 
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 inline QString imageHistoryPath()
 {
     return QDir(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation))
-        .filePath(QStringLiteral("dwarfsctl/tray.ini"));
+        .filePath(QStringLiteral("kairna/tray.ini"));
 }
 inline QString canonicalImagePath(const QString &path)
 {

@@ -1,7 +1,7 @@
 # Mount service API
 
-The DwarFSctl tray application exposes mount control on the session D-Bus. The
-Dolphin integration and `dwarfsctl` CLI use this service so one process owns the
+The Kairna tray application exposes mount control on the session D-Bus. The
+Dolphin integration and `kairna` CLI use this service so one process owns the
 mount registry and emits state changes.
 
 Mounts1 is a stable public interface. Additive methods, signals and optional JSON
@@ -14,9 +14,9 @@ interface such as `Mounts2`.
 | Item | Value |
 |---|---|
 | Bus | Session bus |
-| Service | `org.quest.entropy.dwarfsctl.Tray` |
-| Object | `/org/quest/entropy/dwarfsctl/Mounts` |
-| Interface | `org.quest.entropy.dwarfsctl.Mounts1` |
+| Service | `quest.entropy.kairna.Tray` |
+| Object | `/quest/entropy/kairna/Mounts` |
+| Interface | `quest.entropy.kairna.Mounts1` |
 | API major | `1` |
 
 The service is D-Bus activatable. A client may make its first call while the tray

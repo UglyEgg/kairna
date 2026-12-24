@@ -6,7 +6,7 @@
 using namespace ctl;
 int main(int argc, char **argv) {
   QCoreApplication app(argc, argv);
-  QCoreApplication::setApplicationName("dwarfsctl");
+  QCoreApplication::setApplicationName("kairna");
   QCoreApplication::setApplicationVersion(CTL_VERSION);
   auto raw = app.arguments();
   raw.removeFirst();
@@ -16,19 +16,19 @@ int main(int argc, char **argv) {
     install_cancellation_handlers();
     auto in = parse(raw);
     if (in.meta == MetaCommand::Version) {
-      std::cout << "dwarfsctl " CTL_VERSION
+      std::cout << "kairna " CTL_VERSION
                    "\nUnofficial KDE integration for DwarFS.\nNot "
                    "affiliated with or endorsed by the DwarFS project.\n";
       return 0;
     }
     if (in.meta == MetaCommand::Help) {
       std::cout
-          << "dwarfsctl " CTL_VERSION
-             " — C++ KDE integration backend\nUsage: dwarfsctl "
+          << "kairna " CTL_VERSION
+             " — C++ KDE integration backend\nUsage: kairna "
              "[--config FILE] [--verbose] COMMAND [OPTIONS]\n\nCommands:\n";
       for (auto const &c : command_paths())
         std::cout << "  " << c << '\n';
-      std::cout << "\nSee dwarfsctl(1) for flags and arguments. Results use "
+      std::cout << "\nSee kairna(1) for flags and arguments. Results use "
                    "JSON envelopes.\n";
       return 0;
     }

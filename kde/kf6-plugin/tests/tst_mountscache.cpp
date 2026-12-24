@@ -30,8 +30,8 @@ public:
     QString introspect(const QString &path) const override
     {
         if (path == QLatin1String(dwarfsplugin::kTrayDbusPath))
-            return QStringLiteral("<interface name='org.quest.entropy.dwarfsctl.Tray'><method name='Ping'/></interface>");
-        return QStringLiteral("<interface name='org.quest.entropy.dwarfsctl.Mounts1'>"
+            return QStringLiteral("<interface name='quest.entropy.kairna.Tray'><method name='Ping'/></interface>");
+        return QStringLiteral("<interface name='quest.entropy.kairna.Mounts1'>"
             "<method name='ListMounts'><arg direction='out' type='s'/></method>"
             "<method name='Emit'><arg direction='in' type='s'/></method>"
             "<method name='Relinquish'/><method name='Calls'><arg direction='out' type='i'/></method>"
@@ -102,7 +102,7 @@ class MountsCacheTest final : public QObject {
 private Q_SLOTS:
     void initTestCase()
     {
-        QVERIFY2(qEnvironmentVariable("DWARFSCTL_TEST_PRIVATE_BUS") == QLatin1String("1"), "Requires a dedicated dbus-run-session");
+        QVERIFY2(qEnvironmentVariable("KAIRNA_TEST_PRIVATE_BUS") == QLatin1String("1"), "Requires a dedicated dbus-run-session");
         QVERIFY(!QDBusConnection::sessionBus().interface()->isServiceRegistered(QString::fromLatin1(dwarfsplugin::kTrayDbusService)));
         cache = dwarfsplugin::MountsCache::instance();
         QVERIFY(!cache->isKnown());

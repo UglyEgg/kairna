@@ -11,13 +11,13 @@
 namespace dwarfsplugin {
 
 // Keep the D-Bus name aligned with the canonical domain (entropy.quest).
-static constexpr const char* kTrayDbusService = "org.quest.entropy.dwarfsctl.Tray";
-static constexpr const char* kTrayDbusPath = "/org/quest/entropy/dwarfsctl/Tray";
-static constexpr const char* kTrayDbusInterface = "org.quest.entropy.dwarfsctl.Tray";
+static constexpr const char* kTrayDbusService = "quest.entropy.kairna.Tray";
+static constexpr const char* kTrayDbusPath = "/quest/entropy/kairna/Tray";
+static constexpr const char* kTrayDbusInterface = "quest.entropy.kairna.Tray";
 
 // Mount-agent interface (tray-owned API).
-static constexpr const char* kMountsDbusPath = "/org/quest/entropy/dwarfsctl/Mounts";
-static constexpr const char* kMountsDbusInterface = "org.quest.entropy.dwarfsctl.Mounts1";
+static constexpr const char* kMountsDbusPath = "/quest/entropy/kairna/Mounts";
+static constexpr const char* kMountsDbusInterface = "quest.entropy.kairna.Mounts1";
 
 inline void showTrayAbout()
 {

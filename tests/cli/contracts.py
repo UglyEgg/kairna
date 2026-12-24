@@ -12,12 +12,12 @@ import fcntl
 
 cli, engine = (str(Path(p).resolve()) for p in sys.argv[1:3])
 checks = 0
-with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
+with tempfile.TemporaryDirectory(prefix='kairna-cpp-') as tmp:
     root = Path(tmp)
     runtime = root / 'run'
     runtime.mkdir(mode=0o700)
     env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(root/'config'), XDG_CACHE_HOME=str(root/'cache'),
-               XDG_RUNTIME_DIR=str(runtime), XDG_DATA_HOME=str(root/'data'), PATH='/nonexistent', DWARFSCTL_ENGINE=engine, DBUS_SESSION_BUS_ADDRESS='unix:path='+str(root/'absent-bus'))
+               XDG_RUNTIME_DIR=str(runtime), XDG_DATA_HOME=str(root/'data'), PATH='/nonexistent', KAIRNA_ENGINE=engine, DBUS_SESSION_BUS_ADDRESS='unix:path='+str(root/'absent-bus'))
     config = root/'override.toml'
     config.write_text('[ui]\nopen_after_mount=true\n')
 
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     assert cfg['ui']['command_timeout_ms']==300000
     assert 'paths' not in cfg
     run('config','show','--section','unknown',code=2)
-    user=root/'config/dwarfs-dolphin/config.toml'
+    user=root/'config/kairna/config.toml'
     user.parent.mkdir(parents=True)
     user.write_text('[ui]\nopen_after_mount=false\ncommand_timeout_ms=123\n[places]\nwrite_sidecar=false\n')
     assert run('config','show',override=None)['ui']['open_after_mount'] is False
@@ -116,18 +116,18 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     assert any(row['type']=='.txt' and row['files']>=13 for row in measured['summary']['source_types'])
     assert sum(row['files'] for row in measured['summary']['source_types'])==14
     assert sum(row['original_bytes'] for row in measured['summary']['source_types'])==measured['summary']['original_bytes']
-    assert not img.exists() and not list(root.glob('.dwarfsctl-*'))
-    with tempfile.TemporaryDirectory(prefix='.dwarfsctl-preview-', dir=root) as stage_name:
+    assert not img.exists() and not list(root.glob('.kairna-*'))
+    with tempfile.TemporaryDirectory(prefix='.kairna-preview-', dir=root) as stage_name:
         stage=Path(stage_name)
         stage.chmod(0o1700)
-        stale=root/'.dwarfsctl-preview-stale1'
-        active=root/'.dwarfsctl-preview-active'
-        unmarked=root/'.dwarfsctl-preview-old123'
+        stale=root/'.kairna-preview-stale1'
+        active=root/'.kairna-preview-active'
+        unmarked=root/'.kairna-preview-old123'
         for sibling in (stale, active, unmarked):
             sibling.mkdir(mode=0o700)
             (sibling/'candidate.dwarfs').write_bytes(b'temporary')
         stale.chmod(0o1700)
-        (stale/'.dwarfsctl-123456').write_bytes(b'interrupted build')
+        (stale/'.kairna-123456').write_bytes(b'interrupted build')
         active.chmod(0o1700)
         directory_fd=os.open(active, os.O_RDONLY | os.O_DIRECTORY)
         try:
@@ -157,35 +157,35 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     assert img.is_file() and not stage.exists()
     # A document portal may report 0700 while omitting the sticky marker.
     portable_output=root/'portable-preview.dwarfs'
-    with tempfile.TemporaryDirectory(prefix='.dwarfsctl-preview-', dir=root) as stage_name:
+    with tempfile.TemporaryDirectory(prefix='.kairna-preview-', dir=root) as stage_name:
         stage=Path(stage_name)
         stage.chmod(0o700)
-        marker=stage/'.dwarfsctl-preview-lease'
+        marker=stage/'.kairna-preview-lease'
         marker.write_bytes(b'not a preview lease')
         marker.chmod(0o600)
         run('build',src,'--output',portable_output,'--preview','--preview-stage',stage,code=4)
         marker.unlink()
         external_marker=root/'external-marker'
-        external_marker.write_bytes(b'DwarFSctl preview lease v1\n')
+        external_marker.write_bytes(b'Kairna preview lease v1\n')
         external_marker.chmod(0o600)
         marker.symlink_to(external_marker)
         run('build',src,'--output',portable_output,'--preview','--preview-stage',stage,code=4)
         marker.unlink()
         def marker_for(directory):
             identity=directory.stat()
-            return f'DwarFSctl preview lease v1\n{identity.st_dev}:{identity.st_ino}\n'.encode()
+            return f'Kairna preview lease v1\n{identity.st_dev}:{identity.st_ino}\n'.encode()
         marker.write_bytes(marker_for(stage))
         marker.chmod(0o600)
-        stale=root/'.dwarfsctl-preview-portal'
+        stale=root/'.kairna-preview-portal'
         stale.mkdir(mode=0o700)
-        (stale/'.dwarfsctl-preview-lease').write_bytes(marker_for(stale))
-        (stale/'.dwarfsctl-preview-lease').chmod(0o600)
+        (stale/'.kairna-preview-lease').write_bytes(marker_for(stale))
+        (stale/'.kairna-preview-lease').chmod(0o600)
         (stale/'candidate.dwarfs').write_bytes(b'abandoned preview')
-        other_view=root/'.dwarfsctl-preview-other0'
+        other_view=root/'.kairna-preview-other0'
         other_view.mkdir(mode=0o700)
         other_view.chmod(0o1700)
-        (other_view/'.dwarfsctl-preview-lease').write_bytes(marker.read_bytes())
-        (other_view/'.dwarfsctl-preview-lease').chmod(0o600)
+        (other_view/'.kairna-preview-lease').write_bytes(marker.read_bytes())
+        (other_view/'.kairna-preview-lease').chmod(0o600)
         (other_view/'candidate.dwarfs').write_bytes(b'active through another view')
         held=os.open(stale,os.O_RDONLY|os.O_DIRECTORY)
         try:
@@ -197,7 +197,7 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
         measured=run('build',src,'--output',portable_output,'--preview','--preview-stage',stage)
         assert not stale.exists() and not portable_output.exists()
         assert (other_view/'candidate.dwarfs').read_bytes()==b'active through another view'
-        assert (other_view/'.dwarfsctl-preview-lease').read_bytes()==marker.read_bytes()
+        assert (other_view/'.kairna-preview-lease').read_bytes()==marker.read_bytes()
         candidate=Path(measured['preview_candidate'])
         run('build',src,'--output',portable_output,'--publish-preview',candidate,
             '--expected-size',candidate.stat().st_size)
@@ -207,7 +207,7 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     other_view.rmdir()
     nested_destination=src/'sub[1]*'
     nested_destination.mkdir()
-    with tempfile.TemporaryDirectory(prefix='.dwarfsctl-preview-', dir=nested_destination) as stage_name:
+    with tempfile.TemporaryDirectory(prefix='.kairna-preview-', dir=nested_destination) as stage_name:
         stage=Path(stage_name)
         stage.chmod(0o1700)
         nested=run('build',src,'--output',nested_destination/'image.dwarfs',
@@ -237,11 +237,11 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     assert image_entries(in_place_image) == expected
     run(*in_place_args, '--force')
     assert image_entries(in_place_image) == expected
-    assert not list(in_place.glob('.dwarfsctl-*'))
+    assert not list(in_place.glob('.kairna-*'))
 
     input_list = root / 'explicit-inputs.txt'
     input_list.write_text('note.txt\n')
-    with tempfile.TemporaryDirectory(prefix='.dwarfsctl-preview-', dir=in_place) as stage_name:
+    with tempfile.TemporaryDirectory(prefix='.kairna-preview-', dir=in_place) as stage_name:
         stage = Path(stage_name)
         stage.chmod(0o1700)
         measured_list = run(*in_place_args, '--preview', '--preview-stage', stage,
@@ -257,7 +257,7 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     before=hashlib.sha256(img.read_bytes()).hexdigest()
     repeated=run(*args,'--preview')
     assert repeated['summary']['preview'] and hashlib.sha256(img.read_bytes()).hexdigest()==before
-    assert not list(root.glob('.dwarfsctl-*'))
+    assert not list(root.glob('.kairna-*'))
     # Forced publication replaces the requested symlink, never its target.
     build_victim=root/'build-victim';build_victim.write_bytes(b'keep')
     build_link=root/'build-link.dwarfs';build_link.symlink_to(build_victim)
@@ -270,7 +270,7 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     wrapper=root/'slow-engine'
     wrapper.write_text('#!/bin/sh\nif [ "$1" = mkdwarfs ]; then printf "scanning source\\r" >&2; sleep 1; fi\nexec '+shlex.quote(engine)+' "$@"\n')
     wrapper.chmod(0o700)
-    stream_env=dict(env, DWARFSCTL_ENGINE=str(wrapper), PATH='/usr/bin:/bin')
+    stream_env=dict(env, KAIRNA_ENGINE=str(wrapper), PATH='/usr/bin:/bin')
     proc=subprocess.Popen([cli,'--config',str(config),'build',str(src),'--output',str(root/'streamed.dwarfs')],env=stream_env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0)
     observed=False
     deadline=time.monotonic()+5
@@ -326,7 +326,7 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     assert not missing.exists()
     for limit in ('0', '-1', '18446744073709551616', '12x'):
         run('cat', search_image, member, missing, '--max-bytes=' + limit, code=2)
-    assert not list(root.glob('.dwarfsctl-*'))
+    assert not list(root.glob('.kairna-*'))
     assert run('find', search_image, '--name', '--help')['entries'][0]['path'] == '/--help'
     assert run('find', search_image, '--name=loop')['entries'][0]['is_dir'] is False
     assert run('find', search_image, '--name=report')['truncated']
@@ -343,7 +343,7 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     oversized_reader.chmod(0o700)
     result = subprocess.run([cli, '--config', str(config), 'find', str(search_image),
                              '--name=report'],
-                            env=dict(env, DWARFSCTL_ENGINE=str(oversized_reader)),
+                            env=dict(env, KAIRNA_ENGINE=str(oversized_reader)),
                             capture_output=True, timeout=20)
     assert result.returncode == 9, result.stderr
     assert json.loads(result.stdout)['details'] == {
@@ -376,7 +376,7 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     output = root / 'invalid-cat-output'
     for meta in ('--help', '-h', '--version', '-V'):
         p = subprocess.run([cli, meta], env=env, capture_output=True, check=True)
-        assert p.stdout.startswith(b'dwarfsctl ')
+        assert p.stdout.startswith(b'kairna ')
     value_tests = (
         (('cat', img, '/a', output), '--output-mode', 'invalid octal output mode'),
         (('build', src, '--output', output), '--preview-stage', '--preview-stage requires --preview'),
@@ -426,7 +426,7 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     assert (out/'hello.txt').read_text()=='hello\n' and not (out/'sub/data.bin').exists()
     for goal in ('smallest','balanced','fastest-browse','fast-build'):
         rec=run('mkdwarfs','recommend',src,'--goal',goal,'--cache','off')
-        assert rec['schema']=='dwarfsctl.recommend.v1' and rec['goal']==goal and not rec['cache_hit']
+        assert rec['schema']=='kairna.recommend.v1' and rec['goal']==goal and not rec['cache_hit']
         assert rec['recommendation']['notes'] and not rec['recommendation']['warnings']
         output=root/(goal+'.dwarfs')
         run('build',src,'--output',output,*[f'--mkdwarfs-arg={flag}' for flag in rec['recommendation']['flags_only']])
@@ -439,7 +439,7 @@ with tempfile.TemporaryDirectory(prefix='dwarfsctl-cpp-') as tmp:
     run('mkdwarfs','recommend',src,'--goal','oops',code=2)
     run('mkdwarfs','recommend',src,'--cache','oops',code=2)
     run('mount','list',code=3,run_env=dict(env,DBUS_SESSION_BUS_ADDRESS='unix:path=/no/bus'))
-    assert run('mount','registry-path')['path']==str(runtime/'dwarfsctl/mounts.json')
+    assert run('mount','registry-path')['path']==str(runtime/'kairna/mounts.json')
     for invalid_args in (['wat'],['cat'],['build',src],['ls',img,'--unknown'],['ls',img,'--entry-only'],
                          ['unmount'],['unmount','x','--image','y'],['config'],['checksum','verify',img,'--algo','sha256']):
         run(*invalid_args,code=2)

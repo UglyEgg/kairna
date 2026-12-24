@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "imagebrowserwidget.h"
-#include "dwarfsctljob.h"
+#include "kairnajob.h"
 #include "backendquery.h"
 #include "photopreview.h"
 #include <QMenu>
@@ -416,9 +416,9 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
 
 ImageBrowserWidget::~ImageBrowserWidget() { cancel(); }
 void ImageBrowserWidget::setExtractAction(QAction *action) { m_extract->setDefaultAction(action); }
-std::optional<dwarfsctl_kde::FileIdentity> ImageBrowserWidget::identity() const
+std::optional<kairna_kde::FileIdentity> ImageBrowserWidget::identity() const
 {
-    return dwarfsctl_kde::fileIdentity(m_image);
+    return kairna_kde::fileIdentity(m_image);
 }
 bool ImageBrowserWidget::isReady() const { return m_ready && m_identity && m_identity == identity(); }
 void ImageBrowserWidget::setDefaultOpenAvailable(bool available)
@@ -583,7 +583,7 @@ void ImageBrowserWidget::request()
 {
     const auto generation = m_generation;
     m_job = dwarfsplugin::BackendQuery::ui(this,
-        [this, generation](bool ok, const dwarfsctl_kde::UiConfig &config, const QString &error) {
+        [this, generation](bool ok, const kairna_kde::UiConfig &config, const QString &error) {
         if (generation != m_generation) return;
         if (!ok) { m_job = nullptr; fail(error); return; }
         const bool searching = !m_query.isEmpty();
@@ -619,9 +619,9 @@ void ImageBrowserWidget::request()
             if (m_filter != QLatin1String("all")) args.insert(2, QStringLiteral("--type=") + m_filter);
             if (m_offsets.last()) args.insert(2, QStringLiteral("--offset=") + QString::number(m_offsets.last()));
         }
-        auto *job = new dwarfsplugin::DwarfsctlJob(
+        auto *job = new dwarfsplugin::KairnaJob(
             {searching ? i18n("Find in Image") : i18n("Read image files"), args, config.command_timeout_ms, false,
-             dwarfsplugin::DwarfsctlJob::OutputFormat::Json, searching ? 3 * 1024 * 1024 : 0}, this);
+             dwarfsplugin::KairnaJob::OutputFormat::Json, searching ? 3 * 1024 * 1024 : 0}, this);
         m_job = job;
         connect(job, &KJob::result, this, [this, job, generation, searching] {
             if (generation != m_generation || m_job != job) return;

@@ -1,7 +1,7 @@
 {
   "KPlugin": {
-    "Name": "DwarFS Tools (dwarfsctl)",
-    "Description": "DwarFS integration backed by dwarfsctl.",
+    "Name": "Kairna",
+    "Description": "Manage DwarFS images in Dolphin.",
     "Icon": "database",
     "Authors": [
       { "Name": "Richard Majewski" }

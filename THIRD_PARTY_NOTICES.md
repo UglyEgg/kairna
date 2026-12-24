@@ -6,8 +6,8 @@ the fmt license and source archive alongside the DwarFS source material.
 
 The private C++ engine embeds checksum-pinned DwarFS 0.15.10. Its exact release
 source archive and the local extractor patches are shipped in
-`/usr/share/dwarfsctl/sources/`; copyright and
-license texts are in `/usr/share/licenses/dwarfsctl/`. See
+`/usr/share/kairna/sources/`; copyright and
+license texts are in `/usr/share/licenses/kairna/`. See
 `CONTRIBUTING.md` for the source and redistribution boundary. The download URL
 and integrity pin are recorded in `packaging/build-reader.sh`. The patches add
 an opt-in extractor option to preserve selected empty directories and reject
@@ -30,19 +30,17 @@ Standalone Flatpak and AppImage editions bundle their Qt, KDE and supporting
 shared libraries. Their distribution copyright notices and exact Debian
 package/source versions are included in the app. Matching Debian source
 packages, patches and the AppImage type 2 runtime source are published as
-`dwarfsctl-VERSION-portable-dependencies.tar.xz` beside the downloads. The
+`kairna-VERSION-portable-dependencies.tar.xz` beside the downloads. The
 runtime includes MIT-licensed code and static dependencies with their own
 terms, including LGPL-licensed libfuse. Its sources, patch and build recipe
 are included so the runtime can be rebuilt and relinked.
 
 The two local extractor patches retain the MIT terms of the upstream files
-they modify. The DwarFS Utility AppStream metadata is dedicated under CC0-1.0.
+they modify. The Kairna AppStream metadata is dedicated under CC0-1.0.
 
-Richard Majewski created the main About illustration using GPT‑5.5 Pro and
-ChatGPT Images 2.0. The four About shortcut icons (homepage, GitHub repository,
-OpenDesktop listing, and GPLv3+ license) were created with image generation in
-OpenAI Codex. The PNG files are kept in `kde/tray/resources/about/`. The app,
-volume, tray, and MIME icons are maintained as SVG in the source tree.
+Richard Majewski directed the Kairna visual identity. OpenAI Codex assisted
+with image generation and SVG artwork for the application and document icons.
+The homepage, repository and license shortcuts use images generated in Codex.
 
 DwarFS is a separate project by Marcus Holland-Moritz and contributors. This
 unofficial KDE integration is not affiliated with or endorsed by DwarFS.

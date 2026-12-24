@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <QDialog>
-#include "dwarfsctljson.h"
+#include "kairnajson.h"
 class QLabel;
 class QPushButton;
-namespace dwarfsctl_kde { class OperationStatus; }
+namespace kairna_kde { class OperationStatus; }
 class ExtractionFeedback final : public QDialog {
     Q_OBJECT
 public:
@@ -25,7 +25,7 @@ private:
     bool m_cancelling = false;
     bool m_closeWhenStopped = false;
     dwarfsplugin::Envelope m_envelope;
-    dwarfsctl_kde::OperationStatus *m_status;
+    kairna_kde::OperationStatus *m_status;
     QLabel *m_summary;
     QPushButton *m_cancel;
     QPushButton *m_close;

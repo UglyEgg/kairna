@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<title>DwarFS image</title>
+<defs>
+<linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff" offset="0"/><stop stop-color="#e6ebf5" offset="1"/></linearGradient>
+<linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fbfdff" offset="0"/><stop stop-color="#b8c8e1" offset="1"/></linearGradient>
+<linearGradient id="side0" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#153486" offset="0"/><stop stop-color="#071949" offset="1"/></linearGradient>
+<linearGradient id="face0" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2458ca" offset="0"/><stop stop-color="#0b286f" offset="1"/></linearGradient>
+<linearGradient id="side1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1374e5" offset="0"/><stop stop-color="#004eb9" offset="1"/></linearGradient>
+<linearGradient id="face1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#24bcff" offset="0"/><stop stop-color="#0083f6" offset="1"/></linearGradient>
+<linearGradient id="side2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0dd2dc" offset="0"/><stop stop-color="#0098c4" offset="1"/></linearGradient>
+<linearGradient id="face2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9ffbff" offset="0"/><stop stop-color="#43e7ef" offset="1"/></linearGradient></defs>
+<path fill="url(#paper)" d="M21 6H86L107 27V122H21Z" stroke="#9cacc5" stroke-linejoin="round"/>
+<path fill="url(#fold)" d="M86 6V27H107" stroke="#9cacc5" stroke-linejoin="round"/>
+<g transform="translate(64 65) scale(1)">
+<path fill="url(#side0)" d="M-34 0V9Q-34 11 -31 12.4L-4 24Q0 26 4 24L31 12.4Q34 11 34 9V0Z"/>
+<path fill="url(#face0)" d="M-31 -3  -4 -15Q0 -17 4 -15L31 -3Q37 0 31 3L4 15Q0 17 -4 15L-31 3Q-37 0 -31 -3Z"/>
+<path d="M18 13.2 27 9.2" stroke="#92ffff" stroke-width="2.6" stroke-linecap="round"/></g>
+<g transform="translate(64 48) scale(0.82)">
+<path fill="url(#side1)" d="M-34 0V9Q-34 11 -31 12.4L-4 24Q0 26 4 24L31 12.4Q34 11 34 9V0Z"/>
+<path fill="url(#face1)" d="M-31 -3  -4 -15Q0 -17 4 -15L31 -3Q37 0 31 3L4 15Q0 17 -4 15L-31 3Q-37 0 -31 -3Z"/>
+</g>
+<g transform="translate(64 32) scale(0.63)">
+<path fill="url(#side2)" d="M-34 0V9Q-34 11 -31 12.4L-4 24Q0 26 4 24L31 12.4Q34 11 34 9V0Z"/>
+<path fill="url(#face2)" d="M-31 -3  -4 -15Q0 -17 4 -15L31 -3Q37 0 31 3L4 15Q0 17 -4 15L-31 3Q-37 0 -31 -3Z"/>
+</g>
+<g id="format" transform="translate(33.5 96) scale(1.034775 1.07)"><path fill="#102959" d="M0 0H4Q8 0 8 4V8Q8 12 4 12H0ZM2.6 2.3V9.7H4Q5.4 9.7 5.4 8V4Q5.4 2.3 4 2.3Z" fill-rule="evenodd" transform="translate(0 0)"/>
+<path fill="#102959" d="M0 0H2.5L3.6 8 5 0H7.4L8.8 8 10 0H12.4L10 12H7.5L6.2 4.8 4.9 12H2.4Z" fill-rule="evenodd" transform="translate(9.25 0)"/>
+<path fill="#102959" d="M0 12 3 0H6L9 12H6.3L5.8 9.6H3.2L2.7 12ZM3.6 7.4H5.4L4.5 2.9Z" fill-rule="evenodd" transform="translate(22.9 0)"/>
+<path fill="#102959" d="M0 0H4Q8 0 8 3.8Q8 6.2 6 7.2L8.6 12H5.6L3.5 7.6H2.6V12H0ZM2.6 2.2V5.4H4Q5.4 5.4 5.4 3.8T4 2.2Z" fill-rule="evenodd" transform="translate(33.15 0)"/>
+<path fill="#102959" d="M0 0H7V2.4H2.6V5H6.6V7.4H2.6V12H0Z" fill-rule="evenodd" transform="translate(43.0 0)"/>
+<path fill="#102959" d="M7.5 3.6H5Q5 2.1 3.8 2.1Q2.6 2.1 2.6 3.2C2.6 5.2 7.7 4.7 7.7 8.5Q7.7 12.15 3.8 12.15Q0 12.15 0 8.3H2.5Q2.5 10 3.85 10Q5.1 10 5.1 8.8C5.1 6.7 0 7.2 0 3.4Q0 -.15 3.8 -.15Q7.5 -.15 7.5 3.6Z" fill-rule="evenodd" transform="translate(51.25 0)"/>
+</g>
+</svg>

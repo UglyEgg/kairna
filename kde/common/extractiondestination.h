@@ -12,12 +12,12 @@
 #include <QSettings>
 #include <QStandardPaths>
 
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 // Shared by native Utility and Dolphin. Store only the chosen parent, never
 // an automatically generated output name or a portal document grant.
 class ExtractionDestination {
     QSettings settings{QDir(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation))
-                           .filePath(QStringLiteral("dwarfsctl/extraction.ini")), QSettings::IniFormat};
+                           .filePath(QStringLiteral("kairna/extraction.ini")), QSettings::IniFormat};
 public:
     bool enabled() const { return settings.value(QStringLiteral("remember"), false).toBool(); }
     bool setEnabled(bool on)

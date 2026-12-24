@@ -2,12 +2,12 @@
 
 ## Supported version
 
-Security fixes are provided for the latest published dwarfsctl release.
+Security fixes are provided for the latest published kairna release.
 
 ## Reporting a vulnerability
 
 Please use GitHub's private
-[security advisory form](https://github.com/UglyEgg/dwarfsctl/security/advisories/new).
+[security advisory form](https://github.com/UglyEgg/kairna/security/advisories/new).
 Do not open a public issue for a vulnerability before a fix is available.
 
 Include the affected version, distribution, reproduction steps and any relevant

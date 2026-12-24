@@ -23,9 +23,9 @@ NATIVE_NOTIFY='/run/systemd/sysupdate/notify/etc-mstack-prepare.socket'
 EFI_ONESHOT=Path('/sys/firmware/efi/efivars/LoaderEntryOneShot-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f')
 METHOD='io.systemd.SysUpdate.Notify.OnCompletedUpdate'
 SOCKET_UNIT='''[Unit]
-Description=Observe OS updates for DwarFSctl readiness
+Description=Observe OS updates for Kairna readiness
 [Socket]
-ListenStream=/run/systemd/sysupdate/notify/dwarfsctl-companion.socket
+ListenStream=/run/systemd/sysupdate/notify/kairna-companion.socket
 SocketMode=0600
 Accept=yes
 MaxConnections=4
@@ -33,9 +33,9 @@ MaxConnections=4
 WantedBy=sockets.target
 '''
 NOTIFY_UNIT='''[Unit]
-Description=Record DwarFSctl OS update event
+Description=Record Kairna OS update event
 [Service]
-ExecStart=/usr/bin/python3 -I /var/lib/dwarfsctl-companion/control/manager.py notify-os
+ExecStart=/usr/bin/python3 -I /var/lib/kairna-companion/control/manager.py notify-os
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
@@ -45,11 +45,11 @@ MemoryMax=64M
 TasksMax=16
 '''
 RECONCILE_UNIT='''[Unit]
-Description=Check DwarFSctl readiness after an OS update
-ConditionDirectoryNotEmpty=/var/lib/dwarfsctl-companion/os-events
+Description=Check Kairna readiness after an OS update
+ConditionDirectoryNotEmpty=/var/lib/kairna-companion/os-events
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 -I /var/lib/dwarfsctl-companion/control/manager.py reconcile-os
+ExecStart=/usr/bin/python3 -I /var/lib/kairna-companion/control/manager.py reconcile-os
 TimeoutStartSec=40
 TimeoutStopSec=5
 MemoryMax=128M
@@ -57,21 +57,21 @@ TasksMax=32
 Nice=10
 '''
 TIMER_UNIT='''[Unit]
-Description=Reconcile coalesced DwarFSctl OS update events
+Description=Reconcile coalesced Kairna OS update events
 [Timer]
 OnBootSec=15
 OnUnitInactiveSec=30
-Unit=dwarfsctl-companion-os-reconcile.service
+Unit=kairna-companion-os-reconcile.service
 [Install]
 WantedBy=timers.target
 '''
 
 
 def units(m):
-    return [(m.SYSTEM_DIRECTORY/'dwarfsctl-companion-os-notify.socket',SOCKET_UNIT,'sockets.target.wants'),
-            (m.SYSTEM_DIRECTORY/'dwarfsctl-companion-os-notify@.service',NOTIFY_UNIT,None),
-            (m.SYSTEM_DIRECTORY/'dwarfsctl-companion-os-reconcile.service',RECONCILE_UNIT,None),
-            (m.SYSTEM_DIRECTORY/'dwarfsctl-companion-os-reconcile.timer',TIMER_UNIT,'timers.target.wants')]
+    return [(m.SYSTEM_DIRECTORY/'kairna-companion-os-notify.socket',SOCKET_UNIT,'sockets.target.wants'),
+            (m.SYSTEM_DIRECTORY/'kairna-companion-os-notify@.service',NOTIFY_UNIT,None),
+            (m.SYSTEM_DIRECTORY/'kairna-companion-os-reconcile.service',RECONCILE_UNIT,None),
+            (m.SYSTEM_DIRECTORY/'kairna-companion-os-reconcile.timer',TIMER_UNIT,'timers.target.wants')]
 
 
 def version(m,value):
@@ -151,8 +151,8 @@ def qualified(m,image,selected_release=None):
 
 
 def own_units(m,root=Path('/etc')):
-    items=[('systemd/system/dwarfsctl-companion-select.service',m.SYSTEM_UNIT,'sysinit.target.wants'),
-           ('systemd/user/dwarfsctl-companion-session.service',m.USER_UNIT,'graphical-session.target.wants')]
+    items=[('systemd/system/kairna-companion-select.service',m.SYSTEM_UNIT,'sysinit.target.wants'),
+           ('systemd/user/kairna-companion-session.service',m.USER_UNIT,'graphical-session.target.wants')]
     items += [('systemd/system/'+p.name,text,wants) for p,text,wants in units(m)]
     return [(root/name,text,wants) for name,text,wants in items]
 
@@ -194,7 +194,7 @@ def enroll_worker(m,image):
                   os.readlink(stack/'layer@0')=='/sysusr/usr/share/factory/etc','Unreviewed configuration stack layout')
         for p in [stack/'rw',stack/'rw/data',stack/'rw/work']:
             s=p.lstat();m.require(stat.S_ISDIR(s.st_mode) and s.st_uid==0 and not s.st_mode&0o022,'Unsafe configuration storage')
-    temporary=Path(tempfile.mkdtemp(prefix='dwarfsctl-os-etc-'));osroot=temporary/'os';view=temporary/'etc'
+    temporary=Path(tempfile.mkdtemp(prefix='kairna-os-etc-'));osroot=temporary/'os';view=temporary/'etc'
     osroot.mkdir();view.mkdir();mounted=[]
     try:
         command(['/usr/bin/mount','-t','erofs','-o','ro,loop','/system/kde-linux_'+image+'.erofs',str(osroot)])
@@ -411,7 +411,7 @@ def serve(m):
             if not isinstance(parameters,dict):parameters={}
             if parameters.get('component') in (None,''):
                 try:enqueue(m,parameters.get('version'))
-                except Exception as error:print('DwarFSctl readiness deferred: '+str(error)[:300],file=sys.stderr)
+                except Exception as error:print('Kairna readiness deferred: '+str(error)[:300],file=sys.stderr)
             reply={'parameters':{}}
         if not request.get('oneway',False):
             connection.sendall(json.dumps(reply).encode()+b'\0')

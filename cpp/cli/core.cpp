@@ -78,10 +78,10 @@ bool path_exists(fs::path const &p) {
   return !ec && s.type() != fs::file_type::not_found;
 }
 std::string engine_path() {
-  if (auto v = std::getenv("DWARFSCTL_ENGINE"))
+  if (auto v = std::getenv("KAIRNA_ENGINE"))
     return fs::absolute(v).string();
   return (fs::path(str(QCoreApplication::applicationDirPath())).parent_path() /
-          "libexec/dwarfsctl-engine")
+          "libexec/kairna-engine")
       .string();
 }
 fs::path runtime_mount_root() {
@@ -131,7 +131,7 @@ Run execute(std::string const &program, std::vector<std::string> const &args,
                         std::find(args.begin(), args.end(), "-i") != args.end();
   if (building) {
     auto environment = QProcessEnvironment::systemEnvironment();
-    environment.insert(QStringLiteral("DWARFSCTL_BUILD_TELEMETRY"), QStringLiteral("1"));
+    environment.insert(QStringLiteral("KAIRNA_BUILD_TELEMETRY"), QStringLiteral("1"));
     proc.setProcessEnvironment(environment);
   }
   const bool structured = program == engine_path() && !args.empty() &&
@@ -254,7 +254,7 @@ Temp::Temp(fs::path const &dir, fs::path const &destination) {
     throw Error(9, "cannot create staging directory for " + target.string() + ": " + failure.message(),
                 {{"reason", destination_reason(failure.value(), "destination_unavailable")},
                  {"errno", failure.value()}, {"destination", target.string()}});
-  auto name = (dir / ".dwarfsctl-XXXXXX").string();
+  auto name = (dir / ".kairna-XXXXXX").string();
   std::vector<char> buffer(name.begin(), name.end());
   buffer.push_back(0);
   int fd = ::mkstemp(buffer.data());

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kairna
+GenericName=Filesystem Image Manager
+Comment=Create, inspect, mount, and extract DwarFS images
+Exec=kairna-manager %F
+Icon=kairna
+Terminal=false
+Categories=Qt;KDE;Utility;FileTools;
+StartupNotify=true

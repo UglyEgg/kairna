@@ -48,7 +48,7 @@ Sign both Fedora RPMs before assembling the release. The script requires the
 native and standalone packages, application and dependency source archives, and
 published release key. It creates `SHA256SUMS` and `SHA256SUMS.asc`. It uses GPG key
 `60C38F37374C2B51BE7CA8CC698CE0575AED79AA` by default; set
-`DWARFSCTL_SIGNING_KEY` to select another secret key explicitly. It never uses
+`KAIRNA_SIGNING_KEY` to select another secret key explicitly. It never uses
 the SSH keys configured for Git remotes.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for supported targets, the native
@@ -69,7 +69,7 @@ source archive alongside both Fedora architectures, Debian and Ubuntu.
 
 ## Standalone Utility packages
 
-The x86-64 Flatpak and AppImage run DwarFS Utility on Wayland. Utility can
+The x86-64 Flatpak and AppImage run Kairna on Wayland. Utility can
 create images, browse and search without mounting, check integrity, and extract
 all or selected files. Use a native package for mounting, Dolphin menus,
 Properties, thumbnails, and the Plasma tray. The standalone packages have their
@@ -103,11 +103,11 @@ folder access. Select an output folder when creating or extracting an image.
 The bundle can be installed from a local file with no Flatpak app repository.
 
 Before distributing the standalone bundles, qualify both on a clean desktop and
-publish `dwarfsctl-VERSION-portable-dependencies.tar.xz` alongside them. This
+publish `kairna-VERSION-portable-dependencies.tar.xz` alongside them. This
 archive contains the exact Debian source packages, their distribution patches,
 and the AppImage runtime source and build instructions. The application source
 archive supplies the portable build recipes. The AppDir records bundled Debian
-package and source versions in `usr/share/licenses/dwarfsctl/portable-debian-sources.tsv`.
+package and source versions in `usr/share/licenses/kairna/portable-debian-sources.tsv`.
 Include both bundles and all corresponding sources in the signed release manifest.
 
 The AppImage uses KDE's portal folder picker. Host URL launchers receive the original host library and configuration environment, keeping bundled Qt libraries out of Dolphin and the web browser. The standalone Flatpak uses its desktop portals.
@@ -123,7 +123,7 @@ bash packaging/container-build.sh neon
 bash packaging/test-package.sh neon
 ```
 
-The output is `build-out/neon/dwarfs-dolphin_VERSION-1_neon24.04_amd64.deb`.
+The output is `build-out/neon/kairna_VERSION-1_neon24.04_amd64.deb`.
 It contains the native Dolphin plugins, tray, Utility and pinned DwarFS engine.
 When fmt from the base system is too old, the build links a checksummed fmt
 12.1.0 statically and includes its corresponding source and license.
@@ -139,7 +139,7 @@ Flatpak and AppImage still provide the standalone Utility.
 
 The product installer lives in `packaging/kde-linux/`. Release archives include
 its [installation and verification instructions](kde-linux/INSTALL.txt).
-The user-facing guide is at <https://dwfs.entropy.quest/kde-linux/>.
+The user-facing guide is at <https://kairna.entropy.quest/kde-linux/>.
 
 A release archive bundles the native app and integration for the qualified OS
 images; it is not an add-on that requires the standalone Flatpak.

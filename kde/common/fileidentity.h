@@ -6,7 +6,7 @@
 #include <optional>
 #include <sys/stat.h>
 
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 
 // A change detector, not an immutable snapshot of the file's contents.
 struct FileIdentity {
@@ -30,4 +30,4 @@ inline std::optional<FileIdentity> fileIdentity(const QString &path)
                         info.st_ctim.tv_sec, info.st_ctim.tv_nsec};
 }
 
-} // namespace dwarfsctl_kde
+} // namespace kairna_kde

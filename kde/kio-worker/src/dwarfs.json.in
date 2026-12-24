@@ -2,7 +2,7 @@
   "KDE-KIO-Protocols": {
     "dwarfs": {
       "Class": ":local",
-      "Icon": "dwarfsctlimage",
+      "Icon": "application-x-dwarfs",
       "protocol": "dwarfs",
       "input": "filesystem",
       "output": "filesystem",

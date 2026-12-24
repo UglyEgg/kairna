@@ -27,5 +27,5 @@ public:
     }
 };
 
-K_PLUGIN_CLASS_WITH_JSON(DwarfsThumbnailCreator, DWARFSCTL_THUMBNAIL_METADATA_FILE)
+K_PLUGIN_CLASS_WITH_JSON(DwarfsThumbnailCreator, KAIRNA_THUMBNAIL_METADATA_FILE)
 #include "dwarfsthumbnail.moc"

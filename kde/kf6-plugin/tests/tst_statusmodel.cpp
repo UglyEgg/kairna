@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "dwarfsctljson.h"
-#include "dwarfsctlmodel.h"
+#include "kairnajson.h"
+#include "kairnamodel.h"
 
 #include <QTest>
 

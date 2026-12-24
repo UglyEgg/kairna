@@ -13,7 +13,7 @@ body:
     id: experience
     attributes:
       label: What would a good experience look like?
-      description: Explain the visible outcome in Dolphin, DwarFS Utility, or the tray.
+      description: Explain the visible outcome in Dolphin, Kairna, or the tray.
     validations:
       required: true
   - type: textarea

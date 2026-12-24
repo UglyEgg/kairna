@@ -18,7 +18,7 @@ LEGACY_FILES = {'trust.py', 'manager.py', 'session.py', 'install.sh', 'release-k
 UPDATE_FILES = LEGACY_FILES | {'updates.py'}
 FILES = UPDATE_FILES | {'coordination.py'}
 LIMIT = 128 * 1024
-BASE = Path('/var/lib/dwarfsctl-companion')
+BASE = Path('/var/lib/kairna-companion')
 
 
 class Refused(ValueError):
@@ -56,7 +56,7 @@ def verify(data, signature, public_key):
             'Signature inputs exceed limit')
     require(public_key.startswith(b'-----BEGIN PGP PUBLIC KEY BLOCK-----') and b'PRIVATE KEY' not in public_key,
             'Only an armored public release certificate is accepted')
-    with tempfile.TemporaryDirectory(prefix='dwarfsctl-verify-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='kairna-verify-') as tmp:
         home = Path(tmp)
         (home / 'key.asc').write_bytes(public_key)
         (home / 'data').write_bytes(data)
@@ -104,7 +104,7 @@ def inventory(directory, allow_legacy=False):
     data = {name: read(directory / name) for name in {'release-key.asc', 'installer.json', 'installer.asc'}}
     signer = verify(data['installer.json'], data['installer.asc'], data['release-key.asc'])
     meta = json_load(data['installer.json'])
-    require(meta.get('schema') == 1 and meta.get('app') == 'dwarfsctl-companion-installer' and
+    require(meta.get('schema') == 1 and meta.get('app') == 'kairna-companion-installer' and
             meta.get('signer') == FINGERPRINT and meta.get('revision') in (1, 2),
             'Unknown signed installer metadata')
     require(isinstance(meta.get('files'), dict) and (set(meta['files']) == FILES or
@@ -222,7 +222,7 @@ def root_bootstrap(source, migration=False):
     require(os.geteuid() == 0, 'Administrator authentication is required')
     # A private root-owned snapshot prevents changes while the KDE prompt is open.
     # No downloaded module is imported or executed before its signature/inventory passes.
-    with tempfile.TemporaryDirectory(prefix='dwarfsctl-bootstrap-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='kairna-bootstrap-') as tmp:
         root = Path(tmp)
         for name in FILES | {'installer.json', 'installer.asc'}:
             (root / name).write_bytes(read(source / name))

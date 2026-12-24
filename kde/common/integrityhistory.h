@@ -9,7 +9,7 @@
 #include <QDateTime>
 #include <QJsonArray>
 
-namespace dwarfsctl_kde {
+namespace kairna_kde {
 struct IntegrityHistory {
     QString path, identity, generation, token;
     bool enabled = false;

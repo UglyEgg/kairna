@@ -20,10 +20,10 @@ class AboutDialogTest final : public QObject {
 private Q_SLOTS:
     void releaseHistoryIsTheFinalTab()
     {
-        KLocalizedString::setApplicationDomain("dwarfsctl");
-        QFile canonical(qEnvironmentVariable("DWARFSCTL_ABOUT_TEST_CHANGELOG",
-                                             QStringLiteral(DWARFSCTL_TEST_CHANGELOG)));
-        QFile embedded(QStringLiteral(":/dwarfsctl/CHANGELOG.md"));
+        KLocalizedString::setApplicationDomain("kairna");
+        QFile canonical(qEnvironmentVariable("KAIRNA_ABOUT_TEST_CHANGELOG",
+                                             QStringLiteral(KAIRNA_TEST_CHANGELOG)));
+        QFile embedded(QStringLiteral(":/kairna/CHANGELOG.md"));
         QVERIFY(canonical.open(QIODevice::ReadOnly));
         QVERIFY(embedded.open(QIODevice::ReadOnly));
         const QByteArray markdown = canonical.readAll();
@@ -51,7 +51,7 @@ private Q_SLOTS:
         QTRY_VERIFY(browser->isVisible());
         QTRY_VERIFY(browser->verticalScrollBar()->maximum() > 0);
 
-        const QString capture = qEnvironmentVariable("DWARFSCTL_ABOUT_CAPTURE_DIR");
+        const QString capture = qEnvironmentVariable("KAIRNA_ABOUT_CAPTURE_DIR");
         if (!capture.isEmpty()) {
             QVERIFY(dialog.grab().save(capture + QStringLiteral("/about-changelog.png")));
         }

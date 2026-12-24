@@ -33,7 +33,7 @@
  }
  
  void console_writer::update(writer_progress& prog, bool last) {
-+  if (opts_.display == NORMAL && std::getenv("DWARFSCTL_BUILD_TELEMETRY")) {
++  if (opts_.display == NORMAL && std::getenv("KAIRNA_BUILD_TELEMETRY")) {
 +    auto const& p = prog.get_internal();
 +    const bool scanned = p.input_scan_complete.load();
 +    const auto counts = fmt::format(

@@ -110,7 +110,7 @@ QSize CompressionOverviewWidget::minimumSizeHint() const
     const qreal row = fontMetrics().height();
     const qreal bar = qMax<qreal>(8, row * 0.55);
     const int height = static_cast<int>(std::ceil(16 + 4.3 * row + 2 * bar
-                                                + 5 * dwarfsctl_kde::layoutSpacing(this)));
+                                                + 5 * kairna_kde::layoutSpacing(this)));
     return QSize(120, qMax(150, height));
 }
 
@@ -134,7 +134,7 @@ void CompressionOverviewWidget::paintEvent(QPaintEvent *event)
     const qint64 saved = qMax<qint64>(0, m_originalBytes - m_imageBytes);
     const double savedPercent = 100.0 * static_cast<double>(saved) / static_cast<double>(m_originalBytes);
     const double ratio = qBound(0.0, static_cast<double>(m_imageBytes) / static_cast<double>(m_originalBytes), 1.0);
-    const qreal gap = dwarfsctl_kde::layoutSpacing(this);
+    const qreal gap = kairna_kde::layoutSpacing(this);
     const qreal rowHeight = fontMetrics().height();
     const qreal barHeight = qMax<qreal>(8, rowHeight * 0.55);
     const qreal rowStep = rowHeight + barHeight + 2 * gap;
@@ -144,7 +144,7 @@ void CompressionOverviewWidget::paintEvent(QPaintEvent *event)
     const QString savings = saved > 0
         ? i18n("%1 smaller", QLocale().toString(savedPercent, 'f', 1) + QStringLiteral("%"))
         : i18n("No size reduction");
-    const QFont heading = dwarfsctl_kde::headingFont(font());
+    const QFont heading = kairna_kde::headingFont(font());
     const QFontMetrics headingMetrics(heading);
     const qreal savingsWidth = qMin<qreal>(width, headingMetrics.horizontalAdvance(savings));
     painter.setFont(heading);
@@ -236,7 +236,7 @@ ContentRingsWidget::Node ContentRingsWidget::parseNode(const QJsonObject &object
 
 bool ContentRingsWidget::setUsage(const QJsonObject &usage)
 {
-    if (usage.value(QStringLiteral("schema")).toString() != QStringLiteral("dwarfsctl.usage.v1")
+    if (usage.value(QStringLiteral("schema")).toString() != QStringLiteral("kairna.usage.v1")
         || !usage.value(QStringLiteral("root")).isObject()) {
         setError(i18n("The image returned an unsupported contents summary."));
         return false;
@@ -276,7 +276,7 @@ void ContentRingsWidget::paintEvent(QPaintEvent *event)
     }
 
     const QRectF area = rect().adjusted(14, 12, -14, -12);
-    const qreal spacing = dwarfsctl_kde::layoutSpacing(this);
+    const qreal spacing = kairna_kde::layoutSpacing(this);
     const qreal rowHeight = fontMetrics().height();
     const qreal dotSize = qMax<qreal>(10, rowHeight * 0.55);
     qreal valueWidth = 0;
@@ -289,7 +289,7 @@ void ContentRingsWidget::paintEvent(QPaintEvent *event)
     const QRectF chartArea(area.left() + legendWidth, area.top(), area.width() - legendWidth, area.height());
     const qreal radius = qMax<qreal>(70.0, qMin(chartArea.height() * 0.47, chartArea.width() * 0.47));
     const QPointF center(chartArea.center().x(), chartArea.center().y() + 4.0);
-    const QFont totalFont = dwarfsctl_kde::headingFont(font());
+    const QFont totalFont = kairna_kde::headingFont(font());
     const QFontMetrics totalMetrics(totalFont);
     const qreal centerWidth = qMax(totalMetrics.horizontalAdvance(dataSize(m_root.bytes)),
                                    fontMetrics().horizontalAdvance(i18n("contents")));

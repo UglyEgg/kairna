@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<title>Kairna</title>
+<defs>
+<linearGradient id="summit" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffde33" offset="0"/><stop stop-color="#ffac00" offset="1"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffb207" offset="0"/><stop stop-color="#d77c00" offset="1"/></linearGradient>
+<linearGradient id="ridge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2cf9ef" offset="0"/><stop stop-color="#00c3c8" offset="1"/></linearGradient>
+<linearGradient id="teal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0abebe" offset="0"/><stop stop-color="#008390" offset="1"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#00d6d9" offset="0"/><stop stop-color="#00939c" offset="1"/></linearGradient>
+<linearGradient id="stone" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#447aff" offset="0"/><stop stop-color="#213eb4" offset="1"/></linearGradient>
+<linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1c3e9e" offset="0"/><stop stop-color="#0a2365" offset="1"/></linearGradient>
+<linearGradient id="indigo" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3153c9" offset="0"/><stop stop-color="#102979" offset="1"/></linearGradient></defs>
+<path fill="url(#summit)" d="M8 1 12 4 4 6Z"/>
+<path fill="#f79d00" d="M8 1 12 4 8 3.6Z"/>
+<path fill="url(#sun)" d="M4 6 8 3.6 12 4Z"/>
+<path fill="url(#ridge)" d="M2 9 4 7 12 5 13 8 3 10.5Z"/>
+<path fill="url(#teal)" d="M3 10.5 9 7.5 13 8Z"/>
+<path fill="url(#sea)" d="M12 5 13 8 9 7.5Z"/>
+<path fill="url(#stone)" d="M0 14 2 11.75 13.5 9 16 14 15 15H1Z"/>
+<path fill="url(#navy)" d="M4 15 12 12 16 14 15 15Z"/>
+<path fill="url(#indigo)" d="M13.5 9 16 14 12 12Z"/>
+<path d="M10.5 14.25 12.5 13.5" fill="none" stroke="#91fcff" stroke-width="1" stroke-linecap="round"/>
+</svg>

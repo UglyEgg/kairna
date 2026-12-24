@@ -1,4 +1,4 @@
-#define DWARFSCTL_OPEN_TEST
+#define KAIRNA_OPEN_TEST
 #include "main.cpp"
 #include <QtTest>
 #include <QTemporaryDir>
@@ -20,7 +20,7 @@ private slots:
         OpenImageWindow window(tmp.filePath(QStringLiteral("image with spaces.dwarfs")), backend.fileName());
         QTRY_COMPARE(opened, QUrl::fromLocalFile(tmp.path()));
         QTRY_VERIFY(!window.isVisible());
-        if (!qEnvironmentVariableIsEmpty("DWARFSCTL_TEST_SCREENSHOTS")) window.grab().save(qEnvironmentVariable("DWARFSCTL_TEST_SCREENSHOTS") + QStringLiteral("/mount-success.png"));
+        if (!qEnvironmentVariableIsEmpty("KAIRNA_TEST_SCREENSHOTS")) window.grab().save(qEnvironmentVariable("KAIRNA_TEST_SCREENSHOTS") + QStringLiteral("/mount-success.png"));
         QVERIFY(window.close());
         QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
     }

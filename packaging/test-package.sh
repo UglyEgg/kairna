@@ -19,7 +19,7 @@ cp -R --preserve=mode,timestamps -- "build-out/$distro/." "$sandbox/build-out/$d
 case "$distro" in
  fedora)
   podman run --arch "$FEDORA_ARCH" --rm -v "$sandbox:/work:ro,Z" "registry.fedoraproject.org/fedora:$FEDORA_RELEASE" bash -c \
-   "dnf --setopt=zchunk=False --setopt=retries=5 --setopt=timeout=60 install -y python3 /work/build-out/fedora/dwarfs-dolphin-$version-1.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm && bash /work/tests/package-smoke.sh" ;;
+   "dnf --setopt=zchunk=False --setopt=retries=5 --setopt=timeout=60 install -y python3 /work/build-out/fedora/kairna-$version-1.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm && bash /work/tests/package-smoke.sh" ;;
  debian|ubuntu|neon)
   case "$distro" in
     debian) base=debian:trixie-slim; release=13 ;;
@@ -27,9 +27,9 @@ case "$distro" in
     neon) base=invent-registry.kde.org/neon/docker-images/plasma:user; release=24.04 ;;
   esac
   podman run --rm --user root -v "$sandbox:/work:ro,Z" "$base" bash -ec \
-   "apt-get update && apt-get install -y --no-install-recommends python3 libglib2.0-bin libkf6iconthemes-bin /work/build-out/$distro/dwarfs-dolphin_${version}-1_${distro}${release}_amd64.deb && bash /work/tests/package-smoke.sh" ;;
+   "apt-get update && apt-get install -y --no-install-recommends python3 libglib2.0-bin libkf6iconthemes-bin /work/build-out/$distro/kairna_${version}-1_${distro}${release}_amd64.deb && bash /work/tests/package-smoke.sh" ;;
  arch)
   podman run --rm -v "$sandbox:/work:ro,Z" docker.io/library/archlinux:base bash -c \
-    "set -e; source /work/packaging/arch/PKGBUILD; pacman -Syu --noconfirm; pacman -S --needed --noconfirm \"\${depends[@]}\" glib2 python; pacman -U --noconfirm /work/build-out/arch/dwarfs-dolphin-$version-1-x86_64.pkg.tar.zst; bash /work/tests/package-smoke.sh" ;;
+    "set -e; source /work/packaging/arch/PKGBUILD; pacman -Syu --noconfirm; pacman -S --needed --noconfirm \"\${depends[@]}\" glib2 python; pacman -U --noconfirm /work/build-out/arch/kairna-$version-1-x86_64.pkg.tar.zst; bash /work/tests/package-smoke.sh" ;;
  *) echo 'Expected fedora, debian, ubuntu, arch or neon' >&2; exit 2 ;;
 esac

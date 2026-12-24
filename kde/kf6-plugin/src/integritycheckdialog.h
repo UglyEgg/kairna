@@ -3,13 +3,13 @@
 #pragma once
 #include <QDialog>
 #include <QPointer>
-#include "dwarfsctljson.h"
+#include "kairnajson.h"
 class QCloseEvent;
 class QLabel;
 class QPushButton;
-namespace dwarfsctl_kde { struct IntegrityHistory; class OperationStatus; }
+namespace kairna_kde { struct IntegrityHistory; class OperationStatus; }
 namespace dwarfsplugin {
-class DwarfsctlJob;
+class KairnaJob;
 class BannerWidget;
 class IntegrityCheckDialog final : public QDialog {
     Q_OBJECT
@@ -24,7 +24,7 @@ protected:
 private:
     void start();
     void requestCancel();
-    void launch(const dwarfsctl_kde::IntegrityHistory &history);
+    void launch(const kairna_kde::IntegrityHistory &history);
     quint64 m_request = 0;
     bool m_preparing = false;
     QString m_imagePath;
@@ -32,8 +32,8 @@ private:
     bool m_hasEnv = false;
     bool m_cancelling = false;
     bool m_closeWhenStopped = false;
-    QPointer<DwarfsctlJob> m_job;
-    dwarfsctl_kde::OperationStatus *m_status;
+    QPointer<KairnaJob> m_job;
+    kairna_kde::OperationStatus *m_status;
     QLabel *m_resultDetail;
     BannerWidget *m_warnings;
     QPushButton *m_runBtn;

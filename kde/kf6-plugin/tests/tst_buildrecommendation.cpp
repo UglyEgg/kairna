@@ -62,7 +62,7 @@ private Q_SLOTS:
         QVERIFY2(locationCorrect, "Output location must retain normal standalone or portal semantics");
         QVERIFY2(headingCorrect, "Source heading must retain the selected folder name");
     }
-    void initTestCase() { KLocalizedString::setApplicationDomain("dwarfsctl"); }
+    void initTestCase() { KLocalizedString::setApplicationDomain("kairna"); }
     void delayedFailuresKeepDraftAndRetry_data()
     {
         QTest::addColumn<QString>("stage");
@@ -91,7 +91,7 @@ if stage=='ui': details=dict(command_timeout_ms=300000,build_timeout_ms=0,open_a
 elif stage=='creation': details=dict(default_mode='MODE',default_profile='fixture',recommendation_goal='balanced')
 elif stage=='schema': details=dict(schema=dict(categories=[dict(name='Basics',options=[dict(opt='--level',label='Level',kind='Int')])]))
 elif stage=='profile': details=dict(profile=dict(name='fixture',args=['--level=3']))
-else: details=dict(schema='dwarfsctl.recommend.v1',recommendation=dict(flags_only=['--level=3'],reasons=['Folder contents considered'],warnings=[],confidence='medium'))
+else: details=dict(schema='kairna.recommend.v1',recommendation=dict(flags_only=['--level=3'],reasons=['Folder contents considered'],warnings=[],confidence='medium'))
 print(json.dumps(dict(ok=True,details=details)))
 )PY";
         source.replace("STAGE", stage.toUtf8());
@@ -102,9 +102,9 @@ print(json.dumps(dict(ok=True,details=details)))
         QFile unavailable(directory.filePath(QStringLiteral("unavailable")));
         QVERIFY(unavailable.open(QIODevice::WriteOnly));
         unavailable.close();
-        const auto original = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", backend.fileName().toUtf8());
-        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", original); });
+        const auto original = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", backend.fileName().toUtf8());
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
         bool shellSeen = false, sawLoading = false, failedClosed = false, retried = false, ready = false;
         int beats = 0;
         QTimer driver;
@@ -162,14 +162,14 @@ case "$1 $2" in
   printf '%s\n' '{"ok":true,"details":{"default_mode":"recommend","default_profile":"default","recommendation_goal":"fast-build"},"warnings":[],"error":null}' ;;
  'mkdwarfs recommend')
   [ "$4" = '--goal' ] && [ "$5" = 'fast-build' ] || exit 3
-  printf '%s\n' '{"ok":true,"command":"mkdwarfs_recommend","details":{"schema":"dwarfsctl.recommend.v1","recommendation":{"flags_only":["--example=value"],"reasons":["Favor fast creation; the finished image may be larger."],"notes":["Recommendations use file metadata and extensions; no compression benchmark was run."],"warnings":[],"confidence":"low"}},"warnings":[],"error":null}' ;;
+  printf '%s\n' '{"ok":true,"command":"mkdwarfs_recommend","details":{"schema":"kairna.recommend.v1","recommendation":{"flags_only":["--example=value"],"reasons":["Favor fast creation; the finished image may be larger."],"notes":["Recommendations use file metadata and extensions; no compression benchmark was run."],"warnings":[],"confidence":"low"}},"warnings":[],"error":null}' ;;
  *) printf '%s\n' '{"ok":true,"details":{"schema":{"categories":[{"name":"Basics","options":[{"opt":"--level","label":"Level","kind":"Int"}]}]}},"warnings":[],"error":null}' ;;
 esac
 )" );
         backend.close();
         QVERIFY(backend.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
-        const auto old = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", backend.fileName().toUtf8());
+        const auto old = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", backend.fileName().toUtf8());
         bool applied = false;
         bool optionsWork = false;
         bool detailsFit = false;
@@ -226,8 +226,8 @@ esac
                     && hintDescription->heightForWidth(hintDescription->width()) <= hintDescription->height()
                     && hintTime->heightForWidth(hintTime->width()) <= hintTime->height()
                     && hint->mapTo(dlg, QPoint(0, hint->height())).y() < create->mapTo(dlg, QPoint(0, 0)).y();
-                if (!qEnvironmentVariableIsEmpty("DWARFSCTL_TEST_SCREENSHOTS"))
-                    dlg->grab().save(qEnvironmentVariable("DWARFSCTL_TEST_SCREENSHOTS") + QStringLiteral("/build-dialog-preview-hint.png"));
+                if (!qEnvironmentVariableIsEmpty("KAIRNA_TEST_SCREENSHOTS"))
+                    dlg->grab().save(qEnvironmentVariable("KAIRNA_TEST_SCREENSHOTS") + QStringLiteral("/build-dialog-preview-hint.png"));
                 preview->setChecked(false);
                 create->click();
             }
@@ -237,7 +237,7 @@ esac
         const auto result = dwarfsplugin::promptBuildOptions(nullptr, dir.path());
         driver.stop();
         timeout.stop();
-        qputenv("DWARFSCTL_BIN", old);
+        qputenv("KAIRNA_BIN", old);
         QVERIFY(!timedOut);
         QVERIFY(applied);
         QVERIFY(quiet);

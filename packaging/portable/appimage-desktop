@@ -5,7 +5,7 @@ set -eu
 action=$1
 prefix=$2
 data=${XDG_DATA_HOME:-"$HOME/.local/share"}
-id=org.quest.entropy.dwarfsctl.Utility.AppImage
+id=quest.entropy.kairna.Utility.AppImage
 desktop="$data/applications/$id.desktop"
 icon="$data/icons/hicolor/scalable/apps/$id.svg"
 
@@ -22,20 +22,20 @@ case "$image" in
 '*|*'	'*) echo 'The AppImage path contains a tab or newline.' >&2; exit 2 ;;
 esac
 mkdir -p -- "$data/applications" "$(dirname -- "$icon")"
-install -m644 -- "$prefix/share/icons/hicolor/scalable/apps/org.quest.entropy.dwarfsctl.Utility.svg" "$icon"
-temp=$(mktemp "$data/applications/.dwarfsctl-XXXXXX")
+install -m644 -- "$prefix/share/icons/hicolor/scalable/apps/quest.entropy.kairna.Utility.svg" "$icon"
+temp=$(mktemp "$data/applications/.kairna-XXXXXX")
 trap 'rm -f -- "$temp"' EXIT
 while IFS= read -r line; do
     case "$line" in
         # Keep the executable field constant: some launchers test it before
         # expanding %% in an AppImage filename. The shell program is fixed;
         # the image and files are positional arguments, never shell source.
-        Exec=*) printf '%s' 'Exec=/bin/sh -c "exec \\"\\$@\\"" dwarfsctl-appimage '
+        Exec=*) printf '%s' 'Exec=/bin/sh -c "exec \\"\\$@\\"" kairna-appimage '
                 printf '"%s" %%F\n' "$escaped_image" ;;
         Icon=*) printf 'Icon=%s\n' "$id" ;;
         *) printf '%s\n' "$line" ;;
     esac
-done < "$prefix/share/applications/org.quest.entropy.dwarfsctl.Utility.desktop" > "$temp"
+done < "$prefix/share/applications/quest.entropy.kairna.Utility.desktop" > "$temp"
 chmod 644 "$temp"
 mv -fT -- "$temp" "$desktop"
 if command -v update-desktop-database >/dev/null 2>&1; then

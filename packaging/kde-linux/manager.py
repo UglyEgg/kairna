@@ -18,8 +18,8 @@ import tarfile
 import tempfile
 import types
 
-NAME = 'dwarfsctl-companion'
-BASE = Path('/var/lib/dwarfsctl-companion')
+NAME = 'kairna-companion'
+BASE = Path('/var/lib/kairna-companion')
 EXT = Path('/var/lib/extensions') / NAME
 CONTROL = BASE / 'control'
 MAX_ARCHIVE = 64 * 1024 * 1024
@@ -153,8 +153,8 @@ def validate_manifest(manifest):
         require(record.get('type') in ('file', 'symlink'), 'Unreviewed payload type')
         require(record.get('mode') in (0o644, 0o755, 0o777), 'Unsafe payload mode')
         if record['type'] == 'symlink':
-            require(name == 'usr/lib/systemd/user/graphical-session.target.wants/dwarfsctl-tray.service'
-                    and record.get('target') == '../dwarfsctl-tray.service', 'Unreviewed symlink')
+            require(name == 'usr/lib/systemd/user/graphical-session.target.wants/kairna-tray.service'
+                    and record.get('target') == '../kairna-tray.service', 'Unreviewed symlink')
         else:
             require(record['mode'] in (0o644, 0o755), 'Invalid file mode')
             require(type(record.get('size')) is int and 0 <= record['size'] <= MAX_EXPANDED,
@@ -164,8 +164,8 @@ def validate_manifest(manifest):
         require(not any('/'.join(PurePosixPath(name).parts[:i]) in files
                         for i in range(1, len(PurePosixPath(name).parts))), 'Payload traverses another entry')
     require(total <= MAX_EXPANDED, 'Expanded payload exceeds size limit')
-    required = ['usr/bin/dwarfsctl', 'usr/bin/dwarfsctl-tray', 'usr/bin/dwarfsctl-manager',
-                'usr/libexec/dwarfsctl-engine', 'usr/lib/systemd/user/dwarfsctl-tray.service',
+    required = ['usr/bin/kairna', 'usr/bin/kairna-tray', 'usr/bin/kairna-manager',
+                'usr/libexec/kairna-engine', 'usr/lib/systemd/user/kairna-tray.service',
                 'usr/lib/extension-release.d/extension-release.' + NAME]
     require(all(files.get(p, {}).get('type') == 'file' for p in required), 'Incomplete native companion')
 
@@ -492,27 +492,27 @@ def select():
 
 
 SYSTEM_UNIT = '''[Unit]
-Description=Select the matching DwarFSctl companion
+Description=Select the matching Kairna companion
 DefaultDependencies=no
 After=local-fs.target
 Before=systemd-sysext.service sysinit.target
-RequiresMountsFor=/var/lib/dwarfsctl-companion /var/lib/extensions
+RequiresMountsFor=/var/lib/kairna-companion /var/lib/extensions
 Conflicts=shutdown.target
 Before=shutdown.target
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 -I /var/lib/dwarfsctl-companion/control/manager.py select --boot
+ExecStart=/usr/bin/python3 -I /var/lib/kairna-companion/control/manager.py select --boot
 [Install]
 WantedBy=sysinit.target
 '''
 USER_UNIT = '''[Unit]
-Description=Refresh DwarFSctl desktop registration
+Description=Refresh Kairna desktop registration
 After=graphical-session-pre.target
-Before=dwarfsctl-tray.service
+Before=kairna-tray.service
 PartOf=graphical-session.target
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 -I /var/lib/dwarfsctl-companion/control/session.py
+ExecStart=/usr/bin/python3 -I /var/lib/kairna-companion/control/session.py
 TimeoutStartSec=40
 [Install]
 WantedBy=graphical-session.target
@@ -524,8 +524,8 @@ def bootstrap():
     require(not BASE.is_symlink(), 'Unsafe installer state directory')
     installer, signer = trust.inventory(Path(__file__).parent)
     units = [
-        (SYSTEM_DIRECTORY / 'dwarfsctl-companion-select.service', SYSTEM_UNIT, 'sysinit.target.wants'),
-        (USER_DIRECTORY / 'dwarfsctl-companion-session.service', USER_UNIT, 'graphical-session.target.wants')]
+        (SYSTEM_DIRECTORY / 'kairna-companion-select.service', SYSTEM_UNIT, 'sysinit.target.wants'),
+        (USER_DIRECTORY / 'kairna-companion-session.service', USER_UNIT, 'graphical-session.target.wants')]
     units += module('coordination').units(context())
     marker = BASE / 'bootstrap-pending.json'
     transaction = {'installer_sha256': digest(installer['installer.json'])}
@@ -579,8 +579,8 @@ def bootstrap():
                 link.symlink_to('../' + unit.name)
     save(BASE / 'catalog.json', catalog())
     subprocess.run(['/usr/bin/systemctl', 'daemon-reload'], check=True, timeout=20)
-    subprocess.run(['/usr/bin/systemctl', 'start', 'dwarfsctl-companion-os-notify.socket',
-                    'dwarfsctl-companion-os-reconcile.timer'], check=True, timeout=20)
+    subprocess.run(['/usr/bin/systemctl', 'start', 'kairna-companion-os-notify.socket',
+                    'kairna-companion-os-reconcile.timer'], check=True, timeout=20)
     marker.unlink()
     sync_dir(BASE)
     return {'result': 'OS enrolled' if enrolled else 'bootstrapped', 'os': target.get('VERSION_ID'),
@@ -663,7 +663,7 @@ def main():
             if (BASE / 'os-transition.json').exists():
                 try: module('coordination').observe_boot(context(), load_json((BASE / 'selected.json').read_bytes()))
                 except Exception: pass
-            print('DwarFSctl companion paused: ' + str(error), file=sys.stderr)
+            print('Kairna companion paused: ' + str(error), file=sys.stderr)
             return 0
         print(str(error), file=sys.stderr)
         return 2

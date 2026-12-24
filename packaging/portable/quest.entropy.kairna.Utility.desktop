@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Desktop Entry]
+Type=Application
+Name=Kairna
+GenericName=Filesystem Image Manager
+Comment=Create, browse, verify and extract DwarFS images
+Exec=kairna-utility %F
+Icon=quest.entropy.kairna.Utility
+MimeType=application/x-dwarfs;application/x-dwarfs-image;
+Terminal=false
+Categories=Qt;KDE;Utility;FileTools;
+StartupNotify=true

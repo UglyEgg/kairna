@@ -76,7 +76,7 @@ print(json.dumps(dict(ok=True,details=details)))
     }
 
 private Q_SLOTS:
-    void initTestCase() { KLocalizedString::setApplicationDomain("dwarfsctl"); }
+    void initTestCase() { KLocalizedString::setApplicationDomain("kairna"); }
     void delayedFailureKeepsNameAndPreventsOverwrite_data()
     {
         QTest::addColumn<QByteArray>("stage");
@@ -89,9 +89,9 @@ private Q_SLOTS:
         const auto executable = backend(directory);
         QVERIFY(!executable.isEmpty());
         textFile(directory.filePath(QStringLiteral("unavailable")), stage);
-        const auto original = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", executable.toUtf8());
-        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", original); });
+        const auto original = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", executable.toUtf8());
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
         QElapsedTimer construction;
         construction.start();
         dwarfsplugin::ProfileEditorDialog dialog(nullptr, QStringLiteral("fixture"));
@@ -119,9 +119,9 @@ private Q_SLOTS:
         QTemporaryDir directory;
         const auto executable = backend(directory);
         QVERIFY(!executable.isEmpty());
-        const auto original = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", executable.toUtf8());
-        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", original); });
+        const auto original = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", executable.toUtf8());
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
         dwarfsplugin::ProfileEditorDialog dialog(nullptr, QStringLiteral("fixture"));
         dialog.show();
         auto *save = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
@@ -155,9 +155,9 @@ private Q_SLOTS:
         const auto executable = backend(directory);
         QVERIFY(!executable.isEmpty());
         textFile(directory.filePath(QStringLiteral("save-mode")), mode);
-        const auto original = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", executable.toUtf8());
-        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", original); });
+        const auto original = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", executable.toUtf8());
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
         dwarfsplugin::ProfileEditorDialog dialog(nullptr, QStringLiteral("fixture"));
         dialog.show();
         auto *save = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
@@ -200,9 +200,9 @@ private Q_SLOTS:
         const auto executable = backend(directory);
         QVERIFY(!executable.isEmpty());
         textFile(directory.filePath(QStringLiteral("unavailable")), "validate");
-        const auto original = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", executable.toUtf8());
-        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", original); });
+        const auto original = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", executable.toUtf8());
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
         dwarfsplugin::ProfileEditorDialog dialog(nullptr, QStringLiteral("fixture"));
         dialog.show();
         auto *save = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
@@ -228,9 +228,9 @@ private Q_SLOTS:
         const auto executable = backend(directory);
         QVERIFY(!executable.isEmpty());
         if (timeout) textFile(directory.filePath(QStringLiteral("delete-mode")), "timeout");
-        const auto original = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", executable.toUtf8());
-        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("DWARFSCTL_BIN"); else qputenv("DWARFSCTL_BIN", original); });
+        const auto original = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", executable.toUtf8());
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
         dwarfsplugin::ProfileEditorDialog dialog(nullptr, QStringLiteral("fixture"));
         dialog.show();
         auto *save = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
@@ -277,11 +277,11 @@ esac
         backend.close();
         QVERIFY(backend.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
 
-        const QByteArray oldBackend = qgetenv("DWARFSCTL_BIN");
-        qputenv("DWARFSCTL_BIN", backend.fileName().toUtf8());
+        const QByteArray oldBackend = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", backend.fileName().toUtf8());
         dwarfsplugin::ProfileEditorDialog dialog(nullptr, QStringLiteral("fixture"));
         QTRY_VERIFY_WITH_TIMEOUT(dialog.findChild<QLabel *>(QStringLiteral("profileLoadStatus"))->text() == QLatin1String("Ready"), 5000);
-        qputenv("DWARFSCTL_BIN", oldBackend);
+        qputenv("KAIRNA_BIN", oldBackend);
 
         auto *simpleLevel = dialog.findChild<QComboBox *>(QStringLiteral("simpleCompressionLevel"));
         auto *summary = dialog.findChild<QLabel *>(QStringLiteral("exactSettingsSummary"));

@@ -3,9 +3,9 @@
 
 cmake_minimum_required(VERSION 3.24)
 
-file(READ "${CMAKE_CURRENT_LIST_DIR}/../kf6-plugin/VERSION" DWARFSCTL_MANAGER_VERSION)
-string(STRIP "${DWARFSCTL_MANAGER_VERSION}" DWARFSCTL_MANAGER_VERSION)
-project(dwarfsctl_manager VERSION "${DWARFSCTL_MANAGER_VERSION}" LANGUAGES CXX)
+file(READ "${CMAKE_CURRENT_LIST_DIR}/../kf6-plugin/VERSION" KAIRNA_MANAGER_VERSION)
+string(STRIP "${KAIRNA_MANAGER_VERSION}" KAIRNA_MANAGER_VERSION)
+project(kairna_manager VERSION "${KAIRNA_MANAGER_VERSION}" LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,7 +34,7 @@ set(TRAY_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../tray/src")
 # These are the same source components consumed by Dolphin and the tray. Keep
 # this an internal static target: it shares implementation without creating a
 # public library ABI that the project would have to support independently.
-add_library(dwarfsctl-manager-ui STATIC
+add_library(kairna-manager-ui STATIC
     src/managerwindow.cpp
     src/comparison.cpp
     src/operation.cpp
@@ -55,10 +55,10 @@ add_library(dwarfsctl-manager-ui STATIC
     ${PLUGIN_SRC}/buildfeedback.cpp
     ${PLUGIN_SRC}/checksumdialog.cpp
     ${PLUGIN_SRC}/detailsdialog.cpp
-    ${PLUGIN_SRC}/dwarfsctljob.cpp
-    ${PLUGIN_SRC}/dwarfsctljson.cpp
-    ${PLUGIN_SRC}/dwarfsctlmodel.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../common/dwarfsctlrunner.cpp
+    ${PLUGIN_SRC}/kairnajob.cpp
+    ${PLUGIN_SRC}/kairnajson.cpp
+    ${PLUGIN_SRC}/kairnamodel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../common/kairnarunner.cpp
     ${PLUGIN_SRC}/envelopetext.cpp
     ${PLUGIN_SRC}/integritycheckdialog.cpp
     ${PLUGIN_SRC}/logging.cpp
@@ -70,40 +70,40 @@ add_library(dwarfsctl-manager-ui STATIC
 
     ${TRAY_SRC}/settingsdialog.cpp
 )
-set_target_properties(dwarfsctl-manager-ui PROPERTIES AUTOMOC ON)
-target_include_directories(dwarfsctl-manager-ui PUBLIC
+set_target_properties(kairna-manager-ui PROPERTIES AUTOMOC ON)
+target_include_directories(kairna-manager-ui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../common
     ${PLUGIN_SRC}
     ${TRAY_SRC}
 )
-target_compile_definitions(dwarfsctl-manager-ui PRIVATE QT_NO_KEYWORDS)
-target_link_libraries(dwarfsctl-manager-ui PUBLIC
+target_compile_definitions(kairna-manager-ui PRIVATE QT_NO_KEYWORDS)
+target_link_libraries(kairna-manager-ui PUBLIC
     Qt6::Core Qt6::Widgets Qt6::DBus Qt6::Concurrent
     KF6::CoreAddons KF6::I18n KF6::JobWidgets KF6::Notifications
     KF6::KIOCore KF6::KIOWidgets KF6::KIOFileWidgets KF6::WidgetsAddons
 )
 
-qt_add_executable(dwarfsctl-manager src/main.cpp)
-target_link_libraries(dwarfsctl-manager PRIVATE dwarfsctl-manager-ui KF6::IconThemes)
-qt_add_resources(dwarfsctl-manager "utility-branding"
-    PREFIX "/dwarfsctl/branding"
+qt_add_executable(kairna-manager src/main.cpp)
+target_link_libraries(kairna-manager PRIVATE kairna-manager-ui KF6::IconThemes)
+qt_add_resources(kairna-manager "utility-branding"
+    PREFIX "/kairna/branding"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/../tray/resources"
-    FILES "${CMAKE_CURRENT_SOURCE_DIR}/../tray/resources/dwarfsctl-app.svg"
+    FILES "${CMAKE_CURRENT_SOURCE_DIR}/../tray/resources/kairna-app.svg"
 )
-target_compile_definitions(dwarfsctl-manager PRIVATE
-    DWARFSCTL_MANAGER_VERSION="${DWARFSCTL_MANAGER_VERSION}")
+target_compile_definitions(kairna-manager PRIVATE
+    KAIRNA_MANAGER_VERSION="${KAIRNA_MANAGER_VERSION}")
 
-install(TARGETS dwarfsctl-manager RUNTIME DESTINATION ${KDE_INSTALL_BINDIR})
+install(TARGETS kairna-manager RUNTIME DESTINATION ${KDE_INSTALL_BINDIR})
 
 # KDE release tooling provides one gettext catalog for the desktop apps.
 if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../po" AND NOT KF_SKIP_PO_PROCESSING)
     find_package(Gettext REQUIRED)
     ki18n_install("${CMAKE_CURRENT_SOURCE_DIR}/../../po")
 endif()
-install(FILES org.quest.entropy.dwarfsctl.Manager.desktop
+install(FILES quest.entropy.kairna.Manager.desktop
     DESTINATION ${KDE_INSTALL_APPDIR})
-install(FILES org.quest.entropy.dwarfsctl.Manager.metainfo.xml
+install(FILES quest.entropy.kairna.Manager.metainfo.xml
     DESTINATION ${KDE_INSTALL_METAINFODIR})
 
 option(BUILD_TESTING "Build the test suite" ON)
@@ -111,7 +111,7 @@ if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     enable_testing()
     add_executable(tst_manager_window tests/tst_manager_window.cpp)
-    target_link_libraries(tst_manager_window PRIVATE dwarfsctl-manager-ui Qt6::Test)
+    target_link_libraries(tst_manager_window PRIVATE kairna-manager-ui Qt6::Test)
     find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
     set(MANAGER_TEST_HOME "${CMAKE_CURRENT_BINARY_DIR}/manager-test-home")
     file(MAKE_DIRECTORY "${MANAGER_TEST_HOME}" "${MANAGER_TEST_HOME}/runtime")
@@ -124,14 +124,14 @@ if(BUILD_TESTING)
         "HOME=${MANAGER_TEST_HOME}" "XDG_CONFIG_HOME=${MANAGER_TEST_HOME}/config"
         "XDG_DATA_HOME=${MANAGER_TEST_HOME}/data" "XDG_CACHE_HOME=${MANAGER_TEST_HOME}/cache"
         "XDG_STATE_HOME=${MANAGER_TEST_HOME}/state" "XDG_RUNTIME_DIR=${MANAGER_TEST_HOME}/runtime"
-        "DWARFSCTL_TEST_PRIVATE_BUS=1" "QT_QPA_PLATFORM=offscreen"
+        "KAIRNA_TEST_PRIVATE_BUS=1" "QT_QPA_PLATFORM=offscreen"
         ${DBUS_RUN_SESSION_EXECUTABLE} --config-file=${MANAGER_TEST_BUS} -- $<TARGET_FILE:tst_manager_window>)
     set_tests_properties(tst_manager_window PROPERTIES TIMEOUT 45)
     add_executable(tst_imagebrowserwidget tests/tst_imagebrowserwidget.cpp)
-    target_link_libraries(tst_imagebrowserwidget PRIVATE dwarfsctl-manager-ui Qt6::Test)
+    target_link_libraries(tst_imagebrowserwidget PRIVATE kairna-manager-ui Qt6::Test)
     add_test(NAME tst_imagebrowserwidget COMMAND tst_imagebrowserwidget)
     add_executable(tst_extractionfeedback tests/tst_extractionfeedback.cpp)
-    target_link_libraries(tst_extractionfeedback PRIVATE dwarfsctl-manager-ui Qt6::Test)
+    target_link_libraries(tst_extractionfeedback PRIVATE kairna-manager-ui Qt6::Test)
     add_test(NAME tst_extractionfeedback COMMAND tst_extractionfeedback)
     set(MANAGER_TEST_CONFIG "${CMAKE_CURRENT_BINARY_DIR}/test-config")
     file(MAKE_DIRECTORY "${MANAGER_TEST_CONFIG}")
