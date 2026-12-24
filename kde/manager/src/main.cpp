@@ -23,14 +23,14 @@ int main(int argc, char **argv)
     app.setOrganizationDomain(QStringLiteral("entropy.quest"));
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(i18n("Manage DwarFS filesystem images"));
+    parser.setApplicationDescription(i18n("Create and manage DwarFS and SquashFS images"));
     parser.addHelpOption();
     parser.addVersionOption();
     const QCommandLineOption standalone(QStringLiteral("standalone"), i18n("Run without Dolphin or tray integration."));
     parser.addOption(standalone);
     const QCommandLineOption compare(QStringLiteral("compare"), i18n("Compare exactly two local DwarFS images."));
     parser.addOption(compare);
-    parser.addPositionalArgument(QStringLiteral("images"), i18n("DwarFS images to add"), QStringLiteral("[images…]"));
+    parser.addPositionalArgument(QStringLiteral("images"), i18n("DwarFS or SquashFS images to add"), QStringLiteral("[images…]"));
     app.setApplicationVersion(QStringLiteral(KAIRNA_MANAGER_VERSION));
     QCommandLineOption operation(QStringLiteral("image-operation"), QString(), QStringLiteral("timeout"));
     operation.setFlags(QCommandLineOption::HiddenFromHelp);
@@ -57,6 +57,10 @@ int main(int argc, char **argv)
             || !QFileInfo(args.at(2)).isAbsolute() || !QFileInfo(build ? args.last() : args.at(1)).isAbsolute()) return 2;
         for (int i = 3; build && i < args.size() - 1; ++i) {
             if (args.at(i) == QLatin1String("--force")) continue;
+            if (args.at(i) == QLatin1String("--format")) {
+                if (++i >= args.size() - 1 || args.at(i) != QLatin1String("squashfs")) return 2;
+                continue;
+            }
             if (args.at(i) != QLatin1String("--mkdwarfs-arg") || ++i >= args.size() - 1) return 2;
         }
         ImageOperation::start(args, timeout, true);

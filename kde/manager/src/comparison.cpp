@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "../../../cpp/reader/imageformat.h"
 #include "managerwindow.h"
 #include "identityprobe.h"
 #include "readersession.h"
@@ -421,6 +422,10 @@ private:
 
 void DwarfsManagerWindow::compareImages(const QString &left, const QString &right)
 {
+    if (isSquashImage(left) || isSquashImage(right)) {
+        showInlineError(i18n("Comparison is available for DwarFS images only."));
+        return;
+    }
     auto *dialog = new Comparison(this, left, right, [this](const QString &image, const QStringList &paths, const Identity &identity) {
         startExtraction(paths, image, identity);
     });

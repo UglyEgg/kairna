@@ -32,7 +32,7 @@ BuildFeedback::BuildFeedback(const QString &output, QWidget *parent, bool previe
 {
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowModality(Qt::WindowModal);
-    setWindowTitle(preview ? i18n("Preview DwarFS Image") : i18n("Create DwarFS Image"));
+    setWindowTitle(preview ? i18n("Preview Image") : i18n("Create Image"));
     setMinimumWidth(520);
     if (preview) {
         const auto parentDir = QFileInfo(QFileInfo(output).absolutePath()).canonicalFilePath();
@@ -109,7 +109,7 @@ BuildFeedback::BuildFeedback(const QString &output, QWidget *parent, bool previe
         values->addWidget(*value, row, 1);
     };
     addValue(0, i18n("File contents"), &m_originalValue, QStringLiteral("buildOriginalSize"));
-    addValue(1, i18n("DwarFS image"), &m_imageValue, QStringLiteral("buildImageSize"));
+    addValue(1, i18n("Image size"), &m_imageValue, QStringLiteral("buildImageSize"));
     addValue(2, i18n("Space saved"), &m_savedValue, QStringLiteral("buildSavedSize"));
     metricsLayout->addLayout(values);
     m_savingsBar = new QProgressBar(m_metrics);
@@ -124,7 +124,7 @@ BuildFeedback::BuildFeedback(const QString &output, QWidget *parent, bool previe
     auto *typeLayout = new QVBoxLayout(m_typeSection);
     typeLayout->setContentsMargins(0, 6, 0, 0);
     auto *typeTitle = new QLabel(i18n("Files by type · original size"), m_typeSection);
-    typeTitle->setToolTip(i18n("DwarFS shares compressed blocks, so a reliable compressed size cannot be assigned to each file."));
+    typeTitle->setToolTip(i18n("Files can share compressed blocks, so a reliable compressed size cannot be assigned to each file."));
     auto font = typeTitle->font();
     font.setBold(true);
     typeTitle->setFont(font);

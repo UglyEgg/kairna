@@ -2,6 +2,17 @@
 
 Kairna continues the DwarFSctl project. The entries below describe the inherited development and release history.
 
+## Unreleased
+
+- Create Zstandard-compressed SquashFS images from Dolphin or Kairna,
+  using the bundled writer, with live progress, cancellation and optional
+  measurement before saving.
+- Mount SquashFS images read-only and access them through Dolphin’s Places.
+  Mount, unmount or extract a SquashFS image from its Dolphin menu.
+- Browse SquashFS folders, find files by name and preview photos and text
+  without mounting the image.
+- Extract whole SquashFS images or selected files and folders into a new folder.
+
 ## 1.5.0 (unreleased)
 
 - Utility keeps images open between requests so you can browse folders, search

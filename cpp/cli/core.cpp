@@ -127,15 +127,16 @@ Run execute(std::string const &program, std::vector<std::string> const &args,
   // reader can make the CLI retain in memory. File data follows a separate path.
   constexpr qsizetype structuredLimit = 64 * 1024 * 1024;
   bool structuredOverflow = false;
-  const bool building = !args.empty() && args[0] == "mkdwarfs" &&
-                        std::find(args.begin(), args.end(), "-i") != args.end();
+  const bool squashBuild = !args.empty() && args[0] == "build-squashfs";
+  const bool building = squashBuild || (!args.empty() && args[0] == "mkdwarfs" &&
+                        std::find(args.begin(), args.end(), "-i") != args.end());
   if (building) {
     auto environment = QProcessEnvironment::systemEnvironment();
     environment.insert(QStringLiteral("KAIRNA_BUILD_TELEMETRY"), QStringLiteral("1"));
     proc.setProcessEnvironment(environment);
   }
   const bool structured = program == engine_path() && !args.empty() &&
-      (args[0] == "inspect" || args[0] == "ls" || args[0] == "find" || args[0] == "version" ||
+      (args[0] == "squash-build-summary" || args[0] == "inspect" || args[0] == "ls" || args[0] == "find" || args[0] == "version" ||
        (args[0] == "dwarfsck" && std::find(args.begin(), args.end(), "--json") != args.end()) ||
        (args[0] == "mkdwarfs" && std::find(args.begin(), args.end(), "--long-help") != args.end()));
   auto drainOutput = [&] {
@@ -173,7 +174,10 @@ Run execute(std::string const &program, std::vector<std::string> const &args,
           continue;
         }
         std::string next;
-        if (line.contains("scanning ")) next = "scanning";
+        if (squashBuild) {
+          if (line == "scanning" || line == "compressing" || line == "metadata")
+            next = line.toByteArray().toStdString();
+        } else if (line.contains("scanning ")) next = "scanning";
         else if (line.contains("building blocks") || line.contains("compression to finish") || line.contains("segmenting/blockifying")) next = "compressing";
         else if (line.contains("saving ") || line.contains("building metadata")) next = "metadata";
         if (!next.empty() && next != phase) {

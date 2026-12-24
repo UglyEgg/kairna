@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core.h"
+#include "../reader/imageformat.h"
 #include "../common/preview_marker.h"
 #include <QCryptographicHash>
 #include <QFile>
@@ -92,7 +93,7 @@ void reclaim_abandoned_previews(fs::path const &parent, fs::path const &current)
          !scanError && items != done; items.increment(scanError)) {
       const auto name = items->path().filename().string();
       if (marker && name == kairna::previewMarkerName) continue;
-      const bool temporary = name.starts_with(".kairna-") && name.size() == 17;
+      const bool temporary = name.starts_with(".kairna-") && name.size() == sizeof(".kairna-XXXXXX") - 1;
       struct stat file {};
       if ((!temporary && name != preview_candidate) ||
           ::fstatat(fd, name.c_str(), &file, AT_SYMLINK_NOFOLLOW) != 0 ||
@@ -405,6 +406,8 @@ J read_command(Input const &in, Config const &) {
     }
     fs::path extract_dest = staging->path().toStdString();
     auto args = extractionArguments(in.many("arg"));
+    if (!args.empty() && isSquashImage(qs(image.string())))
+      throw Error(2, "DwarFS extraction options cannot be used with SquashFS");
     Run r;
     auto paths = in.many("path");
     if (!paths.empty()) {
@@ -553,6 +556,16 @@ J build_command(Input const &in, Config const &cfg) {
       in.has("force") || in.has("overwrite-output") || in.has("yes");
   if (!preview && path_exists(dest) && !overwrite)
     throw Error(2, "output exists; pass --force or --overwrite-output");
+  const auto format = in.get("format", "dwarfs");
+  const bool squash = format == "squashfs";
+  if (!squash && format != "dwarfs")
+    throw Error(2, "expected --format dwarfs or squashfs");
+  auto verify = [&](fs::path const &path) {
+    if (!squash) return inspect(path);
+    auto result = engine("squash-build-summary", {path.string()});
+    require_success(result);
+    return J::parse(result.out.toStdString());
+  };
   if (in.has("publish-preview")) {
     const auto candidate = fs::absolute(in.get("publish-preview")).lexically_normal();
     const auto stage = checked_preview_stage(candidate.parent_path(), dest);
@@ -570,8 +583,8 @@ J build_command(Input const &in, Config const &cfg) {
     if (fs::file_size(candidate) != expected)
       throw Error(4, "preview candidate size changed");
     std::cerr << J({{"event", "build_progress"}, {"phase", "verifying"}}).dump() << std::endl;
-    const auto metadata = inspect(candidate);
-    if (!metadata.contains("root")) throw Error(9, "preview candidate could not be verified");
+    const auto metadata = verify(candidate);
+    if (!metadata.contains(squash ? "types" : "root")) throw Error(9, "preview candidate could not be verified");
     cancellation_point();
     publish(candidate, dest, overwrite);
     return {{"output_image", dest.string()}, {"published_preview", true},
@@ -579,24 +592,36 @@ J build_command(Input const &in, Config const &cfg) {
   }
   if (!fs::is_directory(source))
     throw Error(4, "source must be an existing directory");
-  auto args = cfg.value["mkdwarfs"]["args"].get<std::vector<std::string>>();
-  auto extra = in.many("mkdwarfs-arg");
-  if (in.has("compression"))
-    extra.push_back("--compression=" + in.get("compression"));
-  validate_profile(args, true);
-  validate_profile(extra, true);
-  args.insert(args.end(), extra.begin(), extra.end());
-  std::vector<std::string> actual{"-i", resolved_path(source), "-o",
-                                  dest.string()};
-  actual.insert(actual.end(), args.begin(), args.end());
-  if (overwrite)
-    actual.push_back("--force");
-  J argv = {engine_path(), "mkdwarfs"};
+  const std::string writer = engine_path();
+  const std::string tool = squash ? "build-squashfs" : "mkdwarfs";
+  std::vector<std::string> args, actual;
+  J argv = {writer, tool};
+  if (squash) {
+    if (in.has("compression") || in.has("mkdwarfs-arg"))
+      throw Error(2, "DwarFS profiles do not apply to SquashFS");
+    const auto root = resolved_path(source);
+    const auto relative = dest.lexically_relative(root);
+    if (!relative.empty() && *relative.begin() != "..")
+      throw Error(2, "save the SquashFS image outside its source folder");
+    actual = {root, dest.string()};
+  } else {
+    args = cfg.value["mkdwarfs"]["args"].get<std::vector<std::string>>();
+    auto extra = in.many("mkdwarfs-arg");
+    if (in.has("compression"))
+      extra.push_back("--compression=" + in.get("compression"));
+    validate_profile(args, true);
+    validate_profile(extra, true);
+    args.insert(args.end(), extra.begin(), extra.end());
+    actual = {"-i", resolved_path(source), "-o", dest.string()};
+    actual.insert(actual.end(), args.begin(), args.end());
+    if (overwrite)
+      actual.push_back("--force");
+  }
   for (auto const &a : actual)
     argv.push_back(a);
   J details = {
       {"tool",
-       {{"name", "mkdwarfs"}, {"found", true}, {"path", engine_path()}}},
+       {{"name", tool}, {"found", true}, {"path", writer}}},
       {"source_dir", source.string()},
       {"output_image", dest.string()},
       {"argv", argv},
@@ -622,41 +647,45 @@ J build_command(Input const &in, Config const &cfg) {
     reclaim_abandoned_previews(dest.parent_path(), stage);
   }
   Temp temp(stage.empty() ? dest.parent_path() : stage, dest);
-  actual[3] = temp.path.string();
+  if (squash) {
+    actual[1] = temp.path.string();
+  } else {
+    actual[3] = temp.path.string();
 
-  // List mode only visits explicitly selected entries. It cannot be combined
-  // with filters, even when the output and preview staging are below the source.
-  const bool explicit_inputs = std::any_of(args.begin(), args.end(), [](auto const &arg) {
-    return arg == "--input-list" || arg.starts_with("--input-list=");
-  });
-  if (!explicit_inputs) {
-    const fs::path input_root(actual[1]);
-    auto exclude = [&](fs::path const &path, bool directory) {
-      const auto relative = path.lexically_relative(input_root);
-      if (relative.empty() || relative == "." || *relative.begin() == "..")
-        return;
-      // Anchor the literal path and put it before any profile filters. DwarFS
-      // uses the first matching rule and appends '/' to directory names.
-      std::string rule = "--filter=- /";
-      for (char c : relative.generic_string()) {
-        if (std::string_view(R"(*?[]{}\)").contains(c))
-          rule += '\\';
-        rule += c;
-      }
-      if (directory)
-        rule += '/';
-      actual.insert(actual.begin() + 4, std::move(rule));
-    };
-    exclude(dest, false);
-    if (stage.empty())
-      exclude(temp.path, false);
-    else
-      exclude(stage, true);
+    // List mode only visits explicitly selected entries. It cannot be combined
+    // with filters, even when the output and preview staging are below the source.
+    const bool explicit_inputs = std::any_of(args.begin(), args.end(), [](auto const &arg) {
+      return arg == "--input-list" || arg.starts_with("--input-list=");
+    });
+    if (!explicit_inputs) {
+      const fs::path input_root(actual[1]);
+      auto exclude = [&](fs::path const &path, bool directory) {
+        const auto relative = path.lexically_relative(input_root);
+        if (relative.empty() || relative == "." || *relative.begin() == "..")
+          return;
+        // Anchor the literal path and put it before any profile filters. DwarFS
+        // uses the first matching rule and appends '/' to directory names.
+        std::string rule = "--filter=- /";
+        for (char c : relative.generic_string()) {
+          if (std::string_view(R"(*?[]{}\)").contains(c))
+            rule += '\\';
+          rule += c;
+        }
+        if (directory)
+          rule += '/';
+        actual.insert(actual.begin() + 4, std::move(rule));
+      };
+      exclude(dest, false);
+      if (stage.empty())
+        exclude(temp.path, false);
+      else
+        exclude(stage, true);
+    }
+    std::erase(actual, "--force");
+    std::erase(actual, "-f");
+    actual.push_back("--force");
   }
-  std::erase(actual, "--force");
-  std::erase(actual, "-f");
-  actual.push_back("--force");
-  auto r = engine("mkdwarfs", actual);
+  auto r = engine(tool, actual);
   details["argv"] = r.payload["argv"];
   details["stdout"] = r.payload.value("stdout", "");
   details["stderr"] = r.payload.value("stderr", "");
@@ -669,7 +698,7 @@ J build_command(Input const &in, Config const &cfg) {
   std::cerr << J({{"event", "build_progress"}, {"phase", "verifying"}}).dump()
             << std::endl;
   cancellation_point();
-  const auto metadata = inspect(temp.path);
+  const auto metadata = verify(temp.path);
   uint64_t files = 0, original = 0;
   std::map<std::string, std::pair<uint64_t, uint64_t>> byType;
   std::function<void(J const &)> count = [&](J const &entry) {
@@ -689,7 +718,15 @@ J build_command(Input const &in, Config const &cfg) {
       for (auto const &child : entry["inodes"])
         count(child);
   };
-  count(metadata.at("root"));
+  if (squash) {
+    metadata.at("types").get_to(byType);
+    for (const auto &[name, totals] : byType) {
+      files += totals.first;
+      original += totals.second;
+    }
+  } else {
+    count(metadata.at("root"));
+  }
   std::vector<std::pair<std::string, std::pair<uint64_t, uint64_t>>> types(byType.begin(), byType.end());
   std::sort(types.begin(), types.end(), [](auto const &left, auto const &right) {
     return left.second.second > right.second.second;

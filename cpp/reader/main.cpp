@@ -15,7 +15,13 @@
 #include <QStringDecoder>
 
 #include "compare.h"
-#include "imagereader.h"
+#include "readersession.h"
+#include "squashreader.h"
+#include "squashwriter.h"
+#include <filesystem>
+#include <map>
+#include <cctype>
+#include "imageformat.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -196,46 +202,7 @@ int previewSession(char const *image) {
   comparison::Filesystem fs(logger, os, image, options);
   DwarfsReader backend(fs);
   image::Reader const &reader = backend;
-  std::array<char, 65537> frame;
-  uint64_t previous = 0;
-  while (std::cin.getline(frame.data(), frame.size())) {
-    auto request = nlohmann::json::parse(frame.data(), frame.data() + std::cin.gcount() - 1);
-    if (!request.is_array() || request.size() != 3 ||
-        !request[0].is_number_unsigned() || !request[1].is_number_unsigned() ||
-        !request[2].is_string())
-      return 4;
-    auto id = request[0].get<uint64_t>();
-    auto limit = request[1].get<uint64_t>();
-    auto path = request[2].get<std::string>();
-    if (id <= previous || limit == 0 || limit > (32U << 20) ||
-        !path.starts_with('/') || path.find('\0') != std::string::npos ||
-        path.find("//") != std::string::npos)
-      return 4;
-    previous = id;
-    for (auto const &part : std::filesystem::path(path))
-      if (part == "." || part == "..") return 4;
-    if (original != comparison::identity(image)) return 9;
-    auto member = reader.open(path, limit);
-    if (!member) {
-      std::cout << id << " -1" << std::endl;
-      continue;
-    }
-    auto size = member->size();
-    if (size > limit) return 9;
-    std::cout << id << ' ' << size << '\n';
-    std::array<char, 128 * 1024> buffer;
-    for (uint64_t pos = 0; pos < size;) {
-      auto n = member->read(pos, buffer);
-      if (!n || n > buffer.size() || n > size - pos) return 9;
-      std::cout.write(buffer.data(), n);
-      if (!std::cout) return 9;
-      pos += n;
-    }
-    if (original != comparison::identity(image)) return 9;
-    std::cout.flush();
-    if (!std::cout) return 9;
-  }
-  return std::cin.eof() && !std::cin.gcount() ? 0 : 4;
+  return image::servePreview(reader, image, original);
 }
 
 // The helper owns all filesystem state. A request is [id, limit, operation,
@@ -257,57 +224,71 @@ int metadataSession(char const *image, char const *other, bool verify) {
   image::Reader const &reader = backend;
   std::optional<Filesystem> right;
   std::optional<Index> index;
-  std::array<char, 65537> frame;
-  uint64_t previous = 0;
-  while (std::cin.getline(frame.data(), frame.size())) {
-    auto r = Json::parse(frame.data(), frame.data() + std::cin.gcount() - 1);
-    if (!r.is_array() || r.size() != 6 || !r[0].is_number_unsigned() ||
-        !r[1].is_number_unsigned() || !r[4].is_number_unsigned())
-      return 4;
-    auto id = r[0].get<uint64_t>();
-    auto limit = r[1].get<uint64_t>();
-    auto op = r[2].get<std::string>();
-    auto value = r[3].get<std::string>();
-    auto skip = r[4].get<size_t>();
-    auto filter = r[5].get<std::string>();
-    if (id <= previous || !limit || limit > (8U << 20) ||
-        value.find('\0') != std::string::npos)
-      return 4;
-    previous = id;
-    if (!unchanged()) return 9;
-    Json result;
-    if (other && op == "page") {
-      if (filter != "all" && filter != "added" && filter != "removed" &&
-          filter != "changed") return 4;
+  image::Page page;
+  if (other) {
+    page = [&](size_t skip, std::string const &filter) {
       if (!index) {
         right.emplace(logger, os, other, options);
         index.emplace(left, *right, verify);
       }
-      result = index->page(skip, filter);
-    } else if (!other && op == "ls") {
-      result = reader.children(value, limit);
-    } else if (!other && op == "find") {
-      if (filter != "all" && filter != "file" && filter != "folder") return 4;
-      auto search = reader.search();
-      if (!search) return 4;
-      result = search->find(value, skip, filter);
-    } else {
-      return 4;
-    }
-    auto bytes = result.dump();
-    if (bytes.size() > limit || !unchanged()) return 9;
-    std::cout << id << ' ' << bytes.size() << '\n' << bytes << std::flush;
-    if (!std::cout) return 9;
+      return index->page(skip, filter);
+    };
   }
-  return std::cin.eof() && !std::cin.gcount() ? 0 : 4;
+  return image::serveMetadata(reader, unchanged, page);
 }
 } // namespace
 
 // Private, positional protocol. stdout is JSON for inspect/ls/find/compare/version and raw
 // bytes for cat; all diagnostics go to stderr. The public C++ CLI owns argument
 // validation, stable envelopes, locking and atomic destination publication.
+// Staged images have random names. Read the selected format explicitly and
+// report only totals by extension, without retaining the entire tree.
+static nlohmann::json squashBuildSummary(char const *path) {
+  auto reader = image::openSquash(path);
+  std::vector<std::string> pending{"/"};
+  size_t queued = 1;
+  using Totals = std::pair<uint64_t, uint64_t>;
+  std::map<std::string, Totals> types;
+  while (!pending.empty()) {
+    auto parent = std::move(pending.back());
+    pending.pop_back();
+    queued -= parent.size();
+    auto children = reader->children(parent, 64U << 20);
+    for (auto const &row : children.at("entries")) {
+      if (row.at("is_dir").get<bool>()) {
+        auto child = row.at("path").get<std::string>();
+        queued += child.size();
+        if (queued > (16U << 20) || pending.size() >= 131072)
+          throw std::length_error("SquashFS directory queue too large");
+        pending.push_back(std::move(child));
+      } else if (!row.at("size").is_null()) {
+        auto ext = std::filesystem::path(row.at("name").get<std::string>()).extension().string();
+        if (ext.empty() || ext.size() > 16) ext = "(no extension)";
+        for (auto &ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        if (types.size() >= 4096 && !types.contains(ext)) ext = "Other";
+        auto &total = types[ext];
+        ++total.first;
+        total.second += row.at("size").get<uint64_t>();
+      }
+    }
+  }
+  return nlohmann::json{{"types", types}};
+}
+
 int main(int argc, char **argv) {
   try {
+    if (argc == 4 && std::string_view(argv[1]) == "build-squashfs") {
+      image::buildSquash(argv[2], argv[3]);
+      return 0;
+    }
+    if (argc == 3 && std::string_view(argv[1]) == "squash-build-summary") {
+      std::cout << squashBuildSummary(argv[2]).dump() << std::endl;
+      return 0;
+    }
+    if (argc == 3 && isSquashImage(QString::fromLocal8Bit(argv[2])) &&
+        (std::string_view(argv[1]) == "browse-session-v1" ||
+         std::string_view(argv[1]) == "preview-session-v1"))
+      return image::squashSession(argv[2], std::string_view(argv[1]) == "preview-session-v1");
     if (argc == 3 && std::string_view(argv[1]) == "browse-session-v1")
       return metadataSession(argv[2], nullptr, false);
     if (argc == 5 && std::string_view(argv[1]) == "compare-session-v1") {
@@ -330,6 +311,8 @@ int main(int argc, char **argv) {
         return main_adapter(dwarfsck_main).safe(argc - 1, argv + 1);
       if (op == "dwarfsextract")
         return main_adapter(dwarfsextract_main).safe(argc - 1, argv + 1);
+      if (op == "mount-squashfs" && argc == 4)
+        return image::mountSquash(argv[2], argv[3]);
       if (op == "dwarfs")
         return main_adapter(dwarfs_main).safe(argc - 1, argv + 1);
     }
@@ -380,6 +363,11 @@ int main(int argc, char **argv) {
         (command != "inspect" && command != "cat" && command != "extract" &&
          command != "extract-selected" && command != "ls" && command != "find"))
       throw std::invalid_argument("invalid reader protocol arguments");
+    if ((command == "extract" || command == "extract-selected") &&
+        isSquashImage(QString::fromLocal8Bit(argv[2]))) {
+      image::extractSquash(argv[2], argv[3], std::span(argv + 4, argc - 4));
+      return 0;
+    }
     dwarfs::os_access_generic os;
     dwarfs::stream_logger logger(std::cerr, os);
     dwarfs::reader::filesystem_v2 fs(logger, os, argv[2]);

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "../../../cpp/reader/imageformat.h"
 #include "imagebrowserwidget.h"
 #include "kairnajob.h"
 #include "backendquery.h"
@@ -427,7 +428,8 @@ void ImageBrowserWidget::setDefaultOpenAvailable(bool available)
     static_cast<EntrySort *>(m_proxy)->allowCopy = available;
     m_view->setDragDropMode(available ? QAbstractItemView::DragOnly : QAbstractItemView::NoDragDrop);
     m_view->setDefaultDropAction(Qt::CopyAction);
-    if (available) m_view->setToolTip(i18n("Drag files or folders to Dolphin to extract a copy."));
+    if (!available) m_view->setToolTip({});
+    else m_view->setToolTip(i18n("Drag files or folders to Dolphin to extract a copy."));
 }
 
 QStringList ImageBrowserWidget::selectedPaths() const
@@ -468,7 +470,7 @@ void ImageBrowserWidget::setImage(const QString &path)
     cancel();
     m_ready = false;
     m_reader.close();
-    m_direct = ReaderSession::enabled();
+    m_direct = isSquashImage(path) || ReaderSession::enabled();
     m_image = path;
     m_identity = identity();
     m_findError->hide();
@@ -587,6 +589,7 @@ void ImageBrowserWidget::request()
         if (generation != m_generation) return;
         if (!ok) { m_job = nullptr; fail(error); return; }
         const bool searching = !m_query.isEmpty();
+        if (isSquashImage(m_image) && !m_identity) { m_job = nullptr; fail(i18n("The image is unavailable.")); return; }
         if (m_direct && m_identity) {
             m_job = nullptr;
             const QJsonArray fields = searching
@@ -602,6 +605,10 @@ void ImageBrowserWidget::request()
                     return;
                 }
                 if (status != ReaderSession::Status::Ready) {
+                    if (isSquashImage(m_image)) {
+                        fail(i18n("Could not read this SquashFS image. Check the image and its compression format."));
+                        return;
+                    }
                     m_direct = false;
                     request();
                     return;

@@ -101,6 +101,8 @@ private:
     QLabel *m_sidebarSummary = nullptr;
     ElidingLabel *m_name = nullptr;
     ElidingLabel *m_path = nullptr;
+    int m_previousView = -1;
+    QLabel *m_imageIcon = nullptr;
     QLabel *m_stateIcon = nullptr;
     QLabel *m_state = nullptr;
     QLabel *m_contents = nullptr;

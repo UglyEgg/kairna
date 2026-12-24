@@ -2,7 +2,8 @@
 Type=Application
 Name=Kairna
 GenericName=Filesystem Image Manager
-Comment=Create, inspect, mount, and extract DwarFS images
+Comment=Create and manage DwarFS and SquashFS images
+MimeType=application/vnd.squashfs;
 Exec=kairna-manager %F
 Icon=kairna
 Terminal=false

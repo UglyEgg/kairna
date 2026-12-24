@@ -20,8 +20,10 @@ install -Dm644 "$portable/$id.metainfo.xml" "$appdir/usr/share/metainfo/$id.meta
 install -Dm644 "$repo/kde/tray/resources/kairna-app.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/$id.svg"
 install -Dm644 "$repo/kde/mime/packages/application-x-dwarfs.xml" "$appdir/usr/share/mime/packages/$id.xml"
 install -Dm644 "$repo/kde/mime/icons/application-x-dwarfs.svg" "$appdir/usr/share/icons/hicolor/scalable/mimetypes/application-x-dwarfs.svg"
+install -Dm644 "$repo/kde/mime/icons/application-vnd.squashfs.svg" "$appdir/usr/share/icons/hicolor/scalable/mimetypes/application-vnd.squashfs.svg"
 for size in 16 22; do
     dest="$appdir/usr/share/icons/hicolor/${size}x${size}"
+    install -Dm644 "$repo/kde/mime/icons/application-vnd.squashfs-$size.svg" "$dest/mimetypes/application-vnd.squashfs.svg"
     install -Dm644 "$repo/kde/tray/resources/kairna-app-$size.svg" "$dest/apps/$id.svg"
     install -Dm644 "$repo/kde/mime/icons/application-x-dwarfs-$size.svg" "$dest/mimetypes/application-x-dwarfs.svg"
 done
@@ -33,6 +35,7 @@ if [[ -d "$stage/usr/share/licenses/kairna/dwarfs" ]]; then
     cp -a "$stage/usr/share/licenses/kairna/dwarfs" "$appdir/usr/share/licenses/kairna/"
 fi
 
+cp -a "$stage/usr/share/licenses/kairna/libsquashfs" "$appdir/usr/share/licenses/kairna/"
 export APPIMAGE_EXTRACT_AND_RUN=1 QMAKE=${QMAKE:-qmake6}
 export PATH="$tools:$PATH"
 qt_plugins=$("$QMAKE" -query QT_INSTALL_PLUGINS)

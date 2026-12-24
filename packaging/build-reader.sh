@@ -38,6 +38,10 @@ for reader_patch in "$compat_patch" "$metrics_patch"; do
         exit 1
     fi
 done
+squash_args=("$build")
+if [[ $# -ge 2 ]]; then squash_args+=("$(realpath -m "$2")"); fi
+bash "$repo/packaging/build-squash-reader.sh" "${squash_args[@]}"
+export PKG_CONFIG_PATH="$build/squash/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 cmake -S "$build/dwarfs-$version" -B "$build/cmake" -G Ninja \
     -DZSTD_STATIC_LIB=OFF -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
     -DCMAKE_INSTALL_PREFIX=/usr -DKAIRNA_READER_SOURCE="$repo/cpp/reader" \

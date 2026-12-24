@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "../../../cpp/reader/imageformat.h"
 #include "photopreview.h"
 #include "identityprobe.h"
 #include "readersession.h"
@@ -141,6 +142,7 @@ public:
         m_previous = buttons->addButton(i18n("Previous"), QDialogButtonBox::ActionRole);
         m_next = buttons->addButton(i18n("Next"), QDialogButtonBox::ActionRole);
         auto *extractButton = buttons->addButton(m_isText ? i18n("Extract File…") : i18n("Extract Photo…"), QDialogButtonBox::ActionRole);
+        if (isSquashImage(m_image)) m_direct = true;
         connect(extractButton, &QPushButton::clicked, this, [this, parent, extract = std::move(extract)] {
             const auto index = m_requested;
             const auto path = m_photos.at(index);
@@ -247,6 +249,11 @@ private:
                           [this, index, generation = m_generation](ReaderSession::Status status, QByteArray data) {
                 if (m_closed) return;
                 if (status == ReaderSession::Status::Failed) {
+                    if (isSquashImage(m_image)) {
+                        if (generation != m_generation) load();
+                        else showReadError();
+                        return;
+                    }
                     trace("fallback");
                     m_direct = false;
                 }

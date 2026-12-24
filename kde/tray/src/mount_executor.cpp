@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "mount_executor.h"
+#include "../../../cpp/reader/imageformat.h"
 #include "../../../cpp/common/operation_file_lock.h"
 #include "mount_liveness.h"
 #include "traysettings.h"
@@ -675,7 +676,7 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
         : QFileInfo(engineOverride).absoluteFilePath();
     if (!QFileInfo(engine).isExecutable()) {
         return QJsonDocument(errEnvelope(QStringLiteral("mount"), imagePath, 3,
-            QStringLiteral("DependencyMissing"), i18n("The bundled DwarFS engine could not be started. Reinstall Kairna, then try again.")))
+            QStringLiteral("DependencyMissing"), i18n("The bundled filesystem engine could not be started. Reinstall Kairna, then try again.")))
             .toJson(QJsonDocument::Indented);
     }
 
@@ -697,8 +698,10 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
         }
     }
 
-    const QStringList args{QStringLiteral("dwarfs"), ident.canonicalImage, ident.mountpoint,
-        QStringLiteral("-o"), QStringLiteral("ro"), QStringLiteral("-o"), QStringLiteral("readonly")};
+    const QStringList args = isSquashImage(ident.canonicalImage)
+        ? QStringList{QStringLiteral("mount-squashfs"), ident.canonicalImage, ident.mountpoint}
+        : QStringList{QStringLiteral("dwarfs"), ident.canonicalImage, ident.mountpoint,
+                      QStringLiteral("-o"), QStringLiteral("ro"), QStringLiteral("-o"), QStringLiteral("readonly")};
     int code = 0;
     QString stderrText;
     bool completedNormally = false;

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../../cpp/reader/imageformat.h"
 #include "dwarfsfileitemactionplugin.h"
 #include "kairnarunner.h"
 
@@ -72,7 +73,7 @@ private:
     {
         if (m_job || !m_status || !m_retry) return;
         for (const auto &action : m_actions) if (action) action->setEnabled(false);
-        m_status->setText(i18n("Preparing DwarFS actions…"));
+        m_status->setText(i18n("Preparing Kairna actions…"));
         m_status->setVisible(true);
         m_retry->setVisible(false);
         m_job = dwarfsplugin::BackendQuery::json(this,
@@ -82,8 +83,8 @@ private:
             if (!m_status || !m_retry) return;
             const bool valid = reply.ok && reply.envelope.details.value(QStringLiteral("tools")).isArray();
             for (const auto &action : m_actions) if (action) action->setEnabled(valid);
-            m_status->setText(i18n("DwarFS actions unavailable"));
-            m_status->setToolTip(reply.ok ? i18n("The DwarFS tool information is invalid.") : reply.error);
+            m_status->setText(i18n("Kairna actions unavailable"));
+            m_status->setToolTip(reply.ok ? i18n("The Kairna tool information is invalid.") : reply.error);
             m_status->setVisible(!valid);
             m_retry->setVisible(!valid);
         });
@@ -97,7 +98,7 @@ private:
 static void prepareMenu(QMenu *menu)
 {
     const auto actions = menu->actions();
-    auto *status = menu->addAction(i18n("Preparing DwarFS actions…"));
+    auto *status = menu->addAction(i18n("Preparing Kairna actions…"));
     status->setEnabled(false);
     auto *retry = menu->addAction(i18n("Retry"));
     new MenuReadiness(menu, actions, status, retry);
@@ -183,14 +184,16 @@ static void runResolvedKairnaJob(QWidget *parentWidget,
             jobArgs.insert(jobArgs.size() - 1, feedback->previewStage());
             QObject::connect(feedback, &dwarfsplugin::BuildFeedback::createRequested, feedback,
                              [feedback, output, source = args.last(), force = args.contains(QStringLiteral("--force")),
+                              squash = args.contains(QStringLiteral("--format")),
                               parentWidget, timeoutMs, onSuccess](const QString &candidate, qint64 size) {
                 QStringList publishArgs{QStringLiteral("build"), QStringLiteral("--output"), output,
                                         QStringLiteral("--publish-preview"), candidate,
                                         QStringLiteral("--expected-size"), QString::number(size)};
+                if (squash) publishArgs << QStringLiteral("--format") << QStringLiteral("squashfs");
                 if (force) publishArgs << QStringLiteral("--force");
                 publishArgs << source;
                 auto *publishJob = new KairnaJob(
-                    KairnaJob::Request{i18n("Create DwarFS Image"), publishArgs, timeoutMs, false}, feedback);
+                    KairnaJob::Request{i18n("Create Image"), publishArgs, timeoutMs, false}, feedback);
                 if (parentWidget) KJobWidgets::setWindow(publishJob, parentWidget);
                 QObject::connect(publishJob, &KairnaJob::buildPhase, feedback,
                                  &dwarfsplugin::BuildFeedback::phase);
@@ -387,8 +390,8 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
 
     // The plugin can be invoked for generic file types (e.g. before the
     // application's mime database is refreshed). Only show file actions for
-    // *.dwarfs files.
-    if (!fileItemInfos.isDirectory() && !allSelectedAreLocalAndHaveSuffix(fileItemInfos, QStringLiteral(".dwarfs"))) {
+    // image formats we can actually open.
+    if (!fileItemInfos.isDirectory() && !isBrowsableImage(path)) {
         return {};
     }
 
@@ -400,7 +403,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
             return {};
         }
 
-        // A mounted DwarFS volume is a directory as far as Dolphin is
+        // A mounted image is a directory as far as Dolphin is
         // concerned. Recognise it before offering the generic "Build image"
         // action so the mounted location itself has an obvious eject control.
         auto *mounts = dwarfsplugin::MountsCache::instance();
@@ -408,7 +411,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
         const QString mountedImage = mounts->imageForMountpoint(path);
         if (!mountedImage.isEmpty()) {
             auto *unmount = new QAction(QIcon::fromTheme(QStringLiteral("media-eject")),
-                                        i18n("Unmount DwarFS Volume"),
+                                        i18n("Unmount Kairna Volume"),
                                         parentWidget);
             unmount->setIconVisibleInMenu(true);
             QObject::connect(unmount, &QAction::triggered, parentWidget,
@@ -420,15 +423,16 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
                                 false,
                                 [](const dwarfsplugin::Envelope &) {});
             });
-            auto *status = new QAction(i18n("Preparing DwarFS actions…"), unmount);
+            if (isSquashImage(mountedImage)) return {unmount};
+            auto *status = new QAction(i18n("Preparing Kairna actions…"), unmount);
             status->setEnabled(false);
-            auto *retry = new QAction(i18n("Retry DwarFS Actions"), unmount);
+            auto *retry = new QAction(i18n("Retry Kairna Actions"), unmount);
             new MenuReadiness(unmount, {unmount}, status, retry);
             return {unmount, status, retry};
         }
 
-        // Folder context menu:
-        //   Build image -> DwarFS
+        // Folder actions need no DwarFS tool probe. The dialog loads profiles
+        // on demand, and runKairnaJob checks settings before dispatch.
         auto *rootMenu = new QMenu(parentWidget);
         rootMenu->setTitle(i18n("Build image"));
 
@@ -438,20 +442,21 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
 
         QAction *buildAction = new QAction(QIcon::fromTheme(QStringLiteral("document-save")), i18n("DwarFS"), rootMenu);
         buildAction->setIconVisibleInMenu(true);
-        QObject::connect(buildAction, &QAction::triggered, parentWidget, [parentWidget, path]() {
-            const auto res = dwarfsplugin::promptBuildOptions(parentWidget, path);
+        auto create = [parentWidget, path](bool squash) {
+            const auto res = dwarfsplugin::promptBuildOptions(parentWidget, path, dwarfsplugin::BuildDialogMode::Integrated, squash);
             if (!res.accepted) {
                 return;
             }
 
             if (res.outputPath.isEmpty()) {
-                QMessageBox::critical(parentWidget, i18n("Build DwarFS image"), i18n("Output path is required."));
+                QMessageBox::critical(parentWidget, i18n("Build image"), i18n("Output path is required."));
                 return;
             }
 
             QStringList args;
             args << QStringLiteral("build")
                  << QStringLiteral("--output") << res.outputPath;
+            if (res.squash) args << QStringLiteral("--format") << QStringLiteral("squashfs");
             for (const QString &a : res.profileArgs) {
                 // Avoid emitting a bare "--mkdwarfs-arg" with an empty value; this
                 // produces a Clap parse error that looks like a plugin bug (it is).
@@ -472,7 +477,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
             args << path;
 
             runKairnaJob(parentWidget,
-                           res.preview ? i18n("Measure DwarFS image") : i18n("Build DwarFS image"),
+                           res.preview ? i18n("Measure image") : i18n("Build image"),
                            args,
                            true,
                            [preview = res.preview](const dwarfsplugin::Envelope &env) {
@@ -480,14 +485,15 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
                                const bool created = !preview || env.details.value(QStringLiteral("published_preview")).toBool();
                                qCInfo(DWARFS_DOLPHIN_LOG) << (created ? "Build completed successfully" : "Preview measured") << "output=" << out;
                            });
-        });
-
+        };
+        QObject::connect(buildAction, &QAction::triggered, parentWidget, [create] { create(false); });
         rootMenu->addAction(buildAction);
-        prepareMenu(rootMenu);
+        auto *squashAction = rootMenu->addAction(buildAction->icon(), QStringLiteral("SquashFS"));
+        QObject::connect(squashAction, &QAction::triggered, parentWidget, [create] { create(true); });
         return {rootAction};
     }
 
-    // File context menu (.dwarfs): Kairna -> actions
+    // File context menu: Kairna -> actions
     auto *menu = new QMenu(parentWidget);
     menu->setTitle(i18n("Kairna"));
 
@@ -527,7 +533,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
         kairna_kde::ExtractionDestination().remember(parentDir);
         QString folderName = QFileInfo(imageName).completeBaseName();
         if (folderName.isEmpty()) {
-            folderName = i18n("Extracted DwarFS Image");
+            folderName = i18n("Extracted Image");
         }
         QDir outputParent(parentDir);
         QString dest = outputParent.filePath(folderName);
@@ -606,10 +612,11 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
 
     menu->addAction(extractAction);
     menu->addSeparator();
-    menu->addAction(checkAction);
+    if (!isSquashImage(imagePath)) menu->addAction(checkAction);
     menu->addAction(checksumAction);
 
-    prepareMenu(menu);
+    // SquashFS operations use the reader directly, without the DwarFS tool schema.
+    if (!isSquashImage(imagePath)) prepareMenu(menu);
     // Insert this passive status after readiness captures executable actions.
     auto *mountStatus = new QAction(i18n("Checking mount state…"), menu);
     mountStatus->setObjectName(QStringLiteral("mountStateStatus"));

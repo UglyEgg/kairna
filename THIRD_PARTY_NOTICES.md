@@ -1,5 +1,12 @@
 # Third-party notices
 
+Kairna embeds libsquashfs from squashfs-tools-ng 1.3.2 (LGPL-3.0-or-later,
+with BSD-2-Clause and MIT components). The source archive from
+https://infraroot.at/pub/squashfs/squashfs-tools-ng-1.3.2.tar.xz is included
+in /usr/share/kairna/sources/ and the license texts and notices are in
+/usr/share/licenses/kairna/libsquashfs/.
+
+
 KDE neon builds may include a static copy of fmt 12.1.0 (MIT) when the system
 fmt is older than the pinned DwarFS engine requires. These packages include
 the fmt license and source archive alongside the DwarFS source material.

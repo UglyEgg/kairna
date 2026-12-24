@@ -16,6 +16,7 @@ struct BuildDialogResult {
     QString profileName;
     QStringList profileArgs; // resolved args for selected profile
 
+    bool squash = false;
     bool force = false;
     bool preview = false;
 };
@@ -23,6 +24,7 @@ struct BuildDialogResult {
 enum class BuildDialogMode { Integrated, Standalone, Portal };
 
 BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir,
-                                     BuildDialogMode mode = BuildDialogMode::Integrated);
+                                     BuildDialogMode mode = BuildDialogMode::Integrated,
+                                     bool startSquash = false);
 
 } // namespace dwarfsplugin

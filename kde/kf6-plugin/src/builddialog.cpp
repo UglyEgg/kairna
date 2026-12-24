@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "builddialog.h"
+#include <QComboBox>
 
 #include "bannerwidget.h"
 #include "kairnajob.h"
@@ -141,13 +142,13 @@ QString sampleDescription(const QJsonObject &data)
 
 } // namespace
 
-BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, BuildDialogMode mode)
+BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, BuildDialogMode mode, bool startSquash)
 {
     BuildDialogResult result;
     const bool chooseFolder = mode == BuildDialogMode::Portal;
 
     QDialog dialog(parent);
-    dialog.setWindowTitle(i18n("Create DwarFS Image"));
+    dialog.setWindowTitle(i18n("Create Filesystem Image"));
     dialog.setModal(true);
     dialog.setMinimumWidth(580);
 
@@ -191,6 +192,13 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
 
     auto sectionFont = dialog.font();
     sectionFont.setBold(true);
+    auto *format = new QComboBox(&dialog);
+    format->setObjectName(QStringLiteral("buildFormat"));
+    format->addItem(QStringLiteral("DwarFS"));
+    format->addItem(QStringLiteral("SquashFS"));
+    format->setAccessibleName(i18n("Image format"));
+    root->addWidget(format);
+    auto squash = [format] { return format->currentIndex() == 1; };
     auto *saveTitle = new QLabel(i18n("Save as"), &dialog);
     saveTitle->setFont(sectionFont);
     root->addWidget(saveTitle);
@@ -234,7 +242,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         if (chooseFolder) {
             // Atomic publication needs access to the destination directory and its staging entries.
             const QString directory = QFileDialog::getExistingDirectory(
-                &dialog, i18n("Choose a Folder for the DwarFS Image"), outputDirectory);
+                &dialog, i18n("Choose a Folder for the Image"), outputDirectory);
             if (!directory.isEmpty()) {
                 outputDirectory = directory;
                 updateDestination();
@@ -247,7 +255,8 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
             ? current : QDir(outputDirectory).filePath(current);
         const QString path = QFileDialog::getSaveFileName(
             &dialog, i18n("Select output image"), suggested,
-            i18n("DwarFS images (*.dwarfs);;All files (*)"));
+            squash() ? i18n("SquashFS images (*.squashfs *.sqfs);;All files (*)")
+                     : i18n("DwarFS images (*.dwarfs);;All files (*)"));
         if (!path.isEmpty()) {
             const QFileInfo chosen(path);
             outputDirectory = chosen.absolutePath();
@@ -257,6 +266,14 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     });
 
     addDivider();
+    auto *squashStatus = new QLabel(i18n("Compression: Zstandard. Save the image outside the source folder."), &dialog);
+    squashStatus->setWordWrap(true);
+    squashStatus->hide();
+    root->addWidget(squashStatus);
+    auto *profilePanel = new QWidget(&dialog);
+    auto *profileLayout = new QVBoxLayout(profilePanel);
+    profileLayout->setContentsMargins(0, 0, 0, 0);
+    root->addWidget(profilePanel);
     auto *compressionHeader = new QWidget(&dialog);
     auto *compressionLayout = new QHBoxLayout(compressionHeader);
     compressionLayout->setContentsMargins(0, 0, 0, 0);
@@ -270,7 +287,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     whyButton->setAutoRaise(true);
     whyButton->hide();
     compressionLayout->addWidget(whyButton);
-    root->addWidget(compressionHeader);
+    profileLayout->addWidget(compressionHeader);
 
     auto *compressionStatus = new QLabel(&dialog);
     compressionStatus->setObjectName(QStringLiteral("compressionStatus"));
@@ -278,7 +295,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     compressionStatus->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     compressionStatus->setText(i18n("Loading image creation settings…"));
     compressionStatus->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    root->addWidget(compressionStatus);
+    profileLayout->addWidget(compressionStatus);
 
     auto *detailsPanel = new QFrame(&dialog);
     detailsPanel->setObjectName(QStringLiteral("buildDetailsPanel"));
@@ -292,7 +309,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     recommendationDetails->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
     detailsLayout->addWidget(recommendationDetails);
     detailsPanel->hide();
-    root->addWidget(detailsPanel);
+    profileLayout->addWidget(detailsPanel);
     QObject::connect(whyButton, &QToolButton::clicked, &dialog, [=, &dialog] {
         const bool expanded = !detailsPanel->isVisible();
         detailsPanel->setVisible(expanded);
@@ -300,7 +317,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         QTimer::singleShot(0, &dialog, [&dialog] { dialog.adjustSize(); });
     });
 
-    root->addWidget(banner);
+    profileLayout->addWidget(banner);
 
     auto *moreButton = new QToolButton(&dialog);
     moreButton->setObjectName(QStringLiteral("buildMoreOptions"));
@@ -325,7 +342,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     sampleResult->setTextFormat(Qt::PlainText);
     sampleResult->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
     sampleResult->hide();
-    root->addWidget(sampleResult);
+    profileLayout->addWidget(sampleResult);
     QPointer<KairnaJob> sampling;
     QObject::connect(sampleButton, &QToolButton::clicked, &dialog, [&] {
         if (sampling) {
@@ -419,11 +436,13 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     bool loading = false;
     const auto validOutput = [&] {
         const QString name = outputEdit->text().trimmed();
+        if (squash() && !name.endsWith(QLatin1String(".squashfs"), Qt::CaseInsensitive)
+                     && !name.endsWith(QLatin1String(".sqfs"), Qt::CaseInsensitive)) return false;
         return !name.isEmpty() && (!chooseFolder
             || (!outputDirectory.isEmpty() && name != QLatin1String(".") && name != QLatin1String("..")
                 && !name.contains(QLatin1Char('/'))));
     };
-    updateCreate = [&] { createButton->setEnabled(ready && !loading && validOutput()); };
+    updateCreate = [&] { createButton->setEnabled((squash() || (ready && !loading)) && validOutput()); };
     QObject::connect(outputEdit, &QLineEdit::textChanged, &dialog, [&](const QString &) { updateCreate(); });
     auto fail = [&](const QString &message) {
         loading = false;
@@ -432,7 +451,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         compressionStatus->setText(i18n("Compression settings unavailable"));
         banner->setTitleAndBody(i18n("Image creation unavailable"), message);
         banner->show();
-        retryButton->show();
+        retryButton->setVisible(!squash());
         retryButton->setEnabled(true);
     };
     auto prepared = [&] {
@@ -444,13 +463,16 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     };
 
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&]() {
-        if (!ready || loading || !validOutput()) return;
+        if ((!squash() && (!ready || loading)) || !validOutput()) return;
         result.accepted = true;
         const QString imageName = outputEdit->text().trimmed();
         result.outputPath = QDir::isAbsolutePath(imageName)
             ? imageName : QDir(outputDirectory).filePath(imageName);
-        result.profileName = compressionName;
-        result.profileArgs = compressionArgs;
+        result.squash = squash();
+        if (!result.squash) {
+            result.profileName = compressionName;
+            result.profileArgs = compressionArgs;
+        }
         result.force = force->isChecked();
         result.preview = previewCheck->isChecked();
         dialog.accept();
@@ -546,7 +568,25 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         });
     };
     QObject::connect(retryButton, &QPushButton::clicked, &dialog, [&] { load(); });
-    QTimer::singleShot(0, &dialog, [&] { load(); });
+    QObject::connect(format, &QComboBox::currentIndexChanged, &dialog, [&] {
+        QString name = outputEdit->text().trimmed();
+        for (const auto &ext : {QStringLiteral(".dwarfs"), QStringLiteral(".squashfs"), QStringLiteral(".sqfs")}) {
+            if (name.endsWith(ext, Qt::CaseInsensitive)) {
+                name.chop(ext.size());
+                break;
+            }
+        }
+        outputEdit->setText(name + (squash() ? QStringLiteral(".squashfs") : QStringLiteral(".dwarfs")));
+        profilePanel->setVisible(!squash());
+        sampleButton->setVisible(!squash());
+        squashStatus->setVisible(squash());
+        retryButton->hide();
+        if (!squash() && !ready && !loading) load();
+        updateCreate();
+        QTimer::singleShot(0, &dialog, [&dialog] { dialog.adjustSize(); });
+    });
+    if (startSquash) format->setCurrentIndex(1);
+    else QTimer::singleShot(0, &dialog, [&] { if (!squash()) load(); });
 
     dialog.exec();
     return result;

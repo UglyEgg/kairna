@@ -11,11 +11,52 @@
 </p>
 
 Kairna is a filesystem image manager for KDE Plasma, based on DwarFSctl
-1.5.0. This development build supports DwarFS images. Browse files, preview
+1.5.0. With DwarFS images you can browse files, preview
 photos and text, compare images, or extract a selection without mounting.
 The native installation can also mount images read-only.
 
-The same tools are available directly in Dolphin, with file previews, an image
+To create a SquashFS image, right-click a folder in Dolphin and choose
+**Build image → SquashFS**, or drop a folder onto Kairna and choose
+**SquashFS** in the format selector. Save the image outside its source
+folder. Choose **More options → Measure image size before creating** to
+preview the result and keep the measured image without rebuilding it.
+
+Kairna writes SquashFS images with its bundled library and Zstandard
+compression. After scanning, the progress window shows file totals, bytes
+read and written, and a provisional compression ratio. Cancel before saving
+to discard the unfinished image and leave any existing image untouched.
+
+Regular files, folders, symbolic links and hard links to files are supported.
+Special files stop creation. Extended attributes, including SELinux labels
+and ACLs, are omitted. Use these images for sharing files rather than as
+complete system backups.
+
+To explore a SquashFS image, open a `.squashfs`, `.sqfs`, `.sfs` or `.sqsh`
+file in Kairna. Browse folders, press **Ctrl+F** to search by name, or select
+a supported photo or text file and press **Space** to preview it. Kairna reads
+gzip, XZ, LZ4 and Zstandard images directly.
+
+Choose **Extract All** or select files and folders and choose **Extract
+Selected**. Kairna creates a new folder inside the destination you choose
+and keeps the original paths. It leaves existing folders untouched.
+
+SquashFS extraction is for personal copies. Files are private to you and
+retain the owner executable bit. Empty directories and simple relative
+symbolic links are preserved. Absolute links, links containing `..` and
+special files stop the extraction without publishing a partial folder.
+Ownership, timestamps, extended attributes and hard-link relationships are
+not restored. Comparison and integrity checks remain DwarFS-only.
+
+With the native installation, choose **Mount** in Kairna or right-click
+the image in Dolphin and choose **Kairna → Mount and Open**. The volume
+appears in Places. To eject it, choose **Unmount** in Kairna or the
+image’s Dolphin menu. You can also choose **Extract** directly in Dolphin.
+
+SquashFS mounts are read-only. Programs cannot run directly from the
+volume. Absolute symbolic links and links containing `..` cannot be
+followed. Device files and other special files cannot be opened.
+
+For DwarFS, the same tools are available directly in Dolphin, with file previews, an image
 Properties page and mounted volumes in Places. A Plasma tray application gives
 you quick access to mounted images and shared settings.
 
@@ -52,7 +93,7 @@ Choose **Verify Contents** to detect edits that leave file sizes and dates
 unchanged. Filter by change, then choose which image to preview or extract
 from. Selecting a folder extracts its entire contents.
 
-When creating an image, choose **Test compression** to see how much a
+When creating a DwarFS image, choose **Test compression** to see how much a
 small sample shrinks. The test reads up to 8 MiB and leaves your settings
 alone. Repeated files can save more space than the sample suggests. For the
 actual size, choose **More options → Measure image size before creating**,
@@ -109,6 +150,7 @@ The command-line interface exposes the same engine for scripts:
 
 ```sh
 kairna build ./folder --output ./archive.dwarfs
+kairna build ./folder --format squashfs --output ./archive.squashfs
 kairna status ./archive.dwarfs
 kairna mount ./archive.dwarfs
 kairna extract ./archive.dwarfs ./restored

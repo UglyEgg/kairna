@@ -1,5 +1,12 @@
 Kairna is maintained by Richard Majewski <uglyegg@entropy.quest>.
 Application source: https://github.com/UglyEgg/kairna
+
+Kairna embeds libsquashfs from squashfs-tools-ng 1.3.2 (LGPL-3.0-or-later,
+with BSD-2-Clause and MIT components). The source archive from
+https://infraroot.at/pub/squashfs/squashfs-tools-ng-1.3.2.tar.xz is included
+in /usr/share/kairna/sources/ and the license texts and notices are in
+/usr/share/licenses/kairna/libsquashfs/.
+
 Bundled DwarFS 0.15.10 source: https://github.com/mhx/dwarfs/releases/tag/v0.15.10
 
 The Kairna application is copyright 2026 Richard Majewski and licensed

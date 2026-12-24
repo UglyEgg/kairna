@@ -1,0 +1,486 @@
+// SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
+// SPDX-License-Identifier: GPL-3.0-or-later
+#define FUSE_USE_VERSION 31
+#include <fuse.h>
+#include <cstring>
+#include <climits>
+#include "squashreader.h"
+#include "readersession.h"
+
+#include <sqfs/compressor.h>
+#include <sqfs/data_reader.h>
+#include <sqfs/dir.h>
+#include <sqfs/dir_reader.h>
+#include <sqfs/error.h>
+#include <sqfs/inode.h>
+#include <sqfs/io.h>
+#include <sqfs/super.h>
+
+#include <QString>
+#include <algorithm>
+#include <array>
+#include <cerrno>
+#include <fcntl.h>
+#include <optional>
+#include <set>
+#include <system_error>
+#include <unistd.h>
+#include <utility>
+#include <filesystem>
+#include <stdexcept>
+#include <sys/stat.h>
+#include <vector>
+
+namespace image {
+namespace {
+using Json = nlohmann::json;
+template<class T> using Object = std::unique_ptr<T, decltype(&sqfs_destroy)>;
+using Inode = std::unique_ptr<sqfs_inode_generic_t, decltype(&sqfs_free)>;
+
+void check(int code) {
+  if (code != 0)
+    throw std::runtime_error("SquashFS read failed (" + std::to_string(code) + ")");
+}
+
+uint64_t length(sqfs_inode_generic_t const *inode) {
+  sqfs_u64 size = 0;
+  check(sqfs_inode_get_file_size(inode, &size));
+  return size;
+}
+
+QString folded(std::string const &name) {
+  return QString::fromUtf8(name).normalized(QString::NormalizationForm_C).toCaseFolded();
+}
+
+class File final : public Member {
+  sqfs_data_reader_t *data;
+  Inode inode;
+  uint64_t bytes;
+public:
+  File(sqfs_data_reader_t *data, Inode inode, uint64_t bytes)
+      : data(data), inode(std::move(inode)), bytes(bytes) {}
+  uint64_t size() const override { return bytes; }
+  size_t read(uint64_t offset, std::span<char> output) const override {
+    if (offset >= bytes || output.empty()) return 0;
+    const auto count = std::min<uint64_t>({bytes - offset, output.size(), 128 * 1024});
+    auto n = sqfs_data_reader_read(data, inode.get(), offset, output.data(), count);
+    if (n < 0) check(n);
+    return static_cast<size_t>(n);
+  }
+};
+
+[[noreturn]] void failWrite(char const *what) {
+  throw std::system_error(errno, std::generic_category(), what);
+}
+
+struct Descriptor {
+  int fd;
+  explicit Descriptor(int value) : fd(value) {
+    if (fd < 0) failWrite("Cannot open extraction destination");
+  }
+  Descriptor(Descriptor const &) = delete;
+  Descriptor &operator=(Descriptor const &) = delete;
+  ~Descriptor() { if (fd >= 0) ::close(fd); }
+};
+
+bool localLink(std::string const &target) {
+  const std::filesystem::path link(target);
+  return !target.empty() && !link.is_absolute() && !target.contains('\0') &&
+         std::find(link.begin(), link.end(), "..") == link.end();
+}
+
+class SquashReader final : public Reader, public Search {
+  sqfs_super_t super{};
+  Object<sqfs_file_t> file{nullptr, sqfs_destroy};
+  Object<sqfs_compressor_t> codec{nullptr, sqfs_destroy};
+  Object<sqfs_dir_reader_t> dirs{nullptr, sqfs_destroy};
+  mutable Object<sqfs_data_reader_t> data{nullptr, sqfs_destroy};
+
+  Inode lookup(std::string const &path) const {
+    if (!path.starts_with('/') || path.size() > 65535 || path.find("//") != path.npos ||
+        path.find('\0') != path.npos)
+      throw std::invalid_argument("Invalid image path");
+    for (auto const &part : std::filesystem::path(path))
+      if (part == "." || part == "..") throw std::invalid_argument("Invalid path component");
+    sqfs_inode_generic_t *raw = nullptr;
+    const int result = sqfs_dir_reader_find_by_path(dirs.get(), nullptr, path.c_str(), &raw);
+    if (result == SQFS_ERROR_NO_ENTRY || result == SQFS_ERROR_NOT_DIR) return {nullptr, sqfs_free};
+    check(result);
+    return {raw, sqfs_free};
+  }
+
+  std::optional<std::string> nextPath(std::string const &parent) const {
+    sqfs_dir_entry_t *raw = nullptr;
+    const int rc = sqfs_dir_reader_read(dirs.get(), &raw);
+    if (rc > 0) return {};
+    check(rc);
+    std::unique_ptr<sqfs_dir_entry_t, decltype(&sqfs_free)> entry(raw, sqfs_free);
+    std::string name(reinterpret_cast<char const *>(raw->name), size_t(raw->size) + 1);
+    if (name.empty() || name == "." || name == ".." || name.find('/') != name.npos ||
+        name.find('\0') != name.npos || !QByteArrayView(name).isValidUtf8())
+      throw std::runtime_error("Unrepresentable SquashFS entry name");
+    auto path = parent == "/" ? "/" + name : parent + "/" + name;
+    if (path.size() > 65535) throw std::length_error("SquashFS path too long");
+    return path;
+  }
+
+  // Each cursor has one active directory. Keep only directory paths for the
+  // next traversal step, never the entire hierarchy or any file contents.
+  Json enumerate(std::string const &root, size_t budget, QString const &needle,
+                 size_t skip, std::string const &filter) const {
+    const bool search = !needle.isEmpty();
+    Json rows = Json::array();
+    std::vector<std::string> pending{root};
+    size_t pendingBytes = root.size();
+    bool truncated = false;
+    while (!pending.empty() && !truncated) {
+      auto parent = std::move(pending.back());
+      pending.pop_back();
+      pendingBytes -= parent.size();
+      auto dir = lookup(parent);
+      if (!dir || !S_ISDIR(dir->base.mode)) throw std::invalid_argument("Expected a directory");
+      check(sqfs_dir_reader_open_dir(dirs.get(), dir.get(), 0));
+      while (true) {
+        auto next = nextPath(parent);
+        if (!next) break;
+        auto const &path = *next;
+        auto name = path.substr(path.rfind('/') + 1);
+        sqfs_inode_generic_t *child = nullptr;
+        check(sqfs_dir_reader_get_inode(dirs.get(), &child));
+        Inode inode(child, sqfs_free);
+        const auto mode = inode->base.mode;
+        const bool folder = S_ISDIR(mode);
+        if (search) {
+          if (folder) {
+            pendingBytes += path.size();
+            if (pendingBytes > (16U << 20) || pending.size() >= 131072)
+              throw std::length_error("SquashFS directory queue too large");
+            pending.push_back(path);
+          }
+          if ((filter == "folder" && !folder) || (filter == "file" && !S_ISREG(mode)) ||
+              !folded(name).contains(needle)) continue;
+          if (skip) { --skip; continue; }
+          if (rows.size() == 500) { truncated = true; break; }
+        }
+        Json row{{"path", path}, {"name", name}, {"mode", mode}, {"is_dir", folder},
+                 {"size", S_ISREG(mode) ? Json(length(inode.get())) : Json(nullptr)}};
+        auto bytes = row.dump().size() + 1;
+        if (bytes > budget) {
+          if (!search || rows.empty()) throw std::length_error("Listing exceeds reader budget");
+          truncated = true;
+          break;
+        }
+        budget -= bytes;
+        rows.push_back(std::move(row));
+      }
+    }
+    Json result{{"entries", std::move(rows)}};
+    if (search) result["truncated"] = truncated;
+    return result;
+  }
+
+public:
+  explicit SquashReader(char const *path) {
+    file.reset(sqfs_open_file(path, SQFS_FILE_OPEN_READ_ONLY));
+    if (!file) throw std::runtime_error("Cannot open SquashFS image");
+    check(sqfs_super_read(&super, file.get()));
+    sqfs_compressor_config_t cfg{};
+    check(sqfs_compressor_config_init(&cfg, static_cast<SQFS_COMPRESSOR>(super.compression_id),
+                                      super.block_size, SQFS_COMP_FLAG_UNCOMPRESS));
+    sqfs_compressor_t *raw = nullptr;
+    check(sqfs_compressor_create(&cfg, &raw));
+    codec.reset(raw);
+    dirs.reset(sqfs_dir_reader_create(&super, codec.get(), file.get(), 0));
+    if (!dirs) throw std::runtime_error("Cannot open SquashFS directories");
+  }
+  int attributes(char const *path, struct stat *st) const {
+    auto node = lookup(path);
+    if (!node) return -ENOENT;
+    *st = {};
+    st->st_uid = ::getuid();
+    st->st_gid = ::getgid();
+    st->st_ino = node->base.inode_number;
+    st->st_nlink = 1;
+    st->st_mtime = st->st_ctime = st->st_atime = node->base.mod_time;
+    const auto mode = node->base.mode;
+    if (S_ISDIR(mode)) {
+      st->st_mode = S_IFDIR | 0555;
+      st->st_nlink = 2;
+    } else if (S_ISREG(mode)) {
+      st->st_mode = S_IFREG | 0444;
+      const auto size = length(node.get());
+      if (size > INT64_MAX) return -EOVERFLOW;
+      st->st_size = static_cast<off_t>(size);
+      st->st_blocks = size / 512 + (size % 512 != 0);
+    } else if (S_ISLNK(mode)) {
+      st->st_mode = S_IFLNK | 0777;
+      st->st_size = node->payload_bytes_used;
+    } else {
+      // Expose the name but do not instantiate devices or IPC endpoints.
+      st->st_mode = S_IFREG;
+    }
+    return 0;
+  }
+
+  int linkTarget(char const *path, char *buffer, size_t size) const {
+    auto node = lookup(path);
+    if (!node) return -ENOENT;
+    if (!size || !S_ISLNK(node->base.mode)) return -EINVAL;
+    std::string target(reinterpret_cast<char const *>(node->extra), node->payload_bytes_used);
+    if (!localLink(target)) return -EACCES;
+    if (target.size() >= size) return -ENAMETOOLONG;
+    std::memcpy(buffer, target.c_str(), target.size() + 1);
+    return 0;
+  }
+
+  int directory(char const *path, std::vector<std::string> &names) const {
+    auto dir = lookup(path);
+    if (!dir) return -ENOENT;
+    if (!S_ISDIR(dir->base.mode)) return -ENOTDIR;
+    check(sqfs_dir_reader_open_dir(dirs.get(), dir.get(), 0));
+    names = {".", ".."};
+    size_t bytes = 0;
+    while (auto child = nextPath(path)) {
+      auto name = child->substr(child->rfind('/') + 1);
+      bytes += name.size() + sizeof(std::string);
+      if (bytes > (32U << 20)) return -EOVERFLOW;
+      names.push_back(std::move(name));
+    }
+    return 0;
+  }
+
+  int statistics(struct statvfs *st) const {
+    *st = {};
+    st->f_bsize = st->f_frsize = super.block_size;
+    st->f_blocks = super.bytes_used / super.block_size + (super.bytes_used % super.block_size != 0);
+    st->f_files = super.inode_count;
+    st->f_namemax = 256;
+    st->f_flag = ST_RDONLY | ST_NOSUID;
+    return 0;
+  }
+
+  // The CLI owns an empty, private staging directory. Walk every output
+  // component relative to its descriptor, never through an extracted link.
+  void extract(char const *destination, std::span<char *> requested) const {
+    constexpr int flags = O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC;
+    Descriptor root(::open(destination, flags));
+    if (!std::filesystem::is_empty(destination))
+      throw std::invalid_argument("Expected an empty extraction directory");
+
+    std::set<std::string> selected;
+    if (requested.empty()) selected.insert("/");
+    for (auto arg : requested) {
+      std::string path(arg);
+      if (!lookup(path)) throw std::invalid_argument("Selected item not found: " + path);
+      selected.insert(path);
+    }
+    std::vector<std::string> pending;
+    size_t queued = 0;
+    auto enqueue = [&](std::string path) {
+      queued += path.size();
+      if (queued > (16U << 20) || pending.size() >= 131072)
+        throw std::length_error("SquashFS extraction queue too large");
+      pending.push_back(std::move(path));
+    };
+    for (auto const &path : selected) {
+      auto parent = std::filesystem::path(path).parent_path();
+      while (parent != "/" && !selected.contains(parent.string()))
+        parent = parent.parent_path();
+      if (path == "/" || !selected.contains(parent.string())) enqueue(path);
+    }
+
+    std::array<char, 128 * 1024> buffer;
+    while (!pending.empty()) {
+      auto path = std::move(pending.back());
+      pending.pop_back();
+      queued -= path.size();
+      auto inode = lookup(path);
+      if (!inode) throw std::runtime_error("SquashFS entry disappeared");
+      const auto mode = inode->base.mode;
+      const auto relative = std::filesystem::path(path).relative_path();
+      Descriptor parent(::dup(root.fd));
+      for (auto const &part : relative.parent_path()) {
+        if (::mkdirat(parent.fd, part.c_str(), 0700) && errno != EEXIST)
+          failWrite("Cannot create output directory");
+        Descriptor next(::openat(parent.fd, part.c_str(), flags));
+        std::swap(parent.fd, next.fd);
+      }
+      auto name = relative.filename().string();
+      if (S_ISDIR(mode)) {
+        if (path != "/" && ::mkdirat(parent.fd, name.c_str(), 0700))
+          failWrite("Cannot create output directory");
+        check(sqfs_dir_reader_open_dir(dirs.get(), inode.get(), 0));
+        while (auto child = nextPath(path)) enqueue(std::move(*child));
+      } else if (S_ISREG(mode)) {
+        auto input = open(path, UINT64_MAX);
+        if (!input) throw std::runtime_error("Cannot open SquashFS member");
+        Descriptor out(::openat(parent.fd, name.c_str(),
+            O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0600));
+        for (uint64_t offset = 0; offset < input->size();) {
+          const size_t count = input->read(offset, buffer);
+          if (!count) throw std::runtime_error("Unexpected end of SquashFS file");
+          size_t done = 0;
+          while (done < count) {
+            auto n = ::write(out.fd, buffer.data() + done, count - done);
+            if (n < 0 && errno == EINTR) continue;
+            if (n < 0) failWrite("Cannot write SquashFS file");
+            if (!n) throw std::runtime_error("Short output write");
+            done += static_cast<size_t>(n);
+          }
+          offset += count;
+        }
+        if (::fchmod(out.fd, 0600 | (mode & 0100))) failWrite("Cannot apply file mode");
+        if (::close(std::exchange(out.fd, -1))) failWrite("Cannot finish output file");
+      } else if (S_ISLNK(mode)) {
+        std::string target(reinterpret_cast<char const *>(inode->extra), inode->payload_bytes_used);
+        if (!localLink(target))
+          throw std::runtime_error("Cannot extract a link with an absolute or parent path: " + path);
+        if (::symlinkat(target.c_str(), parent.fd, name.c_str())) failWrite("Cannot create link");
+      } else {
+        throw std::runtime_error("Cannot extract special file: " + path);
+      }
+    }
+  }
+
+  Json children(std::string const &path, size_t budget) const override {
+    return enumerate(path, budget, {}, 0, "all");
+  }
+  Search const *search() const override { return this; }
+  Json find(std::string const &term, size_t skip, std::string const &filter) const override {
+    auto needle = folded(term);
+    if (needle.trimmed().isEmpty() || term.size() > 4096 || term.find('/') != term.npos)
+      throw std::invalid_argument("Expected a filename search term");
+    return enumerate("/", 2U << 20, needle, skip, filter);
+  }
+  std::unique_ptr<Member> open(std::string const &path, uint64_t limit) const override {
+    auto inode = lookup(path);
+    if (!inode || !S_ISREG(inode->base.mode)) return {};
+    const auto bytes = length(inode.get());
+    if (bytes > limit) return {};
+    if (!data) {
+      Object<sqfs_data_reader_t> reader(sqfs_data_reader_create(file.get(), super.block_size,
+                                                               codec.get(), 0), sqfs_destroy);
+      if (!reader) throw std::runtime_error("Cannot open SquashFS data");
+      check(sqfs_data_reader_load_fragment_table(reader.get(), &super));
+      data = std::move(reader);
+    }
+    return std::make_unique<File>(data.get(), std::move(inode), bytes);
+  }
+};
+
+// Each mount runs one single-threaded FUSE loop. The SquashFS metadata
+// cursor and decompression cache belong exclusively to that loop.
+SquashReader &mountedReader() {
+  return *static_cast<SquashReader *>(fuse_get_context()->private_data);
+}
+
+template<class F> int request(F fn) noexcept {
+  try { return fn(); }
+  catch (std::bad_alloc const &) { return -ENOMEM; }
+  catch (std::invalid_argument const &) { return -EINVAL; }
+  catch (...) { return -EIO; }
+}
+
+using Names = std::vector<std::string>;
+
+fuse_operations mountOperations() {
+  fuse_operations ops{};
+  ops.getattr = [](const char *path, struct stat *st, fuse_file_info *) {
+    return request([&] { return mountedReader().attributes(path, st); });
+  };
+  ops.statfs = [](const char *, struct statvfs *st) {
+    return request([&] { return mountedReader().statistics(st); });
+  };
+  ops.readlink = [](const char *path, char *buf, size_t size) {
+    return request([&] { return mountedReader().linkTarget(path, buf, size); });
+  };
+  ops.opendir = [](const char *path, fuse_file_info *fi) {
+    return request([&] {
+      auto names = std::make_unique<Names>();
+      int rc = mountedReader().directory(path, *names);
+      if (!rc) fi->fh = reinterpret_cast<uintptr_t>(names.release());
+      return rc;
+    });
+  };
+  ops.readdir = [](const char *, void *buf, fuse_fill_dir_t fill, off_t offset,
+                   fuse_file_info *fi, fuse_readdir_flags) {
+    if (offset < 0) return -EINVAL;
+    auto const &names = *reinterpret_cast<Names *>(fi->fh);
+    for (size_t i = offset; i < names.size(); ++i)
+      if (fill(buf, names[i].c_str(), nullptr, i + 1, fuse_fill_dir_flags{})) break;
+    return 0;
+  };
+  ops.releasedir = [](const char *, fuse_file_info *fi) {
+    delete reinterpret_cast<Names *>(fi->fh);
+    return 0;
+  };
+  ops.open = [](const char *path, fuse_file_info *fi) {
+    return request([&] {
+      if ((fi->flags & O_ACCMODE) != O_RDONLY || (fi->flags & O_TRUNC)) return -EROFS;
+      auto member = mountedReader().open(path, INT64_MAX);
+      if (!member) return -EACCES;
+      fi->fh = reinterpret_cast<uintptr_t>(member.release());
+      return 0;
+    });
+  };
+  ops.read = [](const char *, char *buf, size_t size, off_t offset, fuse_file_info *fi) {
+    return request([&] {
+      if (offset < 0 || size > INT_MAX) return -EINVAL;
+      auto const &member = *reinterpret_cast<Member *>(fi->fh);
+      size_t done = 0;
+      while (done < size && uint64_t(offset) + done < member.size()) {
+        const auto count = member.read(uint64_t(offset) + done, {buf + done, size - done});
+        if (!count) return -EIO;
+        done += count;
+      }
+      return static_cast<int>(done);
+    });
+  };
+  ops.release = [](const char *, fuse_file_info *fi) {
+    delete reinterpret_cast<Member *>(fi->fh);
+    return 0;
+  };
+  return ops;
+}
+
+}
+
+int mountSquash(char const *path, char const *mountpoint) {
+  const auto source = std::filesystem::canonical(path).string();
+  const auto original = identity(source.c_str());
+  SquashReader reader(source.c_str());
+  struct stat st{};
+  if (reader.attributes("/", &st) || !S_ISDIR(st.st_mode) ||
+      original != identity(source.c_str()))
+    throw std::runtime_error("Cannot open SquashFS root directory");
+  std::string options = "ro,nodev,nosuid,noexec,default_permissions,subtype=squashfs,fsname=";
+  for (char c : source) {
+    if (c == ',' || c == '\\') options += '\\';
+    options += c;
+  }
+  std::array<std::string, 5> args{"kairna-squashfs", "-s", "-o", options,
+                                  std::filesystem::canonical(mountpoint).string()};
+  std::array<char *, 6> argv{};
+  for (size_t i = 0; i < args.size(); ++i) argv[i] = args[i].data();
+  const auto ops = mountOperations();
+  return fuse_main(static_cast<int>(args.size()), argv.data(), &ops, &reader);
+}
+
+std::unique_ptr<Reader> openSquash(char const *path) {
+  return std::make_unique<SquashReader>(path);
+}
+
+void extractSquash(char const *path, char const *destination, std::span<char *> paths) {
+  const auto original = identity(path);
+  SquashReader reader(path);
+  reader.extract(destination, paths);
+  if (original != identity(path)) throw std::runtime_error("The image changed during extraction");
+}
+
+int squashSession(char const *path, bool preview) {
+  const auto original = identity(path);
+  auto reader = openSquash(path);
+  if (preview) return servePreview(*reader, path, original);
+  return serveMetadata(*reader, [&] { return original == identity(path); });
+}
+} // namespace image
