@@ -456,7 +456,8 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
             QStringList args;
             args << QStringLiteral("build")
                  << QStringLiteral("--output") << res.outputPath;
-            if (res.squash) args << QStringLiteral("--format") << QStringLiteral("squashfs");
+            if (res.squash) args << QStringLiteral("--format") << QStringLiteral("squashfs")
+                << QStringLiteral("--squash-codec") << res.squashCompression;
             for (const QString &a : res.profileArgs) {
                 // Avoid emitting a bare "--mkdwarfs-arg" with an empty value; this
                 // produces a Clap parse error that looks like a plugin bug (it is).
@@ -612,7 +613,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
 
     menu->addAction(extractAction);
     menu->addSeparator();
-    if (!isSquashImage(imagePath)) menu->addAction(checkAction);
+    if (imageCapabilities(imagePath).integrityCheck) menu->addAction(checkAction);
     menu->addAction(checksumAction);
 
     // SquashFS operations use the reader directly, without the DwarFS tool schema.

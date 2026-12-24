@@ -21,8 +21,9 @@ To create a SquashFS image, right-click a folder in Dolphin and choose
 folder. Choose **More options → Measure image size before creating** to
 preview the result and keep the measured image without rebuilding it.
 
-Kairna writes SquashFS images with its bundled library and Zstandard
-compression. After scanning, the progress window shows file totals, bytes
+Kairna uses Zstandard by default. You can also choose gzip, XZ or LZ4 in the
+creation dialog. DwarFS compression profiles apply only to DwarFS.
+After scanning, the progress window shows file totals, bytes
 read and written, and a provisional compression ratio. Cancel before saving
 to discard the unfinished image and leave any existing image untouched.
 
@@ -46,6 +47,10 @@ symbolic links are preserved. Absolute links, links containing `..` and
 special files stop the extraction without publishing a partial folder.
 Ownership, timestamps, extended attributes and hard-link relationships are
 not restored. Comparison and integrity checks remain DwarFS-only.
+
+In **Checksums**, export a SHA-256 or SHA-512 list for regular files in a
+SquashFS image. To check your extracted copy, select the list and the folder
+containing the extracted files. This checks file contents only.
 
 With the native installation, choose **Mount** in Kairna or right-click
 the image in Dolphin and choose **Kairna → Mount and Open**. The volume

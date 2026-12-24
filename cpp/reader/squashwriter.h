@@ -3,5 +3,5 @@
 #pragma once
 
 namespace image {
-void buildSquash(char const *source, char const *stagingFile);
+void buildSquash(char const *source, char const *stagingFile, char const *compression);
 }

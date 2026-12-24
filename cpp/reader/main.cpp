@@ -277,8 +277,12 @@ static nlohmann::json squashBuildSummary(char const *path) {
 
 int main(int argc, char **argv) {
   try {
-    if (argc == 4 && std::string_view(argv[1]) == "build-squashfs") {
-      image::buildSquash(argv[2], argv[3]);
+    if (argc == 4 && std::string_view(argv[1]) == "squash-checksums") {
+      image::squashCommand(argv, argc);
+      return 0;
+    }
+    if ((argc == 4 || argc == 5) && std::string_view(argv[1]) == "build-squashfs") {
+      image::buildSquash(argv[2], argv[3], argc == 5 ? argv[4] : "zstd");
       return 0;
     }
     if (argc == 3 && std::string_view(argv[1]) == "squash-build-summary") {
@@ -366,6 +370,10 @@ int main(int argc, char **argv) {
     if ((command == "extract" || command == "extract-selected") &&
         isSquashImage(QString::fromLocal8Bit(argv[2]))) {
       image::extractSquash(argv[2], argv[3], std::span(argv + 4, argc - 4));
+      return 0;
+    }
+    if (isSquashImage(QString::fromLocal8Bit(argv[2]))) {
+      image::squashCommand(argv, argc);
       return 0;
     }
     dwarfs::os_access_generic os;

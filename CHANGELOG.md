@@ -4,7 +4,9 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 ## Unreleased
 
-- Create Zstandard-compressed SquashFS images from Dolphin or Kairna,
+- Browse SquashFS with the CLI using ls, find, peek, usage and cat.
+- Export SHA-256 and SHA-512 checksums for SquashFS files.
+- Create SquashFS images with Zstandard, gzip, XZ or LZ4 in Dolphin or Kairna,
   using the bundled writer, with live progress, cancellation and optional
   measurement before saving.
 - Mount SquashFS images read-only and access them through Dolphin’s Places.

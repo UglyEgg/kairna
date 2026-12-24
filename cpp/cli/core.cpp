@@ -246,7 +246,7 @@ Run engine(std::string const &op, std::vector<std::string> const &args,
 void require_success(Run const &r) {
   if (r.code)
     throw Error(r.code == 4 || r.err.contains("no filesystem found") ? 4 : 9,
-                "DwarFS operation failed (" + std::to_string(r.code) +
+                "Image operation failed (" + std::to_string(r.code) +
                     "): " + diagnosticText(r.err),
                 {{"tool", r.payload}});
 }

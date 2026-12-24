@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../../cpp/reader/imageformat.h"
 #include "builddialog.h"
 #include <QComboBox>
 
@@ -255,7 +256,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
             ? current : QDir(outputDirectory).filePath(current);
         const QString path = QFileDialog::getSaveFileName(
             &dialog, i18n("Select output image"), suggested,
-            squash() ? i18n("SquashFS images (*.squashfs *.sqfs);;All files (*)")
+            squash() ? i18n("SquashFS images (*.squashfs *.sqfs *.sfs *.sqsh);;All files (*)")
                      : i18n("DwarFS images (*.dwarfs);;All files (*)"));
         if (!path.isEmpty()) {
             const QFileInfo chosen(path);
@@ -266,7 +267,20 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     });
 
     addDivider();
-    auto *squashStatus = new QLabel(i18n("Compression: Zstandard. Save the image outside the source folder."), &dialog);
+    auto *codecPanel = new QWidget(&dialog);
+    auto *codecLayout = new QHBoxLayout(codecPanel);
+    codecLayout->setContentsMargins(0, 0, 0, 0);
+    auto *codec = new QComboBox(codecPanel);
+    codec->setObjectName(QStringLiteral("squashCompression"));
+    for (const auto &method : squashCompressionMethods())
+        codec->addItem(method == QLatin1String("zstd") ? i18n("Zstandard (default)") : method.toUpper(), method);
+    auto *codecLabel = new QLabel(i18n("Compression:"), codecPanel);
+    codecLabel->setBuddy(codec);
+    codecLayout->addWidget(codecLabel);
+    codecLayout->addWidget(codec, 1);
+    codecPanel->hide();
+    root->addWidget(codecPanel);
+    auto *squashStatus = new QLabel(i18n("Save the image outside the source folder."), &dialog);
     squashStatus->setWordWrap(true);
     squashStatus->hide();
     root->addWidget(squashStatus);
@@ -436,8 +450,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     bool loading = false;
     const auto validOutput = [&] {
         const QString name = outputEdit->text().trimmed();
-        if (squash() && !name.endsWith(QLatin1String(".squashfs"), Qt::CaseInsensitive)
-                     && !name.endsWith(QLatin1String(".sqfs"), Qt::CaseInsensitive)) return false;
+        if (squash() != isSquashImage(name)) return false;
         return !name.isEmpty() && (!chooseFolder
             || (!outputDirectory.isEmpty() && name != QLatin1String(".") && name != QLatin1String("..")
                 && !name.contains(QLatin1Char('/'))));
@@ -469,6 +482,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         result.outputPath = QDir::isAbsolutePath(imageName)
             ? imageName : QDir(outputDirectory).filePath(imageName);
         result.squash = squash();
+        if (result.squash) result.squashCompression = codec->currentData().toString();
         if (!result.squash) {
             result.profileName = compressionName;
             result.profileArgs = compressionArgs;
@@ -570,7 +584,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     QObject::connect(retryButton, &QPushButton::clicked, &dialog, [&] { load(); });
     QObject::connect(format, &QComboBox::currentIndexChanged, &dialog, [&] {
         QString name = outputEdit->text().trimmed();
-        for (const auto &ext : {QStringLiteral(".dwarfs"), QStringLiteral(".squashfs"), QStringLiteral(".sqfs")}) {
+        for (const auto &ext : {QStringLiteral(".dwarfs"), QStringLiteral(".squashfs"), QStringLiteral(".sqfs"), QStringLiteral(".sfs"), QStringLiteral(".sqsh")}) {
             if (name.endsWith(ext, Qt::CaseInsensitive)) {
                 name.chop(ext.size());
                 break;
@@ -579,6 +593,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         outputEdit->setText(name + (squash() ? QStringLiteral(".squashfs") : QStringLiteral(".dwarfs")));
         profilePanel->setVisible(!squash());
         sampleButton->setVisible(!squash());
+        codecPanel->setVisible(squash());
         squashStatus->setVisible(squash());
         retryButton->hide();
         if (!squash() && !ready && !loading) load();

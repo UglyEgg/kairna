@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../../cpp/reader/imageformat.h"
 #include "managerwindow.h"
 #include "operation.h"
 
@@ -59,6 +60,12 @@ int main(int argc, char **argv)
             if (args.at(i) == QLatin1String("--force")) continue;
             if (args.at(i) == QLatin1String("--format")) {
                 if (++i >= args.size() - 1 || args.at(i) != QLatin1String("squashfs")) return 2;
+                continue;
+            }
+            if (args.at(i) == QLatin1String("--squash-codec")) {
+                if (i < 5 || args.at(i - 2) != QLatin1String("--format")
+                    || args.at(i - 1) != QLatin1String("squashfs")
+                    || ++i >= args.size() - 1 || !squashCompressionMethods().contains(args.at(i))) return 2;
                 continue;
             }
             if (args.at(i) != QLatin1String("--mkdwarfs-arg") || ++i >= args.size() - 1) return 2;

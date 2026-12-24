@@ -435,7 +435,7 @@ private slots:
         };
 
         if (m_mounts.isEmpty()) {
-            auto* none = m_menu->addAction(i18n("No mounted DwarFS volumes"));
+            auto* none = m_menu->addAction(i18n("No mounted images"));
             none->setEnabled(false);
         } else {
             auto* mountedMenu = m_menu->addMenu(i18n("Mounted Volumes"));

@@ -218,7 +218,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     connect(aboutAction, &QAction::triggered, this, [this] {
         if (m_standalone) {
             QMessageBox::about(this, i18n("About Kairna"),
-                i18n("Kairna %1\n\nCreate, browse, verify, and extract DwarFS images.\n"
+                i18n("Kairna %1\n\nCreate, browse and extract DwarFS and SquashFS images.\n"
                      "Distributed under the GNU General Public License, version 3 or later.",
                      QCoreApplication::applicationVersion()));
         } else {
@@ -1225,7 +1225,7 @@ void DwarfsManagerWindow::updateActions()
     m_extractSelectedAction->setEnabled(idle && extractable && m_imageViews->currentIndex() == 1
         && m_fileBrowser->imagePath() == image && m_fileBrowser->isReady() && !m_fileBrowser->selectedPaths().isEmpty());
     m_compareAction->setEnabled(idle && ready);
-    m_verifyAction->setEnabled(idle && source && !squash);
+    m_verifyAction->setEnabled(idle && source && imageCapabilities(image).integrityCheck);
     m_checksumAction->setEnabled(!m_usesFilePortal && idle && source);
     m_locateAction->setEnabled(idle && !m_historyBusy && haveImage && !source && !mounted);
     m_showSourceAction->setEnabled(!m_standalone && idle && haveImage && info.isFile());
@@ -1563,7 +1563,8 @@ void DwarfsManagerWindow::createFromFolder(const QString &source)
     const auto options = dwarfsplugin::promptBuildOptions(this, source, mode);
     if (!options.accepted) return;
     QStringList arguments{QStringLiteral("build"), QStringLiteral("--output"), options.outputPath};
-    if (options.squash) arguments << QStringLiteral("--format") << QStringLiteral("squashfs");
+    if (options.squash) arguments << QStringLiteral("--format") << QStringLiteral("squashfs")
+        << QStringLiteral("--squash-codec") << options.squashCompression;
     for (const QString &argument : options.profileArgs) {
         const QString trimmed = argument.trimmed();
         if (!trimmed.isEmpty()) arguments << QStringLiteral("--mkdwarfs-arg") << trimmed;

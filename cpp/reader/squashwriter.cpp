@@ -313,7 +313,7 @@ void writeTree(int root, std::deque<Node> &nodes, sqfs_file_t *out,
 }
 } // namespace
 
-void buildSquash(char const *source, char const *stagingFile) {
+void buildSquash(char const *source, char const *stagingFile, char const *compression) {
   // Only the supervising CLI publishes an image. On cancellation it stops
   // this process, waits for exit, then unlinks the private staging file.
   Descriptor target(
@@ -334,16 +334,34 @@ void buildSquash(char const *source, char const *stagingFile) {
   auto fdPath = "/proc/self/fd/" + std::to_string(target.value);
   auto out = own(sqfs_open_file(fdPath.c_str(), SQFS_FILE_OPEN_OVERWRITE));
   sqfs_super_t super{};
-  check(sqfs_super_init(&super, blockSize, std::time(nullptr), SQFS_COMP_ZSTD));
+  const std::string_view name(compression);
+  SQFS_COMPRESSOR method;
+  if (name == "zstd") method = SQFS_COMP_ZSTD;
+  else if (name == "gzip") method = SQFS_COMP_GZIP;
+  else if (name == "xz") method = SQFS_COMP_XZ;
+  else if (name == "lz4") method = SQFS_COMP_LZ4;
+  else throw std::invalid_argument("Unknown SquashFS compression");
+  check(sqfs_super_init(&super, blockSize, std::time(nullptr), method));
   check(sqfs_super_write(&super, out.get()));
-  auto compressor = [](int flags) {
+  auto compressor = [method](int flags) {
     sqfs_compressor_config_t cfg{};
-    check(sqfs_compressor_config_init(&cfg, SQFS_COMP_ZSTD, blockSize, flags));
+    check(sqfs_compressor_config_init(&cfg, method, blockSize, flags));
     sqfs_compressor_t *result = nullptr;
     check(sqfs_compressor_create(&cfg, &result));
     return own(result);
   };
   auto codec = compressor(0);
+  if (method == SQFS_COMP_LZ4) {
+    // libsquashfs 1.3.2 can return expanded LZ4 blocks, even for a
+    // four-byte ID table. Return zero to request uncompressed storage
+    // as required by do_block. Worker copies inherit this callback.
+    static const auto compressLz4 = codec->do_block;
+    codec->do_block = [](sqfs_compressor_t *self, const sqfs_u8 *input,
+                         sqfs_u32 size, sqfs_u8 *output, sqfs_u32 capacity) -> sqfs_s32 {
+      const auto n = compressLz4(self, input, size, output, capacity);
+      return n > 0 && static_cast<sqfs_u32>(n) >= size ? 0 : n;
+    };
+  }
   auto decoder = compressor(SQFS_COMP_FLAG_UNCOMPRESS);
   int options = codec->write_options(codec.get(), out.get());
   check(options);

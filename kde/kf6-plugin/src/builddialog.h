@@ -17,6 +17,7 @@ struct BuildDialogResult {
     QStringList profileArgs; // resolved args for selected profile
 
     bool squash = false;
+    QString squashCompression;
     bool force = false;
     bool preview = false;
 };

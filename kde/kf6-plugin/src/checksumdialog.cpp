@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../../cpp/reader/imageformat.h"
 #include "checksumdialog.h"
 
 #include <QComboBox>
@@ -68,9 +69,7 @@ ChecksumDialog::ChecksumDialog(const QString &imagePath, QWidget *parent)
     m_algo = new QComboBox(this);
     m_algo->setObjectName(QStringLiteral("checksumAlgorithm"));
     // Keep the list conservative; this maps cleanly to standard *sum tools for verify.
-    m_algo->addItem(QStringLiteral("sha256"));
-    m_algo->addItem(QStringLiteral("sha512"));
-    m_algo->addItem(QStringLiteral("sha512-256"));
+    m_algo->addItems(imageCapabilities(m_imagePath).checksumAlgorithms);
     form->addRow(i18n("Algorithm"), m_algo);
 
     QObject::connect(m_algo, &QComboBox::currentTextChanged, this, [this]() {
@@ -102,7 +101,7 @@ ChecksumDialog::ChecksumDialog(const QString &imagePath, QWidget *parent)
         row->addWidget(m_verifyInput);
         m_inputBrowse = addOpenFileButton(this, row, m_verifyInput, i18n("Select checksum file…"));
         m_inputBrowse->setObjectName(QStringLiteral("checksumInputBrowseButton"));
-        form->addRow(i18n("Verify file"), row);
+        form->addRow(i18n("Checksum list"), row);
     }
 
     // Verify base directory (optional)
@@ -114,7 +113,7 @@ ChecksumDialog::ChecksumDialog(const QString &imagePath, QWidget *parent)
         row->addWidget(m_verifyDir);
         m_dirBrowse = addBrowseButton(this, row, m_verifyDir, i18n("Select base directory…"), true);
         m_dirBrowse->setObjectName(QStringLiteral("checksumDirectoryBrowseButton"));
-        form->addRow(i18n("Verify in"), row);
+        form->addRow(i18n("Extracted folder"), row);
     }
 
     m_status = new kairna_kde::OperationStatus(this, QStringLiteral("checksumStatusText"));

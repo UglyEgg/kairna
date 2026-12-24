@@ -31,6 +31,10 @@
 #include <sys/stat.h>
 #include <vector>
 
+#include <QCryptographicHash>
+#include <charconv>
+#include <iostream>
+
 namespace image {
 namespace {
 using Json = nlohmann::json;
@@ -192,6 +196,14 @@ public:
     codec.reset(raw);
     dirs.reset(sqfs_dir_reader_create(&super, codec.get(), file.get(), 0));
     if (!dirs) throw std::runtime_error("Cannot open SquashFS directories");
+  }
+  Json entry(std::string const &path) const {
+    auto node = lookup(path);
+    if (!node) throw std::invalid_argument("Image entry not found");
+    auto mode = node->base.mode;
+    return {{"path", path}, {"name", path.substr(path.rfind('/') + 1)},
+            {"mode", mode}, {"is_dir", !!S_ISDIR(mode)},
+            {"size", S_ISREG(mode) ? Json(length(node.get())) : Json(nullptr)}};
   }
   int attributes(char const *path, struct stat *st) const {
     auto node = lookup(path);
@@ -464,6 +476,101 @@ int mountSquash(char const *path, char const *mountpoint) {
   for (size_t i = 0; i < args.size(); ++i) argv[i] = args[i].data();
   const auto ops = mountOperations();
   return fuse_main(static_cast<int>(args.size()), argv.data(), &ops, &reader);
+}
+
+void squashCommand(char **argv, int argc) {
+  const std::string_view command(argv[1]);
+  const auto original = identity(argv[2]);
+  SquashReader reader(argv[2]);
+  auto number = [](std::string_view raw) {
+    uint64_t value{};
+    auto end = raw.data() + raw.size();
+    auto result = std::from_chars(raw.data(), end, value);
+    if (result.ec != std::errc{} || result.ptr != end)
+      throw std::invalid_argument("Invalid numeric argument");
+    return value;
+  };
+  auto stream = [&](std::string const &path, uint64_t limit, QCryptographicHash *hash) {
+    auto file = reader.open(path, limit);
+    if (!file) throw std::invalid_argument("Missing, non-regular or oversized image member");
+    std::array<char, 128 * 1024> buffer;
+    for (uint64_t pos = 0; pos < file->size();) {
+      auto n = file->read(pos, std::span(buffer).first(std::min<uint64_t>(buffer.size(), file->size() - pos)));
+      if (!n) throw std::runtime_error("Unexpected end of image member");
+      if (hash) hash->addData(QByteArrayView(buffer.data(), n));
+      else std::cout.write(buffer.data(), n);
+      if (!std::cout) throw std::runtime_error("Cannot write image member");
+      pos += n;
+    }
+  };
+  if (command == "find") {
+    std::string filter = argc == 6 ? argv[5] : "all";
+    if (filter != "all" && filter != "file" && filter != "folder")
+      throw std::invalid_argument("Invalid search filter");
+    std::cout << reader.find(argv[3], argc == 6 ? number(argv[4]) : 0, filter).dump() << '\n';
+  } else if (command == "cat") {
+    std::string path(argv[3]);
+    auto limit = argc == 5 ? number(argv[4]) : UINT64_MAX;
+    if (!limit || path.empty()) throw std::invalid_argument("Invalid path or size limit");
+    stream(path.starts_with('/') ? path : "/" + path, limit, nullptr);
+  } else {
+    const bool checksum = command == "squash-checksums";
+    const bool inspect = command == "inspect";
+    const std::string_view algo = checksum ? argv[3] : "";
+    if (checksum && algo != "sha256" && algo != "sha512")
+      throw std::invalid_argument("Unsupported SquashFS checksum");
+    std::string path = command == "ls" ? argv[3] : "/";
+    const std::string_view mode = command == "ls" ? argv[4] : "subtree";
+    if (path.find("//") != path.npos || (mode != "entry" && mode != "children" && mode != "subtree"))
+      throw std::invalid_argument("Invalid listing query");
+    if (path.size() > 1 && path.back() == '/') path.pop_back();
+    auto root = reader.entry(path);
+    Json rows = Json::array();
+    size_t budget = 64U << 20;
+    auto visit = [&](auto &self, Json &row, unsigned depth) -> void {
+      if (depth > 256) throw std::length_error("SquashFS tree too deep");
+      auto name = row.at("path").get<std::string>();
+      const bool dir = row.at("is_dir").get<bool>();
+      if (checksum && !row.at("size").is_null()) {
+        QCryptographicHash hash(algo == "sha256" ? QCryptographicHash::Sha256 : QCryptographicHash::Sha512);
+        stream(name, UINT64_MAX, &hash);
+        // GNU checksum lists escape unusual filenames and prefix the digest.
+        std::string escaped;
+        for (auto ch : name.substr(1)) {
+          if (ch == '\\') escaped += "\\\\";
+          else if (ch == '\n') escaped += "\\n";
+          else if (ch == '\r') escaped += "\\r";
+          else escaped += ch;
+        }
+        if (escaped.size() != name.size() - 1) std::cout << '\\';
+        std::cout << hash.result().toHex().toStdString() << "  " << escaped << '\n';
+      } else if (inspect) {
+        row["type"] = dir ? "directory" : row.at("size").is_null() ? "other" : "file";
+        row.erase("path");
+        row.erase("is_dir");
+      } else if (!checksum && (depth || mode != "children")) {
+        rows.push_back(row);
+      }
+      if (!dir || mode == "entry" || (depth && mode == "children")) return;
+      auto page = reader.children(name, budget);
+      auto &children = page.at("entries");
+      for (auto const &child : children) {
+        auto cost = child.dump().size() + 1;
+        if (cost > budget) throw std::length_error("SquashFS traversal budget exceeded");
+        budget -= cost;
+      }
+      for (auto &child : children) self(self, child, depth + 1);
+      if (inspect) row["inodes"] = std::move(children);
+    };
+    visit(visit, root, 0);
+    if (inspect) std::cout << Json{{"format", "SquashFS"}, {"root", std::move(root)}}.dump() << '\n';
+    else if (!checksum) {
+      std::sort(rows.begin(), rows.end(), [](Json const &a, Json const &b) { return a.at("path") < b.at("path"); });
+      std::cout << Json{{"entries", std::move(rows)}}.dump() << '\n';
+    }
+  }
+  if (!std::cout.flush() || original != identity(argv[2]))
+    throw std::runtime_error("Image changed or output failed");
 }
 
 std::unique_ptr<Reader> openSquash(char const *path) {

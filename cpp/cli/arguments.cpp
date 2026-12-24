@@ -11,7 +11,7 @@ static const std::map<std::string, CommandSpec> commands{
     {"build",
      {1,
       1,
-      {"output", "format", "compression", "mkdwarfs-arg", "preview-stage", "publish-preview", "expected-size"},
+      {"output", "format", "squash-codec", "compression", "mkdwarfs-arg", "preview-stage", "publish-preview", "expected-size"},
       {"force", "overwrite-output", "yes", "dry-run", "preview"},
       {"mkdwarfs-arg"}}},
     {"ls", {1, 1, {"path"}, {"children-only", "entry-only"}, {}}},

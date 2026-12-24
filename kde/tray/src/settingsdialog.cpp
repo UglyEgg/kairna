@@ -122,7 +122,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 
     QFormLayout* creationForm = nullptr;
     auto* creation = pageWithForm(
-        i18n("Choose the result you want. Kairna examines each selected folder and chooses the technical settings automatically."),
+        i18n("For DwarFS, choose a goal and Kairna will select settings for each folder. For SquashFS, choose compression when creating the image."),
         &creationForm,
         this);
     m_recommendationGoal = new QComboBox(creation);

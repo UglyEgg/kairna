@@ -1,6 +1,6 @@
 .TH KAIRNA 1 "2026-12-23" "kairna 1.5.0" "User Commands"
 .SH NAME
-kairna \- JSON backend and KDE integration for DwarFS images
+kairna \- JSON backend and KDE integration for DwarFS and SquashFS images
 .SH SYNOPSIS
 .B kairna
 .RI [ --config " FILE"]
@@ -8,7 +8,7 @@ kairna \- JSON backend and KDE integration for DwarFS images
 .I COMMAND
 .RI [ ARGUMENTS ]
 .SH DESCRIPTION
-Build, inspect, browse, mount and extract read-only DwarFS images.
+Build, inspect, browse, mount and extract read-only DwarFS and SquashFS images.
 Commands emit one JSON envelope on standard output. Help and version output
 are plain text. Diagnostics and build progress go to standard error.
 Mount control uses the tray's session D-Bus service; other operations work
@@ -35,8 +35,16 @@ Show version and affiliation notice.
 .RB [ --yes ]
 .RB [ --dry-run ]
 .RB [ --preview ]
+.RI [ --format " dwarfs|squashfs"]
+.RI [ --squash-codec " zstd|gzip|xz|lz4"]
 .RI [ --compression " ALGO"]
 .RI [ --mkdwarfs-arg " TOKEN"]
+.PP
+Choose SquashFS with a .squashfs, .sqfs, .sqsh or .sfs output name.
+Other names default to DwarFS. An explicit format must agree with a known
+extension. Save SquashFS images outside the source directory. Choose zstd
+(the default), gzip, xz or lz4 using --squash-codec or --compression. DwarFS
+profiles and --mkdwarfs-arg apply only to DwarFS.
 .PP
 Create an image using the bundled engine. An existing output requires explicit
 replacement permission: --force, --overwrite-output and --yes are aliases for
@@ -96,7 +104,7 @@ Diagnose environment and tool availability.
 .B fsck IMAGE
 .RB [ --arg " " --check-integrity ]
 .PP
-Inspect the image. Pass --arg --check-integrity to verify data integrity.
+Inspect a DwarFS image. Pass --arg --check-integrity to verify data integrity.
 .SS ls
 .B ls IMAGE
 .RI [ --path " PATH"]
@@ -157,6 +165,8 @@ Selected extraction cannot be combined with --arg.
 .B checksum export IMAGE --algo ALGO
 .RI [ --output " FILE"]
 .PP
+For SquashFS, use sha256 or sha512. Only regular files are included.
+Use --output for lists exceeding the inline response limit.
 Export checksums for files inside an image. With --output, write a staged
 checksum file; otherwise return checksum text inside the JSON tool payload.
 The image itself cannot be the output destination.
@@ -334,7 +344,7 @@ metadata heuristics and cannot promise an optimal size or performance result.
 .BR sha256sum (1)
 
 .SH NATIVE ENGINE
-All image operations use a private C++ engine embedding pinned DwarFS 0.15.10.
+The private C++ engine embeds DwarFS 0.15.10 and libsquashfs.
 External DwarFS tools are not required. The KAIRNA_ENGINE
 environment variable selects an explicit development engine executable.
 The default engine is found in libexec beside the installation's bin directory.

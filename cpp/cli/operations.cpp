@@ -471,6 +471,8 @@ J read_command(Input const &in, Config const &) {
     return details;
   }
   if (in.command == "fsck") {
+    if (!imageCapabilities(qs(image.string())).integrityCheck)
+      throw Error(2, "Filesystem integrity checks are unavailable for SquashFS");
     std::vector<std::string> args{"--json", "--detail=7", "-i", image.string()};
     for (const auto &option : in.many("arg")) {
       if (option != "--check-integrity")
@@ -537,6 +539,11 @@ J read_command(Input const &in, Config const &) {
       }
     }
     tree.erase("root");
+    const auto caps = imageCapabilities(qs(image.string()));
+    J algorithms = J::array();
+    for (auto const &name : caps.checksumAlgorithms) algorithms.push_back(str(name));
+    tree["capabilities"] = {{"integrity_check", caps.integrityCheck}, {"comparison", caps.comparison},
+                            {"compression_profiles", caps.compressionProfiles}, {"checksum_algorithms", algorithms}};
     return {{"format", tree},
             {"counts",
              {{"files", files}, {"directories", dirs}, {"total_size", bytes}}},
@@ -556,10 +563,14 @@ J build_command(Input const &in, Config const &cfg) {
       in.has("force") || in.has("overwrite-output") || in.has("yes");
   if (!preview && path_exists(dest) && !overwrite)
     throw Error(2, "output exists; pass --force or --overwrite-output");
-  const auto format = in.get("format", "dwarfs");
+  const auto format = in.get("format", isSquashImage(qs(dest.string())) ? "squashfs" : "dwarfs");
   const bool squash = format == "squashfs";
+  if (in.has("squash-codec") && (!squash || in.has("compression")))
+    throw Error(2, "Use --squash-codec only for SquashFS and without --compression");
   if (!squash && format != "dwarfs")
     throw Error(2, "expected --format dwarfs or squashfs");
+  if (isBrowsableImage(qs(dest.string())) && squash != isSquashImage(qs(dest.string())))
+    throw Error(2, "Image format must match the output extension");
   auto verify = [&](fs::path const &path) {
     if (!squash) return inspect(path);
     auto result = engine("squash-build-summary", {path.string()});
@@ -597,13 +608,16 @@ J build_command(Input const &in, Config const &cfg) {
   std::vector<std::string> args, actual;
   J argv = {writer, tool};
   if (squash) {
-    if (in.has("compression") || in.has("mkdwarfs-arg"))
+    if (in.has("mkdwarfs-arg"))
       throw Error(2, "DwarFS profiles do not apply to SquashFS");
     const auto root = resolved_path(source);
     const auto relative = dest.lexically_relative(root);
     if (!relative.empty() && *relative.begin() != "..")
       throw Error(2, "save the SquashFS image outside its source folder");
-    actual = {root, dest.string()};
+    auto codec = in.get("squash-codec", in.get("compression", "zstd"));
+    if (!squashCompressionMethods().contains(qs(codec)))
+      throw Error(2, "Unsupported SquashFS compression method");
+    actual = {root, dest.string(), codec};
   } else {
     args = cfg.value["mkdwarfs"]["args"].get<std::vector<std::string>>();
     auto extra = in.many("mkdwarfs-arg");
@@ -776,8 +790,14 @@ J checksum_command(Input const &in, Config const &) {
       tmp.emplace(dest.parent_path());
       output = tmp->path;
     }
-    auto r = engine("dwarfsck", args, output);
+    const bool squash = isSquashImage(qs(image));
+    if (squash && !imageCapabilities(qs(image)).checksumAlgorithms.contains(qs(algo)))
+      throw Error(2, "SquashFS checksum export supports sha256 and sha512");
+    auto r = squash ? engine("squash-checksums", {image, algo}, output)
+                    : engine("dwarfsck", args, output);
     require_success(r);
+    if (!output && r.payload.value("stdout_truncated", false))
+      throw Error(2, "Checksum list too large for inline output. Use --output.");
     J result = {{"tool", r.payload}};
     if (tmp) {
       publish(tmp->path, output_path(in.get("output")), true);
