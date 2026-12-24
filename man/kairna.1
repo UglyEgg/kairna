@@ -109,6 +109,10 @@ Unmount the most recently registered image.
 Inspect dependencies and optionally an image's metadata and tray-owned mount state.
 Image inspection works without the session service. When mount state cannot be
 confirmed, mount_state_known is false and the optional mounted field is absent.
+For self-contained EROFS images, use
+.B status IMAGE \-\-header-only
+to skip the directory scan. Full statistics count each regular file path,
+including hard links, and exclude the root from the folder count.
 .SS doctor
 .B doctor
 .PP

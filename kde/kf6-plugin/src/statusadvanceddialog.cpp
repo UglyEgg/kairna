@@ -103,12 +103,14 @@ StatusAdvancedDialog::StatusAdvancedDialog(const Envelope &env,
             {i18n("Operation:"), env.command},
             {i18n("Result:"), env.ok ? i18n("Successful") : i18n("Failed")},
         }, page));
-        layout->addWidget(formGroup(i18n("Mounted Volume"), {
-            {i18n("Mount point:"), details.mountpoint},
-            {i18n("Health:"), details.mount_health},
-            {i18n("Filesystem:"), details.mount_fs_type},
-            {i18n("Source:"), details.mount_source},
-        }, page));
+        if (details.format_version != QLatin1String("EROFS")) {
+            layout->addWidget(formGroup(i18n("Mounted Volume"), {
+                {i18n("Mount point:"), details.mountpoint},
+                {i18n("Health:"), details.mount_health},
+                {i18n("Filesystem:"), details.mount_fs_type},
+                {i18n("Source:"), details.mount_source},
+            }, page));
+        }
         layout->addStretch(1);
         auto *item = addPage(page, i18n("Overview"));
         item->setIcon(QIcon::fromTheme(QStringLiteral("dialog-information")));

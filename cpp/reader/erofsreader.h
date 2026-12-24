@@ -3,5 +3,6 @@
 #pragma once
 namespace image {
 int erofsSession(char const *path, bool preview);
-void erofsStatus(char const *path);
+enum class ErofsReport { Header, Status, Usage, Peek };
+void erofsStatus(char const *path, ErofsReport report);
 }

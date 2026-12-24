@@ -260,7 +260,7 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
         return;
     }
     const QString imagePath = url.toLocalFile();
-    if (!isBrowsableImage(imagePath)) {
+    if (!isUtilityImage(imagePath)) {
         return;
     }
 
@@ -328,36 +328,41 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
     layout->addLayout(buttonRow);
     layout->addStretch(1);
 
-    // Initial status
-    auto *mounts = MountsCache::instance();
-    mounts->ensureStarted();
-    refreshUi(cachedMountStatus(imagePath), *v);
-    QObject::connect(mounts, &MountsCache::mountsChanged, page, [imagePath, v]() {
-        applyLiveMountStatus(cachedMountStatus(imagePath), *v);
-    });
-
-    QObject::connect(v->primaryButton, &QPushButton::clicked, page, [page, imagePath, v]() {
-        if (!v->currentMountpoint.isEmpty()) {
-            QDesktopServices::openUrl(QUrl::fromLocalFile(v->currentMountpoint));
-            return;
-        }
-
-        runTrayAgentJob(page,
-                        i18n("Mount and Open"),
-                        QStringLiteral("Mount"),
-                        {imagePath},
-        [v](const Envelope &env) {
-            const QString mountpoint = env.details.value(QStringLiteral("mountpoint")).toString();
-            if (!mountpoint.isEmpty()) {
-                StatusDetails mounted;
-                mounted.mounted_present = true;
-                mounted.mounted = true;
-                mounted.mountpoint = mountpoint;
-                applyLiveMountStatus(mounted, *v);
-                QDesktopServices::openUrl(QUrl::fromLocalFile(mountpoint));
-            }
+    if (imageCapabilities(imagePath).utilityOnly()) {
+        mountBox->hide();
+        v->primaryButton->hide();
+    } else {
+        // Initial status
+        auto *mounts = MountsCache::instance();
+        mounts->ensureStarted();
+        refreshUi(cachedMountStatus(imagePath), *v);
+        QObject::connect(mounts, &MountsCache::mountsChanged, page, [imagePath, v]() {
+            applyLiveMountStatus(cachedMountStatus(imagePath), *v);
         });
-    });
+
+        QObject::connect(v->primaryButton, &QPushButton::clicked, page, [page, imagePath, v]() {
+            if (!v->currentMountpoint.isEmpty()) {
+                QDesktopServices::openUrl(QUrl::fromLocalFile(v->currentMountpoint));
+                return;
+            }
+
+            runTrayAgentJob(page,
+                            i18n("Mount and Open"),
+                            QStringLiteral("Mount"),
+                            {imagePath},
+            [v](const Envelope &env) {
+                const QString mountpoint = env.details.value(QStringLiteral("mountpoint")).toString();
+                if (!mountpoint.isEmpty()) {
+                    StatusDetails mounted;
+                    mounted.mounted_present = true;
+                    mounted.mounted = true;
+                    mounted.mountpoint = mountpoint;
+                    applyLiveMountStatus(mounted, *v);
+                    QDesktopServices::openUrl(QUrl::fromLocalFile(mountpoint));
+                }
+            });
+        });
+    }
 
     QObject::connect(v->technicalButton, &QPushButton::clicked, page, [dialog, v]() {
         if (!v->hasTechnicalDetails) {
@@ -369,7 +374,7 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
 
     dialog->addPage(page, i18n("Filesystem Image"));
 
-    // Reading the full DwarFS metadata can take noticeable time for a large
+    // Reading the full image metadata can take noticeable time for a large
     // image. Populate the page asynchronously and keep mount controls usable
     // while it is loading.
     runJob(page,
@@ -380,12 +385,14 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
 
         // The tray remains the authority for live mount state. Overlay its
         // lightweight answer without discarding the backend's image metadata.
-        const StatusDetails mountDetails = cachedMountStatus(imagePath);
-        combined.details.insert(QStringLiteral("mounted"), mountDetails.mounted);
-        combined.details.insert(QStringLiteral("mountpoint"),
-                                mountDetails.mounted && !mountDetails.mountpoint.isEmpty()
-                                    ? QJsonValue(mountDetails.mountpoint)
-                                    : QJsonValue(QJsonValue::Null));
+        if (!imageCapabilities(imagePath).utilityOnly()) {
+            const StatusDetails mountDetails = cachedMountStatus(imagePath);
+            combined.details.insert(QStringLiteral("mounted"), mountDetails.mounted);
+            combined.details.insert(QStringLiteral("mountpoint"),
+                                    mountDetails.mounted && !mountDetails.mountpoint.isEmpty()
+                                        ? QJsonValue(mountDetails.mountpoint)
+                                        : QJsonValue(QJsonValue::Null));
+        }
 
         StatusDetails details;
         if (!decodeStatus(combined, &details).ok) {

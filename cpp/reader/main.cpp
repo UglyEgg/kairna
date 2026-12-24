@@ -346,8 +346,14 @@ int main(int argc, char **argv) {
       std::cout << squashBuildSummary(argv[2]).dump() << std::endl;
       return 0;
     }
-    if (argc == 3 && std::string_view(argv[1]) == "erofs-status") {
-      image::erofsStatus(argv[2]);
+    if (argc == 3 && (std::string_view(argv[1]) == "erofs-status" ||
+                      std::string_view(argv[1]) == "erofs-header" ||
+                      std::string_view(argv[1]) == "erofs-peek" ||
+                      std::string_view(argv[1]) == "erofs-usage")) {
+      using enum image::ErofsReport;
+      const std::string_view op(argv[1]);
+      image::erofsStatus(argv[2], op == "erofs-header" ? Header : op == "erofs-usage" ? Usage :
+                                  op == "erofs-peek" ? Peek : Status);
       return 0;
     }
     if (argc == 3 &&

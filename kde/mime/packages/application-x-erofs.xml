@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest> -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-erofs">
+    <comment>EROFS filesystem image</comment>
+    <generic-icon name="drive-harddisk"/>
+    <glob pattern="*.erofs" weight="80"/>
+    <magic priority="50">
+      <match type="little32" offset="1024" value="0xe0f5e1e2"/>
+    </magic>
+  </mime-type>
+</mime-info>

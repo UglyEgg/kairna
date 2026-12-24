@@ -148,6 +148,9 @@ J diagnostics(Input const &in, Config const &) {
   if (!ready)
     throw Error(3, failure);
   J details = {{"deps", deps}};
+  if (in.has("header-only") && (in.positions.empty() ||
+      imageCapabilities(qs(in.positions[0])).format != ImageFormat::Erofs))
+    throw Error(2, "--header-only requires an EROFS image");
   if (in.positions.empty())
     return details;
   fs::path image = in.positions[0];
@@ -163,9 +166,9 @@ J diagnostics(Input const &in, Config const &) {
                  {"lock_dir", lockdir},
                  {"lock_path", (fs::path(lockdir) / (digest + ".lock")).string()}}}};
   if (imageCapabilities(qs(image.string())).format == ImageFormat::Erofs) {
-    auto result = engine("erofs-status", {image.string()});
+    auto result = engine(in.has("header-only") ? "erofs-header" : "erofs-status", {image.string()});
     require_success(result);
-    details["metadata"] = {{"format", "EROFS"}};
+    details["metadata"] = J::parse(result.out.toStdString());
     details["mounted"] = false;
     details["mount_state_known"] = false;
     return details;

@@ -33,6 +33,7 @@ for part in tray kf6-plugin manager thumbnailer kio-worker open-image; do
 done
 install -Dm644 man/kairna.1 "$stage/usr/share/man/man1/kairna.1"
 install -Dm644 kde/mime/packages/application-x-dwarfs.xml "$stage/usr/share/mime/packages/application-x-dwarfs.xml"
+install -Dm644 kde/mime/packages/application-x-erofs.xml "$stage/usr/share/mime/packages/application-x-erofs.xml"
 install -Dm644 packaging/etc/kairna/config.toml "$stage/etc/kairna/config.toml"
 install -Dm644 kde/tray/kairna-tray.desktop "$stage/usr/share/applications/kairna-tray.desktop"
 install -Dm644 kde/tray/kairna-tray.desktop "$stage/etc/xdg/autostart/kairna-tray.desktop"

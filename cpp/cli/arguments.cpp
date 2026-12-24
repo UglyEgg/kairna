@@ -22,7 +22,7 @@ static const std::map<std::string, CommandSpec> commands{
     {"extract", {2, 2, {"arg", "path"}, {}, {"arg", "path"}}},
     {"fsck", {1, 1, {"arg"}, {}, {"arg"}}},
     {"doctor", {0, 0, {}, {}, {}}},
-    {"status", {0, 1, {}, {}, {}}},
+    {"status", {0, 1, {}, {"header-only"}, {}}},
     {"mount", {1, 1, {}, {}, {}}},
     {"mount list", {0, 0, {}, {}, {}}},
     {"mount status", {1, 1, {}, {}, {}}},

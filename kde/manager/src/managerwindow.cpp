@@ -530,7 +530,6 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
         m_imageViews->setCurrentIndex(index);
     }
     connect(m_imageViews, &QTabWidget::currentChanged, this, [this](int index) {
-        if (imageCapabilities(currentImage()).utilityOnly()) return;
         m_pendingView = index == 1 ? QStringLiteral("files")
             : index == 2 ? QStringLiteral("size-map") : QStringLiteral("overview");
         startPendingHistoryWork();
@@ -902,7 +901,8 @@ void DwarfsManagerWindow::selectionChanged()
 {
     const QString path = currentImage();
     const auto &format = imageCapabilities(path);
-    m_integrity->setImage(path);
+    m_overviewForm->setRowVisible(m_integrity, format.integrityCheck());
+    m_integrity->setImage(format.integrityCheck() ? path : QString());
     m_imageIcon->setPixmap(QIcon::fromTheme(documentIcon(path)).pixmap(m_imageIcon->size()));
     m_overviewForm->setRowVisible(m_createdBy, format.hasCreator);
     if (m_readIntentPath != path) {
@@ -958,16 +958,6 @@ void DwarfsManagerWindow::selectionChanged()
         return;
     }
     m_unavailablePage->hide();
-    {
-        // Switching to a browse-only image must not overwrite the saved tab.
-        const QSignalBlocker blocker(m_imageViews);
-        const bool wasRestricted = !m_imageViews->isTabVisible(0);
-        if (!wasRestricted) m_previousImageView = m_imageViews->currentIndex();
-        m_imageViews->setTabVisible(0, !format.utilityOnly());
-        m_imageViews->setTabVisible(2, !format.utilityOnly());
-        if (format.utilityOnly()) m_imageViews->setCurrentIndex(1);
-        else if (wasRestricted) m_imageViews->setCurrentIndex(m_previousImageView);
-    }
     m_fileBrowser->setDefaultOpenAvailable(!m_standalone && !format.utilityOnly());
     m_imageViews->show();
     m_imageViews->setEnabled(true);
@@ -1016,8 +1006,11 @@ void DwarfsManagerWindow::loadStatus(const QString &path)
             setBusy(false); showInlineError(error);
             return;
         }
+        QStringList args{QStringLiteral("status"), path};
+        if (imageCapabilities(path).format == ImageFormat::Erofs)
+            args << QStringLiteral("--header-only");
         auto *job = new dwarfsplugin::KairnaJob(
-            {i18n("Read image details"), {QStringLiteral("status"), path}, config.command_timeout_ms, false}, this);
+            {i18n("Read image details"), args, config.command_timeout_ms, false}, this);
         m_statusJob = job;
         m_statusPath = path;
         const auto identity = kairna_kde::fileIdentity(path);
@@ -1060,7 +1053,10 @@ void DwarfsManagerWindow::loadStatus(const QString &path)
 void DwarfsManagerWindow::loadUsage(const QString &path)
 {
     const QString identity = usageIdentity(path);
-    if (m_loadedUsageIdentity == identity && m_contentRings->hasUsage()) return;
+    if (m_loadedUsageIdentity == identity && m_contentRings->hasUsage()) {
+        showUsageTotals(path, m_loadedUsage);
+        return;
+    }
     if (m_usageJob && m_usageIdentity == identity) return;
     m_contentRings->setLoading();
     const auto generation = ++m_usageGeneration;
@@ -1102,24 +1098,25 @@ void DwarfsManagerWindow::loadUsage(const QString &path)
             m_usageRetry->cancel();
             if (!m_contentRings->setUsage(envelope.details)) return;
             m_loadedUsageIdentity = identity;
+            m_loadedUsage = envelope.details;
+            showUsageTotals(path, m_loadedUsage);
         });
         job->start();
     });
 }
 
-void DwarfsManagerWindow::showStatus(const QString &path,
-                                     const dwarfsplugin::Envelope &envelope,
-                                     const dwarfsplugin::StatusDetails &details)
+void DwarfsManagerWindow::showUsageTotals(const QString &path, const QJsonObject &usage)
 {
-    m_currentStatus = details;
-    if (m_standalone) {
-        m_currentStatus.mounted = false;
-        m_currentStatus.mountpoint.clear();
-    }
-    m_currentEnvelope = envelope;
-    m_error->setMessageType(KMessageWidget::Error);
-    m_error->hide();
-    for (auto *action : m_error->actions()) { m_error->removeAction(action); action->deleteLater(); }
+    if (imageCapabilities(path).format != ImageFormat::Erofs || path != currentImage()) return;
+    m_currentStatus.original_size = usage.value(QStringLiteral("total_size")).toInteger(-1);
+    m_currentStatus.file_count = usage.value(QStringLiteral("files")).toInteger(-1);
+    m_currentStatus.directory_count = usage.value(QStringLiteral("directories")).toInteger(-1);
+    showCounts(path);
+}
+
+void DwarfsManagerWindow::showCounts(const QString &path)
+{
+    const auto &details = m_currentStatus;
     const QLocale locale;
     const qint64 imageBytes = QFileInfo(path).size();
     m_compressionOverview->setValues(details.original_size, imageBytes);
@@ -1136,11 +1133,27 @@ void DwarfsManagerWindow::showStatus(const QString &path,
     } else {
         m_saved->setText(i18n("Unavailable"));
     }
+}
+
+void DwarfsManagerWindow::showStatus(const QString &path,
+                                     const dwarfsplugin::Envelope &envelope,
+                                     const dwarfsplugin::StatusDetails &details)
+{
+    m_currentStatus = details;
+    if (m_standalone) {
+        m_currentStatus.mounted = false;
+        m_currentStatus.mountpoint.clear();
+    }
+    m_currentEnvelope = envelope;
+    m_error->setMessageType(KMessageWidget::Error);
+    m_error->hide();
+    for (auto *action : m_error->actions()) { m_error->removeAction(action); action->deleteLater(); }
+    showCounts(path);
     m_format->setText(details.format_version.isEmpty() ? i18n("Unavailable") : details.format_version);
     const QDateTime created = QDateTime::fromString(details.created_on, Qt::ISODate);
     m_created->setText(details.created_on.isEmpty()
         ? i18n("Unavailable")
-        : (created.isValid() ? locale.toString(created.toLocalTime(), QLocale::LongFormat) : details.created_on));
+        : (created.isValid() ? QLocale().toString(created.toLocalTime(), QLocale::LongFormat) : details.created_on));
     m_createdBy->setText(details.created_by.isEmpty() ? i18n("Unavailable") : details.created_by);
     const bool haveMountpoint = m_currentStatus.mounted && !details.mountpoint.isEmpty();
     m_mountpoint->setFullText(haveMountpoint ? QDir::toNativeSeparators(details.mountpoint) : QString());
@@ -1152,7 +1165,7 @@ void DwarfsManagerWindow::showStatus(const QString &path,
     else statusBar()->showMessage(m_currentStatus.mounted ? i18n("Image is mounted") : i18n("Image is ready"), 4000);
     updateActions();
     loadFileBrowser();
-    if (!imageCapabilities(path).utilityOnly()) loadUsage(path);
+    loadUsage(path);
 }
 
 void DwarfsManagerWindow::showInlineError(const QString &message)

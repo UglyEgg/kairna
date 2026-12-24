@@ -4,6 +4,8 @@
 #include "erofsbridge.h"
 #include "readersession.h"
 #include <QString>
+#include <QDateTime>
+#include "usage.h"
 #include <algorithm>
 #include <exception>
 #include <vector>
@@ -14,6 +16,12 @@ using Json = nlohmann::json;
 
 QString folded(std::string const &s) {
   return QString::fromUtf8(s).normalized(QString::NormalizationForm_C).toCaseFolded();
+}
+
+void validateName(std::string const &name) {
+  if (name.empty() || name == "." || name == ".." || name.find('/') != name.npos ||
+      name.find('\0') != name.npos || !QByteArrayView(name).isValidUtf8())
+    throw std::runtime_error("Unsupported EROFS filename");
 }
 
 void validate(std::string const &path) {
@@ -55,9 +63,7 @@ class ErofsReader final : public Reader, public Search {
     std::exception_ptr error;
 
     bool add(std::string const &name, uint32_t mode, uint64_t length) {
-      if (name.empty() || name == "." || name == ".." || name.find('/') != name.npos ||
-          name.find('\0') != name.npos || !QByteArrayView(name).isValidUtf8())
-        throw std::runtime_error("Unsupported EROFS filename");
+      validateName(name);
       auto path = parent == "/" ? "/" + name : parent + "/" + name;
       if (path.size() > 65535 || ++visited > 4000000)
         throw std::length_error("EROFS traversal limit exceeded");
@@ -126,6 +132,77 @@ public:
   explicit ErofsReader(char const *path) : fs(kairna_erofs_open(path), kairna_erofs_close) {
     if (!fs) throw std::runtime_error("Expected a readable, self-contained EROFS image");
   }
+  // Keep a bounded summary per active directory. No file data is read.
+  struct Walk {
+    kairna_erofs *fs;
+    std::string path;
+    size_t depth;
+    size_t &remaining;
+    Json *sample;
+    UsageAccumulator summary{depth};
+    std::exception_ptr error{};
+
+    static int visit(void *context, char const *raw, size_t size, uint32_t mode, uint64_t bytes) noexcept {
+      auto &self = *static_cast<Walk *>(context);
+      try {
+        if (!self.remaining) throw std::length_error("EROFS statistics entry limit exceeded");
+        --self.remaining;
+        const std::string name(raw, size);
+        validateName(name);
+        const bool folder = S_ISDIR(mode);
+        const auto next = self.depth + 1;
+        std::string path;
+        if (folder || next <= UsageNode::maxDepth || (self.sample && self.sample->size() < 200))
+          path = self.path == "/" ? "/" + name : self.path + "/" + name;
+        if (self.sample && self.sample->size() < 201) {
+          Json entry{{"name", name}, {"path", path}, {"is_dir", folder}};
+          if (S_ISREG(mode)) entry["size"] = bytes;
+          self.sample->push_back(std::move(entry));
+        }
+        if (folder) {
+          if (next > 128 || path.size() > 65535) throw std::length_error("EROFS directory too deep");
+          Walk child{self.fs, std::move(path), next, self.remaining, self.sample};
+          self.summary.add(child.run(name));
+        } else {
+          self.summary.add(UsageAccumulator(next).finish(name, path, false, S_ISREG(mode), bytes));
+        }
+        return 0;
+      } catch (...) {
+        self.error = std::current_exception();
+        return 1;
+      }
+    }
+
+    UsageNode run(std::string const &name) {
+      const int rc = kairna_erofs_list(fs, path.c_str(), visit, this);
+      if (error) std::rethrow_exception(error);
+      if (rc) throw std::runtime_error("Cannot read EROFS contents");
+      return std::move(summary).finish(name, path, true, false, 0);
+    }
+  };
+
+  UsageNode usage(Json *sample) const {
+    size_t remaining = 4000000;
+    Walk root{fs.get(), "/", 0, remaining, sample};
+    return root.run("");
+  }
+
+  Json metadata() const {
+    const auto info = kairna_erofs_metadata(fs.get());
+    Json features = Json::array();
+    if (info.checksum) features.push_back("Superblock checksum");
+    if (info.fragments) features.push_back("Fragments / deduplication");
+    if (info.tail_packing) features.push_back("Compressed tails");
+    if (info.chunks) features.push_back("Chunked files");
+    Json result{{"format", "EROFS"}, {"block_size", info.block_size},
+                {"block_count", info.blocks}, {"inode_count", info.inodes},
+                {"features", std::move(features)}};
+    if (info.created && info.created <= 253402300799ULL)
+      result["created_on"] = QDateTime::fromSecsSinceEpoch(info.created).toUTC()
+                                 .toString(Qt::ISODate).toStdString();
+    return result;
+  }
+
   Json children(std::string const &path, size_t budget) const override {
     return enumerate(path, budget, {}, 0, "all");
   }
@@ -145,10 +222,28 @@ public:
 };
 } // namespace
 
-void erofsStatus(char const *path) {
+void erofsStatus(char const *path, ErofsReport report) {
   const auto original = identity(path);
   ErofsReader reader(path);
+  auto result = reader.metadata();
+  if (report != ErofsReport::Header) {
+    Json sample = Json::array();
+    auto totals = reader.usage(report == ErofsReport::Peek ? &sample : nullptr);
+    if (report == ErofsReport::Peek) {
+      const bool truncated = sample.size() > 200;
+      if (truncated) sample.erase(200);
+      result = {{"format", result}, {"sample", std::move(sample)}, {"sample_limit", 200},
+                {"sample_truncated", truncated}, {"counts", {{"files", totals.files},
+                 {"directories", totals.directories}, {"total_size", totals.bytes}}}};
+    } else if (report == ErofsReport::Usage) result = std::move(totals).result();
+    else {
+      result["original_filesystem_size"] = totals.bytes;
+      result["file_count"] = totals.files;
+      result["directory_count"] = totals.directories;
+    }
+  }
   if (original != identity(path)) throw std::runtime_error("EROFS image changed");
+  std::cout << result.dump() << std::endl;
 }
 
 int erofsSession(char const *path, bool preview) {

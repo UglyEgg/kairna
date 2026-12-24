@@ -86,6 +86,9 @@ private:
     void startPendingHistoryWork();
     void runHistoryWork(std::function<bool()> change = {}, std::function<void(bool)> completed = {});
     void loadStatus(const QString &path);
+    void showCounts(const QString &path);
+    void showUsageTotals(const QString &path, const QJsonObject &usage);
+    QJsonObject m_loadedUsage;
     void loadUsage(const QString &path);
     void showStatus(const QString &path,
                     const dwarfsplugin::Envelope &envelope,
@@ -115,7 +118,6 @@ private:
     QLabel *m_createdBy = nullptr;
     QFrame *m_mountFrame = nullptr;
     ElidingLabel *m_mountpoint = nullptr;
-    int m_previousImageView = 0;
     QTabWidget *m_imageViews = nullptr;
     CompressionOverviewWidget *m_compressionOverview = nullptr;
     ContentRingsWidget *m_contentRings = nullptr;

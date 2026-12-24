@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core.h"
 #include "../reader/imageformat.h"
+#include "../reader/usage.h"
 #include "../common/preview_marker.h"
 #include <QCryptographicHash>
 #include <QFile>
@@ -195,98 +196,25 @@ std::vector<std::string> extractionArguments(std::vector<std::string> const &raw
   return result;
 }
 
-constexpr size_t kUsageMaxDepth = 2;
-constexpr size_t kUsageMaxChildren = 18;
-
-struct UsageNode {
-  uint64_t bytes = 0;
-  uint64_t files = 0;
-  uint64_t directories = 0;
-  J json;
-};
-
-UsageNode summarize_usage(J const &node, std::string const &parent,
-                          size_t depth) {
-  const bool visibleNode = depth <= kUsageMaxDepth;
-  const bool visibleChildren = depth < kUsageMaxDepth;
+image::UsageNode summarize_usage(J const &node, std::string const &parent, size_t depth) {
   const bool directory = node.value("type", "") == "directory";
   std::string name, path;
-  if (visibleNode) {
+  if (depth <= image::UsageNode::maxDepth) {
     name = node.value("name", "");
     path = parent.empty() ? "/" : parent + (parent == "/" ? "" : "/") + name;
   }
-  UsageNode out;
-  out.files = directory || node.value("type", "") == "other" ? 0 : 1;
-  out.directories = directory && depth > 0 ? 1 : 0;
-  if (!directory && node.contains("size") && node["size"].is_number_unsigned())
-    out.bytes = node["size"].get<uint64_t>();
-
-  std::vector<UsageNode> children;
-  if (directory && node.contains("inodes") && node["inodes"].is_array()) {
-    if (visibleChildren)
-      children.reserve(node["inodes"].size());
-    for (auto const &child : node["inodes"]) {
-      auto summary = summarize_usage(child, path, depth + 1);
-      out.bytes += summary.bytes;
-      out.files += summary.files;
-      out.directories += summary.directories;
-      if (visibleChildren)
-        children.push_back(std::move(summary));
-    }
-  }
-
-  if (!visibleNode)
-    return out;
-  out.json = {{"name", name},
-              {"path", path},
-              {"type", directory ? "directory" : "file"},
-              {"size", out.bytes},
-              {"files", out.files},
-              {"directories", out.directories}};
-  if (directory && visibleChildren) {
-    J visible = J::array();
-    size_t keep = children.size();
-    if (keep > kUsageMaxChildren)
-      keep = kUsageMaxChildren - 1;
-    std::partial_sort(children.begin(), children.begin() + keep, children.end(),
-                      [](auto const &a, auto const &b) {
-      if (a.bytes != b.bytes)
-        return a.bytes > b.bytes;
-      return a.json.value("name", "") < b.json.value("name", "");
-    });
-    for (size_t i = 0; i < keep; ++i)
-      visible.push_back(children[i].json);
-    if (keep < children.size()) {
-      UsageNode other;
-      for (size_t i = keep; i < children.size(); ++i) {
-        other.bytes += children[i].bytes;
-        other.files += children[i].files;
-        other.directories += children[i].directories;
-      }
-      visible.push_back({{"name", "Other"},
-                         {"path", nullptr},
-                         {"type", "group"},
-                         {"size", other.bytes},
-                         {"files", other.files},
-                         {"directories", other.directories},
-                         {"grouped_entries", children.size() - keep}});
-    }
-    out.json["children"] = std::move(visible);
-  }
-  return out;
+  image::UsageAccumulator summary(depth);
+  if (directory && node.contains("inodes") && node["inodes"].is_array())
+    for (const auto &child : node["inodes"])
+      summary.add(summarize_usage(child, path, depth + 1));
+  return std::move(summary).finish(name, path, directory,
+      !directory && node.value("type", "") != "other",
+      node.contains("size") && node["size"].is_number_unsigned() ? node["size"].get<uint64_t>() : 0);
 }
 
 J usage_summary(J const &tree) {
-  if (!tree.contains("root"))
-    throw Error(9, "image metadata has no root");
-  auto root = summarize_usage(tree["root"], "", 0);
-  return {{"schema", "kairna.usage.v1"},
-          {"total_size", root.bytes},
-          {"files", root.files},
-          {"directories", root.directories},
-          {"max_depth", kUsageMaxDepth},
-          {"max_children", kUsageMaxChildren},
-          {"root", std::move(root.json)}};
+  if (!tree.contains("root")) throw Error(9, "image metadata has no root");
+  return summarize_usage(tree["root"], "", 0).result();
 }
 
 } // namespace
@@ -334,6 +262,21 @@ J read_command(Input const &in, Config const &) {
   if (!fs::is_regular_file(image, source_status))
     throw Error(4, "image is not an accessible regular file: " + image.string(),
                 {{"reason", "image_unavailable"}});
+  const auto addCapabilities = [&](J &tree) {
+    const auto caps = imageCapabilities(qs(image.string()));
+    J algorithms = J::array();
+    for (auto const &name : caps.checksumAlgorithms) algorithms.push_back(str(name));
+    tree["capabilities"] = {{"integrity_check", caps.integrityCheck()}, {"comparison", caps.comparison},
+                            {"compression_profiles", caps.compressionProfiles}, {"checksum_algorithms", algorithms}};
+  };
+  if ((in.command == "usage" || in.command == "peek") &&
+      imageCapabilities(qs(image.string())).format == ImageFormat::Erofs) {
+    auto result = engine(in.command == "peek" ? "erofs-peek" : "erofs-usage", {image.string()});
+    require_success(result);
+    auto details = J::parse(result.out.toStdString());
+    if (in.command == "peek") addCapabilities(details["format"]);
+    return details;
+  }
   const auto backend = imageBackend(qs(image.string()));
   if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
   if (in.command == "cat") {
@@ -541,11 +484,7 @@ J read_command(Input const &in, Config const &) {
       }
     }
     tree.erase("root");
-    const auto caps = imageCapabilities(qs(image.string()));
-    J algorithms = J::array();
-    for (auto const &name : caps.checksumAlgorithms) algorithms.push_back(str(name));
-    tree["capabilities"] = {{"integrity_check", caps.integrityCheck()}, {"comparison", caps.comparison},
-                            {"compression_profiles", caps.compressionProfiles}, {"checksum_algorithms", algorithms}};
+    addCapabilities(tree);
     return {{"format", tree},
             {"counts",
              {{"files", files}, {"directories", dirs}, {"total_size", bytes}}},

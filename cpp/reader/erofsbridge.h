@@ -8,6 +8,12 @@ extern "C" {
 #endif
 // One read-only filesystem per engine process. No upstream structs cross this ABI.
 struct kairna_erofs;
+struct kairna_erofs_info {
+    uint64_t blocks, inodes, created;
+    uint32_t block_size;
+    int checksum, fragments, tail_packing, chunks;
+};
+struct kairna_erofs_info kairna_erofs_metadata(struct kairna_erofs *);
 typedef int (*kairna_visit)(void *, const char *, size_t, uint32_t, uint64_t);
 struct kairna_erofs *kairna_erofs_open(const char *path);
 void kairna_erofs_close(struct kairna_erofs *);

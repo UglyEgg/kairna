@@ -86,3 +86,15 @@ int kairna_erofs_read(struct kairna_erofs *fs, const char *path, void *buf, size
     rc = erofs_iopen(&file, &inode);
     return rc ? rc : erofs_pread(&file, buf, len, off);
 }
+
+struct kairna_erofs_info kairna_erofs_metadata(struct kairna_erofs *fs)
+{
+    struct erofs_sb_info *sb = &fs->sb;
+    return (struct kairna_erofs_info){
+        .blocks = sb->total_blocks, .inodes = sb->inos,
+        .created = sb->epoch + sb->build_time, .block_size = erofs_blksiz(sb),
+        .checksum = erofs_sb_has_sb_chksum(sb), .fragments = erofs_sb_has_fragments(sb),
+        .tail_packing = erofs_sb_has_ztailpacking(sb),
+        .chunks = erofs_sb_has_chunked_file(sb)
+    };
+}
