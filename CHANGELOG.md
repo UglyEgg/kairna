@@ -2,7 +2,12 @@
 
 This file records release changes.
 
-## 1.4.0 (unreleased)
+## 1.5.0 (unreleased)
+
+- Utility keeps images open between requests so you can browse folders, search
+  and move between photo or text previews with less waiting.
+- Page through comparison results and change filters without repeating content
+  verification while the same images and comparison session remain open.
 
 - Compare two images in Utility or from Dolphin. Start with file information,
   then verify matching files by content, preview changes or extract a selection.
