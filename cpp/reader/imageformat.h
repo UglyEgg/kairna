@@ -25,6 +25,8 @@ struct ImageCapabilities {
     bool hasCreator;
     QStringList checksumAlgorithms;
 
+    // Utility sessions can be enabled independently of the full desktop backend.
+    bool utilityOnly() const { return format == ImageFormat::Erofs; }
     bool available() const { return backend != ImageBackend::Unavailable; }
     bool integrityCheck() const { return integrity != IntegrityMode::None; }
 };
@@ -43,8 +45,8 @@ inline const ImageCapabilities &imageCapabilities(const QString &path)
         // Reserve this suffix so an unavailable backend cannot create a
         // mislabeled DwarFS image or become a desktop association.
         {ImageFormat::Erofs, ImageBackend::Unavailable, {QStringLiteral(".erofs")},
-         QStringLiteral("application-octet-stream"), OpenBehavior::Browse, IntegrityMode::None,
-         false, false, false, false, {}}
+         QStringLiteral("drive-harddisk"), OpenBehavior::Browse, IntegrityMode::None,
+         false, false, true, false, {}}
     };
     for (const auto &format : formats)
         for (const auto &suffix : format.extensions)
@@ -66,6 +68,12 @@ inline ImageBackend imageBackend(const QString &path)
 inline bool isBrowsableImage(const QString &path)
 {
     return imageCapabilities(path).available();
+}
+
+inline bool isUtilityImage(const QString &path)
+{
+    const auto &caps = imageCapabilities(path);
+    return caps.available() || caps.utilityOnly();
 }
 
 inline QString documentIcon(const QString &path)

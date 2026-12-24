@@ -470,6 +470,7 @@ void ImageBrowserWidget::setImage(const QString &path)
     cancel();
     m_ready = false;
     m_reader.close();
+    m_extract->setVisible(!imageCapabilities(path).utilityOnly());
     m_direct = imageCapabilities(path).requiresReaderSession || ReaderSession::enabled();
     m_image = path;
     m_identity = identity();
@@ -606,7 +607,7 @@ void ImageBrowserWidget::request()
                 }
                 if (status != ReaderSession::Status::Ready) {
                     if (imageCapabilities(m_image).requiresReaderSession) {
-                        fail(i18n("Could not read this SquashFS image. Check the image and its compression format."));
+                        fail(i18n("Could not read this image. Check the image and its compression format."));
                         return;
                     }
                     m_direct = false;

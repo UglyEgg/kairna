@@ -115,6 +115,7 @@ private:
     QLabel *m_createdBy = nullptr;
     QFrame *m_mountFrame = nullptr;
     ElidingLabel *m_mountpoint = nullptr;
+    int m_previousImageView = 0;
     QTabWidget *m_imageViews = nullptr;
     CompressionOverviewWidget *m_compressionOverview = nullptr;
     ContentRingsWidget *m_contentRings = nullptr;

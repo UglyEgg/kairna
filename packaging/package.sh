@@ -18,6 +18,7 @@ Release: 1%{?dist}
 Summary: Kairna filesystem image manager for KDE Plasma
 License: GPL-3.0-or-later AND MIT AND BSL-1.0 AND Apache-2.0 AND CC0-1.0 AND LGPL-3.0-or-later AND BSD-2-Clause
 URL: https://github.com/UglyEgg/kairna
+Provides: bundled(erofs-utils) = 1.9.4
 Provides: bundled(libsquashfs) = 1.3.2
 Provides: bundled(dwarfs) = 0.15.10
 Conflicts: dwarfs-dolphin, dwarfsctl, dwarfsctl-integration

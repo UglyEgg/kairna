@@ -4,6 +4,9 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 ## Unreleased
 
+- Browse self-contained EROFS images in Kairna, search by filename and
+  preview photos and text without mounting.
+
 - Manage profiles for both formats in Settings → Image Creation.
 - Browse both formats through `kairna:` in Dolphin. Existing `dwarfs:`
   bookmarks remain supported.

@@ -22,6 +22,7 @@
 #include <map>
 #include <cctype>
 #include "imageformat.h"
+#include "erofsreader.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -345,6 +346,15 @@ int main(int argc, char **argv) {
       std::cout << squashBuildSummary(argv[2]).dump() << std::endl;
       return 0;
     }
+    if (argc == 3 && std::string_view(argv[1]) == "erofs-status") {
+      image::erofsStatus(argv[2]);
+      return 0;
+    }
+    if (argc == 3 &&
+        (std::string_view(argv[1]) == "browse-session-v1" ||
+         std::string_view(argv[1]) == "preview-session-v1") &&
+        imageCapabilities(QString::fromLocal8Bit(argv[2])).format == ImageFormat::Erofs)
+      return image::erofsSession(argv[2], std::string_view(argv[1]) == "preview-session-v1");
     if (argc == 3 &&
         (std::string_view(argv[1]) == "browse-session-v1" ||
          std::string_view(argv[1]) == "preview-session-v1") &&

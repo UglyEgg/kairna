@@ -1,5 +1,12 @@
 # Third-party notices
 
+The EROFS reader uses selected sources from erofs-utils 1.9.4
+(https://github.com/erofs/erofs-utils/tree/v1.9.4), under the MIT and
+BSD-2-Clause license options. The archive in /usr/share/kairna/sources/
+contains the original copyright and license notices, including those for
+unused components. See /usr/share/licenses/kairna/erofs-utils/ and
+cpp/reader/erofs.cmake for the license texts and build selection.
+
 Kairna embeds libsquashfs from squashfs-tools-ng 1.3.2 (LGPL-3.0-or-later,
 with BSD-2-Clause and MIT components). The source archive from
 https://infraroot.at/pub/squashfs/squashfs-tools-ng-1.3.2.tar.xz is included

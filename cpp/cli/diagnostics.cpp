@@ -162,6 +162,14 @@ J diagnostics(Input const &in, Config const &) {
                  {"mount_root", mount_root.string()}, {"mountpoint", nullptr},
                  {"lock_dir", lockdir},
                  {"lock_path", (fs::path(lockdir) / (digest + ".lock")).string()}}}};
+  if (imageCapabilities(qs(image.string())).format == ImageFormat::Erofs) {
+    auto result = engine("erofs-status", {image.string()});
+    require_success(result);
+    details["metadata"] = {{"format", "EROFS"}};
+    details["mounted"] = false;
+    details["mount_state_known"] = false;
+    return details;
+  }
   // Image inspection works offline. Mount knowledge belongs to the session
   // authority; an unavailable snapshot is different from a known empty one.
   details["mount_state_known"] = false;

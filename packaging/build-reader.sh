@@ -38,15 +38,16 @@ for reader_patch in "$compat_patch" "$metrics_patch"; do
         exit 1
     fi
 done
-squash_args=("$build")
-if [[ $# -ge 2 ]]; then squash_args+=("$(realpath -m "$2")"); fi
-bash "$repo/packaging/build-squash-reader.sh" "${squash_args[@]}"
+reader_args=("$build")
+if [[ $# -ge 2 ]]; then reader_args+=("$(realpath -m "$2")"); fi
+bash "$repo/packaging/build-squash-reader.sh" "${reader_args[@]}"
+bash "$repo/packaging/prepare-erofs.sh" "${reader_args[@]}"
 export PKG_CONFIG_PATH="$build/squash/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 cmake -S "$build/dwarfs-$version" -B "$build/cmake" -G Ninja \
     -DZSTD_STATIC_LIB=OFF -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
     -DCMAKE_INSTALL_PREFIX=/usr -DKAIRNA_READER_SOURCE="$repo/cpp/reader" \
     -DCMAKE_PROJECT_dwarfs_INCLUDE="$repo/cpp/reader/project-hook.cmake" \
-    -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+    -DKAIRNA_EROFS_SOURCE="$build/erofs-utils-1.9.4" -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
     -DWITH_LIBDWARFS=ON -DWITH_TOOLS=ON -DWITH_FUSE_DRIVER=ON \
     -DWITH_TESTS=OFF -DWITH_BENCHMARKS=OFF -DWITH_MAN_PAGES=OFF \
     -DWITH_MAN_OPTION=OFF -DWITH_DESKTOP_INTEGRATION=OFF \

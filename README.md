@@ -15,6 +15,11 @@ Kairna is a filesystem image manager for KDE Plasma, based on DwarFSctl
 or extract a selection without mounting.
 The native installation can also mount images read-only.
 
+To browse a self-contained `.erofs` image, open it in Kairna or drop it
+onto the window. Use **Find in Image** to search by name and **Preview**
+to view supported photos and text. EROFS support is currently browse-only.
+Images that need separate data devices are unsupported.
+
 To create a SquashFS image, right-click a folder in Dolphin and choose
 **Build image → SquashFS**, or drop a folder onto Kairna and choose
 **SquashFS** in the format selector. Save the image outside its source
