@@ -27,11 +27,15 @@ larger blocks) when saving space matters more than build time. Results vary
 with the files. **Custom** lets you choose the codec, compression level and
 block size for this image. Use legacy LZMA only if your reader supports it.
 
-To reuse custom settings, choose **Save as Profile**. Pick the profile in
-**Settings → Image Creation → SquashFS default** to use it for new images
-in both Dolphin and Kairna. DwarFS keeps its own default. To delete a saved
-profile, first choose another default, then select the profile in the
-creation dialog and choose **Remove Profile**.
+Choose **Save as Profile** to reuse custom settings. In **Settings → Image
+Creation**, choose a separate default for each format. Both Dolphin and
+Kairna use these defaults.
+
+Enable **Advanced User** to manage DwarFS and SquashFS profiles on that
+same page. In **Manage SquashFS Profiles**, select a saved profile to edit
+it or choose **New profile**. Profile changes take effect immediately.
+To remove the active default, choose a different default and save Settings
+first.
 
 **Automatic** looks at file types and sizes. It favors Faster access for
 folders dominated by already-compressed media and Balanced otherwise.
@@ -160,7 +164,8 @@ In Dolphin:
   opening an image**, choose a single behavior for both formats. This
   applies when **Open with Kairna** handles the file. Your explicit desktop
   file associations take precedence.
-- Browse an image without mounting it through its `dwarfs:` location.
+- Browse an image without mounting it through its `kairna:` location.
+  Existing `dwarfs:` bookmarks still work.
 - Open **Properties** and choose the image format tab for contents, compression and mount state.
 - Right-click an image and choose **Kairna** to extract it or check its integrity.
 - Open tray **Settings…** to choose creation and mount behavior.
@@ -206,14 +211,14 @@ Run `man kairna` for command arguments and the compatibility policy. Use
 - `kairna`, the public CLI and configuration service
 - a private engine built from pinned DwarFS 0.15.10 source
 - Dolphin file actions and a Properties page
-- read-only `dwarfs:` browsing through KIO
+- read-only `kairna:` browsing through KIO
 - a Plasma tray application and D-Bus mount service
 - Kairna, an optional standalone workspace with exact compression and
   bounded Content Rings views for managing several images
 - MIME identification, icons and thumbnails for `.dwarfs` files
 
 Images and mounted volumes are read-only. Extract files to a normal directory
-before editing them. Browsing through `dwarfs:` does not show modification times;
+before editing them. Browsing through `kairna:` does not show modification times;
 mount the image when those timestamps matter.
 
 ## Build and contribute

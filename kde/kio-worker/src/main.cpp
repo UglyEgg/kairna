@@ -27,7 +27,7 @@ extern "C" Q_DECL_EXPORT int kdemain(int argc, char **argv)
         return -1;
     }
 
-    DwarfsWorker worker(argv[2], argv[3]);
+    DwarfsWorker worker(argv[2], argv[3], argv[1]);
     worker.dispatchLoop();
     return 0;
 }

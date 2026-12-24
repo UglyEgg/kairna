@@ -66,7 +66,17 @@ J config_set_command(Input const &in) {
         table.insert("squash_profiles", toml::table{});
       auto profiles = table["squash_profiles"].as_table();
       if (!profiles) throw Error(2, "Invalid SquashFS profile table");
-      if (text == "remove") {
+      if (text.starts_with("edit:")) {
+        const auto fields = qs(text).split(QLatin1Char(':'));
+        if (fields.size() != 7) throw Error(2, "Expected previous and new SquashFS settings");
+        const auto previous = fields.mid(1, 3).join(QLatin1Char(':'));
+        const auto next = fields.mid(4).join(QLatin1Char(':'));
+        if (!parseSquashProfile(next).valid() || !parseSquashProfile(previous).valid())
+          throw Error(2, "Invalid SquashFS settings");
+        if ((*profiles)[name].value_or(std::string{}) != previous.toStdString())
+          throw Error(2, "This profile has changed. Reopen Settings and try again.");
+        profiles->insert_or_assign(name, next.toStdString());
+      } else if (text == "remove") {
         if (table["squashfs"]["default_profile"].value_or(std::string{}) == "saved:" + name)
           throw Error(2, "Choose a different SquashFS default in Settings before removing this profile");
         if (!profiles->erase(name)) throw Error(2, "Profile no longer exists");

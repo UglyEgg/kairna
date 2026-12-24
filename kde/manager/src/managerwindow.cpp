@@ -1287,7 +1287,7 @@ void DwarfsManagerWindow::browseImage()
     if (m_currentStatus.mounted && !m_currentStatus.mountpoint.isEmpty()) {
         url = QUrl::fromLocalFile(m_currentStatus.mountpoint);
     } else {
-        url.setScheme(QStringLiteral("dwarfs"));
+        url.setScheme(QStringLiteral("kairna"));
         url.setPath(image, QUrl::DecodedMode);
     }
     // This action promises Dolphin, including its native KIO worker. Routing a
@@ -1318,7 +1318,7 @@ void DwarfsManagerWindow::openImageFile(const QString &innerPath)
 {
     if (m_standalone || m_busy || m_operationBusy || !m_fileBrowser->isReady() || m_fileBrowser->imagePath() != currentImage()) return;
     QUrl url;
-    url.setScheme(QStringLiteral("dwarfs"));
+    url.setScheme(QStringLiteral("kairna"));
     url.setPath(currentImage() + innerPath, QUrl::DecodedMode);
     auto *job = new KIO::OpenUrlJob(url, this);
     job->setRunExecutables(false);

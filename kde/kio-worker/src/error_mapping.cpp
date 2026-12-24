@@ -57,7 +57,7 @@ ClassifiedFailure classifyFailure(const BackendFailure &failure, const QString &
         // doctor` reports exactly the same set of tools.
         out.kioCode = KIO::ERR_CANNOT_LAUNCH_PROCESS;
         out.message = failure.message.isEmpty()
-            ? i18n("a required DwarFS tool is missing; run \"kairna doctor\" to see which")
+            ? i18n("a required Kairna component is missing; run \"kairna doctor\" to see which")
             : failure.message;
         return out;
     }

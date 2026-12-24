@@ -88,8 +88,8 @@ KIO::UDSEntry toUdsEntry(const ListedEntry &entry)
 
 // WorkerBase is constructed with the protocol name and the two sockets kiod
 // opened. The protocol must match the scheme the worker serves.
-DwarfsWorker::DwarfsWorker(const QByteArray &poolSocket, const QByteArray &appSocket)
-    : KIO::WorkerBase("dwarfs", poolSocket, appSocket)
+DwarfsWorker::DwarfsWorker(const QByteArray &poolSocket, const QByteArray &appSocket, const QByteArray &protocol)
+    : KIO::WorkerBase(protocol, poolSocket, appSocket)
 {
 }
 

@@ -4,6 +4,12 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 ## Unreleased
 
+- Manage profiles for both formats in Settings → Image Creation.
+- Browse both formats through `kairna:` in Dolphin. Existing `dwarfs:`
+  bookmarks remain supported.
+- Retire the inherited KDE Linux companion. KDE neon continues to use the
+  native Debian package.
+
 - Choose whether to browse or mount both image formats when opening them
   from the desktop. Existing explicit file associations take precedence.
 - Preserve modification times and regular-file hard links during SquashFS

@@ -62,7 +62,7 @@ public:
             if (seen.contains(path)) continue;
             seen.insert(path);
             QUrl url;
-            url.setScheme(QStringLiteral("dwarfs"));
+            url.setScheme(QStringLiteral("kairna"));
             url.setPath(m_browser->imagePath() + path, QUrl::DecodedMode);
             urls.append(url);
         }

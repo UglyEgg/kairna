@@ -214,7 +214,9 @@ This setting applies to the native kairna-open desktop handler.
 For SquashFS, set squashfs.default_profile to balanced, fast, small,
 auto or saved:NAME. Add a profile with config set squash_profiles.NAME
 CODEC:LEVEL:BLOCK_KIB. Use remove in place of the encoded settings to
-delete a profile after changing the default. Quote arguments with spaces.
+delete a profile after changing the default. To edit an existing profile, use
+edit:OLD_CODEC:OLD_LEVEL:OLD_BLOCK_KIB:NEW_CODEC:NEW_LEVEL:NEW_BLOCK_KIB.
+The previous settings must still match. Quote arguments with spaces.
 .SS squashfs recommend DIR
 Examine extensions and sizes of up to 512 files within the bounded folder
 scan. Automatic chooses fast if commonly compressed types account for at
@@ -369,7 +371,7 @@ kairna checksum export ./archive.dwarfs --algo sha256 --output sums
 kairna checksum verify ./archive.dwarfs --algo sha256 --input sums --dir ./extracted
 .fi
 .SH LIMITATIONS
-Images and the dwarfs: browser are read-only. Browser listings omit modification
+The kairna: browser accepts existing dwarfs: links. Images are read-only. Browser listings omit modification
 times; mount the image for real filesystem timestamps. Recommendations are
 metadata heuristics and cannot promise an optimal size or performance result.
 .SH SEE ALSO

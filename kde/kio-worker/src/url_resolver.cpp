@@ -11,7 +11,7 @@ namespace DwarfsKio {
 
 namespace {
 
-constexpr auto kScheme = "dwarfs";
+constexpr auto kScheme = "kairna";
 
 // Splits a path into components, dropping empty ones so that "//" collapses.
 QStringList components(const QString &path)
@@ -25,22 +25,22 @@ ResolvedUrl resolve(const QUrl &url)
 {
     ResolvedUrl out;
 
-    if (url.scheme() != QLatin1String(kScheme)) {
-        out.error = QStringLiteral("not a dwarfs: URL (scheme was '%1')").arg(url.scheme());
+    if (url.scheme() != QLatin1String(kScheme) && url.scheme() != QLatin1String("dwarfs")) {
+        out.error = QStringLiteral("not a kairna: URL (scheme was '%1')").arg(url.scheme());
         return out;
     }
 
-    // A host component would make the path ambiguous (dwarfs://host/path); the
-    // only supported form is dwarfs:///absolute/path.
+    // A host component would make the path ambiguous (kairna://host/path); the
+    // only supported form is kairna:///absolute/path.
     if (!url.host().isEmpty()) {
-        out.error = QStringLiteral("dwarfs: URLs must not carry a host component; use dwarfs:///absolute/path");
+        out.error = QStringLiteral("kairna: URLs must not carry a host component; use kairna:///absolute/path");
         return out;
     }
 
     // QUrl::path() is percent-decoded, so spaces and non-ASCII arrive intact.
     const QString decoded = url.path();
     if (decoded.isEmpty()) {
-        out.error = QStringLiteral("dwarfs: URL has no path");
+        out.error = QStringLiteral("kairna: URL has no path");
         return out;
     }
 

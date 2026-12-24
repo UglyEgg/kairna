@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "settingsdialog.h"
+#include "../../../cpp/reader/imageformat.h"
+#include <QLineEdit>
+#include <QMessageBox>
 #include "extractiondestination.h"
 
 #include "backendquery.h"
@@ -95,7 +98,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     advancedRowLayout->addStretch(1);
     m_advancedUser = new QCheckBox(i18n("Advanced User"), advancedRow);
     m_advancedUser->setObjectName(QStringLiteral("settingsAdvancedUserToggle"));
-    m_advancedUser->setToolTip(i18n("Show custom profiles, diagnostic controls, and exact DwarFS settings."));
+    m_advancedUser->setToolTip(i18n("Show custom profiles, diagnostic controls, and compression settings."));
     advancedRowLayout->addWidget(m_advancedUser);
     settingsHeaderLayout->addWidget(advancedRow);
     layout()->setMenuBar(settingsHeader);
@@ -128,7 +131,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 
     QFormLayout* creationForm = nullptr;
     auto* creation = pageWithForm(
-        i18n("Choose what to optimize for DwarFS. For SquashFS, select a preset or a profile saved from Custom."),
+        i18n("Choose a default for each format. Enable advanced settings to manage saved profiles."),
         &creationForm,
         this);
     m_recommendationGoal = new QComboBox(creation);
@@ -137,7 +140,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     m_recommendationGoal->addItem(i18n("Smallest image"), QStringLiteral("smallest"));
     m_recommendationGoal->addItem(i18n("Faster browsing"), QStringLiteral("fastest-browse"));
     m_recommendationGoal->addItem(i18n("Fastest creation"), QStringLiteral("fast-build"));
-    creationForm->addRow(i18n("Optimize for:"), m_recommendationGoal);
+    creationForm->addRow(i18n("DwarFS priority:"), m_recommendationGoal);
     m_recommendationDescription = new QLabel(creation);
     m_recommendationDescription->setObjectName(QStringLiteral("creationPriorityDescription"));
     m_recommendationDescription->setWordWrap(true);
@@ -153,7 +156,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     profileForm->addRow(QString(), m_useCustomProfile);
     m_defaultProfile = new QComboBox(m_profileControls);
     profileForm->addRow(i18n("Profile:"), m_defaultProfile);
-    m_manageProfiles = new QPushButton(i18n("Create or Edit Profiles…"), m_profileControls);
+    m_manageProfiles = new QPushButton(i18n("Manage DwarFS Profiles…"), m_profileControls);
     m_manageProfiles->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
     m_manageProfiles->setToolTip(i18n("Create a starting point or tune the exact DwarFS controls."));
     profileForm->addRow(QString(), m_manageProfiles);
@@ -161,6 +164,11 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     m_squashDefault = new QComboBox(creation);
     m_squashDefault->setObjectName(QStringLiteral("squashDefault"));
     creationForm->addRow(i18n("SquashFS default:"), m_squashDefault);
+    m_manageSquash = new QPushButton(i18n("Manage SquashFS Profiles…"), creation);
+    m_manageSquash->setObjectName(QStringLiteral("manageSquashProfiles"));
+    m_manageSquash->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
+    creationForm->addRow(QString(), m_manageSquash);
+    connect(m_manageSquash, &QPushButton::clicked, this, &SettingsDialog::openSquashEditor);
     auto* creationItem = addPage(creation, i18n("Image Creation"));
     creationItem->setIcon(QIcon::fromTheme(QStringLiteral("drive-harddisk")));
 
@@ -285,7 +293,8 @@ void SettingsDialog::loadSettings(bool preserveEdits)
             m_squashDefault->addItem(i18n("Balanced"), QStringLiteral("balanced"));
             m_squashDefault->addItem(i18n("Faster access"), QStringLiteral("fast"));
             m_squashDefault->addItem(i18n("Smaller image"), QStringLiteral("small"));
-            for (const auto &name : config.value(QStringLiteral("squash_profiles")).toObject().keys())
+            m_squashProfiles = config.value(QStringLiteral("squash_profiles")).toObject();
+            for (const auto &name : m_squashProfiles.keys())
                 m_squashDefault->addItem(i18n("Saved: %1", name), QStringLiteral("saved:%1").arg(name));
             const int selected = m_squashDefault->findData(selectionKey);
             m_squashDefault->setCurrentIndex(selected < 0 ? 1 : selected);
@@ -376,6 +385,90 @@ void SettingsDialog::loadProfiles(const QString &selectedProfile)
         m_message->animatedHide();
         if (!m_profiles.contains(selectedProfile)) showError(i18n("The selected compression profile is unavailable. Choose another profile."));
     });
+}
+
+void SettingsDialog::openSquashEditor()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(i18n("SquashFS Profiles"));
+    auto *form = new QFormLayout(&dialog);
+    auto *profiles = new QComboBox(&dialog);
+    profiles->addItem(i18n("New profile…"), QString());
+    for (const auto &key : m_squashProfiles.keys())
+        profiles->addItem(key, key);
+    form->addRow(i18n("Profile:"), profiles);
+    auto *name = new QLineEdit(&dialog);
+    name->setMaxLength(48);
+    form->addRow(i18n("Name:"), name);
+    auto *codec = new QComboBox(&dialog);
+    for (const auto &method : squashCompressionMethods())
+        codec->addItem(method.toUpper(), method);
+    form->addRow(i18n("Compression:"), codec);
+    auto *level = new QSpinBox(&dialog);
+    form->addRow(i18n("Level:"), level);
+    auto *block = new QComboBox(&dialog);
+    for (int size : {64, 128, 256, 512, 1024})
+        block->addItem(i18n("%1 KiB", size), size);
+    form->addRow(i18n("Block size:"), block);
+    auto *hint = new QLabel(i18n("Saved changes apply immediately. Choose the default separately in Settings."), &dialog);
+    hint->setWordWrap(true);
+    form->addRow(hint);
+    auto *actions = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
+    auto *remove = actions->addButton(i18n("Remove"), QDialogButtonBox::DestructiveRole);
+    form->addRow(actions);
+    const auto updateLevel = [=] {
+        const auto method = codec->currentData().toString();
+        level->setRange(method == QLatin1String("zstd") || method == QLatin1String("gzip") ? 1 : 0,
+                        method == QLatin1String("zstd") ? 22 : method == QLatin1String("lz4") ? 1 : 9);
+        level->setValue(squashDefaultLevel(method));
+    };
+    const auto populate = [=] {
+        const auto key = profiles->currentData().toString();
+        name->setText(key);
+        name->setReadOnly(!key.isEmpty());
+        const bool active = !key.isEmpty() && m_squashDefault->property("loadedProfile").toString() == QStringLiteral("saved:") + key;
+        remove->setEnabled(!key.isEmpty() && !active);
+        remove->setToolTip(active ? i18n("Save a different default before removing this profile.") : QString());
+        auto value = key.isEmpty() ? squashPreset(m_squashDefault->currentData().toString())
+                                   : parseSquashProfile(m_squashProfiles.value(key).toString());
+        if (!value.valid()) value = squashPreset(QStringLiteral("balanced"));
+        codec->setCurrentIndex(codec->findData(value.codec));
+        updateLevel();
+        level->setValue(value.level);
+        block->setCurrentIndex(block->findData(value.blockKiB));
+    };
+    connect(codec, &QComboBox::currentIndexChanged, &dialog, updateLevel);
+    connect(profiles, &QComboBox::currentIndexChanged, &dialog, populate);
+    connect(name, &QLineEdit::textChanged, &dialog, [=] {
+        actions->button(QDialogButtonBox::Save)->setEnabled(!name->text().trimmed().isEmpty());
+    });
+    const auto current = m_squashDefault->currentData().toString();
+    if (current.startsWith(QLatin1String("saved:")))
+        profiles->setCurrentIndex(qMax(0, profiles->findData(current.mid(6))));
+    populate();
+    actions->button(QDialogButtonBox::Save)->setEnabled(!name->text().trimmed().isEmpty());
+    connect(actions, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    const auto submit = [=, &dialog](bool deleting) {
+        const auto key = name->text().trimmed();
+        if (deleting && QMessageBox::question(&dialog, i18n("Remove Profile"),
+                i18n("Remove “%1” from your saved profiles?", key), QMessageBox::Yes | QMessageBox::No,
+                QMessageBox::No) != QMessageBox::Yes) return;
+        auto value = QStringLiteral("%1:%2:%3").arg(codec->currentData().toString())
+                         .arg(level->value()).arg(block->currentData().toInt());
+        if (deleting) value = QStringLiteral("remove");
+        else if (profiles->currentIndex() > 0)
+            value = QStringLiteral("edit:") + m_squashProfiles.value(key).toString() + QLatin1Char(':') + value;
+        dialog.setEnabled(false);
+        dwarfsplugin::BackendQuery::json(&dialog, {QStringLiteral("config"), QStringLiteral("set"),
+            QStringLiteral("squash_profiles.") + key, value}, [&dialog](const dwarfsplugin::BackendReply &reply) {
+            dialog.setEnabled(true);
+            if (reply.ok) dialog.accept();
+            else QMessageBox::warning(&dialog, i18n("SquashFS Profiles"), reply.error);
+        });
+    };
+    connect(actions, &QDialogButtonBox::accepted, &dialog, [submit] { submit(false); });
+    connect(remove, &QPushButton::clicked, &dialog, [submit] { submit(true); });
+    if (dialog.exec() == QDialog::Accepted) loadSettings(true);
 }
 
 void SettingsDialog::openProfileEditor()
@@ -473,6 +566,8 @@ void SettingsDialog::updateCreationControls()
     m_squashDefault->setEnabled(usable);
     m_profileControls->setVisible(advanced);
     m_defaultProfile->setEnabled(usable && profileMode);
+    m_manageSquash->setVisible(advanced);
+    m_manageSquash->setEnabled(usable && advanced);
     m_manageProfiles->setEnabled(usable && advanced);
     m_recommendationGoal->setEnabled(usable && !profileMode);
     m_diagnosticControls->setVisible(advanced);

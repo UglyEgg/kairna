@@ -35,6 +35,9 @@ private:
     void saveSettings();
     void setBusy(bool busy, const QString &message = {});
     void openProfileEditor();
+    void openSquashEditor();
+    QJsonObject m_squashProfiles;
+    QPushButton* m_manageSquash = nullptr;
     void showError(const QString& message);
     void updateCreationControls();
 

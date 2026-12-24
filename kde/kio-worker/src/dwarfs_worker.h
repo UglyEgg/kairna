@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// KIO worker: dwarfs:/path/to/image.dwarfs/inner/path
+// KIO worker: kairna:/path/to/image.dwarfs/inner/path
 //
-// Makes a DwarFS image browsable in Dolphin and every other KIO consumer without
+// Makes a DwarFS or SquashFS image browsable in Dolphin and every other KIO consumer without
 // mounting it. Mount control stays with the tray's Mounts1 D-Bus service; this
 // worker never mounts anything and never becomes a second authority for mount
 // state (docs/DBUS_API.md).
@@ -24,7 +24,7 @@
 class DwarfsWorker : public KIO::WorkerBase
 {
 public:
-    DwarfsWorker(const QByteArray &poolSocket, const QByteArray &appSocket);
+    DwarfsWorker(const QByteArray &poolSocket, const QByteArray &appSocket, const QByteArray &protocol);
     ~DwarfsWorker() override;
 
     KIO::WorkerResult listDir(const QUrl &url) override;
@@ -37,7 +37,7 @@ public:
 
     // Write operations, refused explicitly.
     //
-    // A DwarFS image is read-only by design, so these can never succeed. They are
+    // Both formats are read-only, so these can never succeed. They are
     // overridden rather than left to KIO's defaults so the refusal is a decision
     // made here, in one visible place, instead of depending on a default that
     // could change under us -- and so Dolphin greys the actions out rather than

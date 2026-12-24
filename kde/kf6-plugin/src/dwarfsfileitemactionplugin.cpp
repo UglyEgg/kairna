@@ -615,7 +615,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     auto *browse = menu->addAction(QIcon::fromTheme(QStringLiteral("folder-open")), i18n("Browse Without Mounting"));
     QObject::connect(browse, &QAction::triggered, parentWidget, [parentWidget, imagePath] {
         QUrl url;
-        url.setScheme(QStringLiteral("dwarfs"));
+        url.setScheme(QStringLiteral("kairna"));
         url.setPath(imagePath, QUrl::DecodedMode);
         auto *job = new KIO::CommandLauncherJob(QStringLiteral("dolphin"), QStringList{url.toString(QUrl::FullyEncoded)});
         job->setDesktopName(QStringLiteral("org.kde.dolphin"));
