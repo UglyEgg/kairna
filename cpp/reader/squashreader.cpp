@@ -32,7 +32,8 @@
 #include <sys/stat.h>
 #include <vector>
 
-#include <QCryptographicHash>
+#include <openssl/evp.h>
+#include <map>
 #include <QDateTime>
 #include <charconv>
 #include <iostream>
@@ -350,13 +351,18 @@ public:
       if (!lookup(path)) throw std::invalid_argument("Selected item not found: " + path);
       selected.insert(path);
     }
-    std::vector<std::string> pending;
+    // Apply directory times after their children have been created. Only
+    // keep link targets from this extraction, never from the source tree.
+    struct Task { std::string path; bool finish; };
+    std::vector<Task> pending;
+    std::map<uint32_t, std::string> links;
+    size_t linkBytes = 0;
     size_t queued = 0;
-    auto enqueue = [&](std::string path) {
+    auto enqueue = [&](std::string path, bool finish = false) {
       queued += path.size();
       if (queued > (16U << 20) || pending.size() >= 131072)
         throw std::length_error("SquashFS extraction queue too large");
-      pending.push_back(std::move(path));
+      pending.push_back({std::move(path), finish});
     };
     for (auto const &path : selected) {
       auto parent = std::filesystem::path(path).parent_path();
@@ -367,7 +373,7 @@ public:
 
     std::array<char, 128 * 1024> buffer;
     while (!pending.empty()) {
-      auto path = std::move(pending.back());
+      auto [path, finish] = std::move(pending.back());
       pending.pop_back();
       queued -= path.size();
       auto inode = lookup(path);
@@ -382,12 +388,36 @@ public:
         std::swap(parent.fd, next.fd);
       }
       auto name = relative.filename().string();
+      const timespec times[] = {{0, UTIME_OMIT}, {static_cast<time_t>(inode->base.mod_time), 0}};
+      if (finish) {
+        Descriptor dir(path == "/" ? ::dup(root.fd) : ::openat(parent.fd, name.c_str(), flags));
+        if (::futimens(dir.fd, times)) failWrite("Cannot restore directory time");
+        continue;
+      }
       if (S_ISDIR(mode)) {
+        enqueue(path, true);
         if (path != "/" && ::mkdirat(parent.fd, name.c_str(), 0700))
           failWrite("Cannot create output directory");
         check(sqfs_dir_reader_open_dir(dirs.get(), inode.get(), 0));
         while (auto child = nextPath(path)) enqueue(std::move(*child));
       } else if (S_ISREG(mode)) {
+        if (inode->base.type == SQFS_INODE_EXT_FILE && inode->data.file_ext.nlink > 1) {
+          auto [it, first] = links.try_emplace(inode->base.inode_number, path);
+          if (!first) {
+            const auto previous = std::filesystem::path(it->second).relative_path();
+            Descriptor source(::dup(root.fd));
+            for (const auto &part : previous.parent_path()) {
+              Descriptor next(::openat(source.fd, part.c_str(), flags));
+              std::swap(source.fd, next.fd);
+            }
+            if (::linkat(source.fd, previous.filename().c_str(), parent.fd, name.c_str(), 0))
+              failWrite("Cannot restore hard link");
+            continue;
+          }
+          linkBytes += path.size();
+          if (links.size() > 131072 || linkBytes > (16U << 20))
+            throw std::length_error("SquashFS hard-link table too large");
+        }
         auto input = open(path, UINT64_MAX);
         if (!input) throw std::runtime_error("Cannot open SquashFS member");
         Descriptor out(::openat(parent.fd, name.c_str(),
@@ -405,6 +435,7 @@ public:
           }
           offset += count;
         }
+        if (::futimens(out.fd, times)) failWrite("Cannot restore file time");
         if (::fchmod(out.fd, 0600 | (mode & 0100))) failWrite("Cannot apply file mode");
         if (::close(std::exchange(out.fd, -1))) failWrite("Cannot finish output file");
       } else if (S_ISLNK(mode)) {
@@ -412,6 +443,8 @@ public:
         if (!localLink(target))
           throw std::runtime_error("Cannot extract a link with an absolute or parent path: " + path);
         if (::symlinkat(target.c_str(), parent.fd, name.c_str())) failWrite("Cannot create link");
+        if (::utimensat(parent.fd, name.c_str(), times, AT_SYMLINK_NOFOLLOW))
+          failWrite("Cannot restore symbolic link time");
       } else {
         throw std::runtime_error("Cannot extract special file: " + path);
       }
@@ -554,14 +587,17 @@ void squashCommand(char **argv, int argc) {
       throw std::invalid_argument("Invalid numeric argument");
     return value;
   };
-  auto stream = [&](std::string const &path, uint64_t limit, QCryptographicHash *hash) {
+  auto stream = [&](std::string const &path, uint64_t limit, EVP_MD_CTX *hash) {
     auto file = reader.open(path, limit);
     if (!file) throw std::invalid_argument("Missing, non-regular or oversized image member");
     std::array<char, 128 * 1024> buffer;
     for (uint64_t pos = 0; pos < file->size();) {
       auto n = file->read(pos, std::span(buffer).first(std::min<uint64_t>(buffer.size(), file->size() - pos)));
       if (!n) throw std::runtime_error("Unexpected end of image member");
-      if (hash) hash->addData(QByteArrayView(buffer.data(), n));
+      if (hash) {
+        if (EVP_DigestUpdate(hash, buffer.data(), n) != 1)
+          throw std::runtime_error("Checksum update failed");
+      }
       else std::cout.write(buffer.data(), n);
       if (!std::cout) throw std::runtime_error("Cannot write image member");
       pos += n;
@@ -610,7 +646,7 @@ void squashCommand(char **argv, int argc) {
     const bool status = command == "squash-status";
     uint64_t files = 0, directories = 0, bytes = 0;
     const std::string_view algo = checksum ? argv[3] : "";
-    if (checksum && algo != "sha256" && algo != "sha512")
+    if (checksum && algo != "sha256" && algo != "sha512" && algo != "sha512-256")
       throw std::invalid_argument("Unsupported SquashFS checksum");
     std::string path = command == "ls" ? argv[3] : "/";
     const std::string_view mode = command == "ls" ? argv[4] : "subtree";
@@ -633,8 +669,16 @@ void squashCommand(char **argv, int argc) {
           ++files;
         }
       } else if (checksum && !row.at("size").is_null()) {
-        QCryptographicHash hash(algo == "sha256" ? QCryptographicHash::Sha256 : QCryptographicHash::Sha512);
-        stream(name, UINT64_MAX, &hash);
+        const EVP_MD *method = algo == "sha256" ? EVP_sha256() :
+                               algo == "sha512" ? EVP_sha512() : EVP_sha512_256();
+        std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> hash(EVP_MD_CTX_new(), EVP_MD_CTX_free);
+        if (!hash || EVP_DigestInit_ex(hash.get(), method, nullptr) != 1)
+          throw std::runtime_error("Checksum algorithm unavailable");
+        stream(name, UINT64_MAX, hash.get());
+        unsigned char digest[EVP_MAX_MD_SIZE];
+        unsigned int size = 0;
+        if (EVP_DigestFinal_ex(hash.get(), digest, &size) != 1)
+          throw std::runtime_error("Checksum failed");
         // GNU checksum lists escape unusual filenames and prefix the digest.
         std::string escaped;
         for (auto ch : name.substr(1)) {
@@ -644,7 +688,7 @@ void squashCommand(char **argv, int argc) {
           else escaped += ch;
         }
         if (escaped.size() != name.size() - 1) std::cout << '\\';
-        std::cout << hash.result().toHex().toStdString() << "  " << escaped << '\n';
+        std::cout << QByteArray(reinterpret_cast<const char *>(digest), size).toHex().toStdString() << "  " << escaped << '\n';
       } else if (inspect) {
         row["type"] = dir ? "directory" : row.at("size").is_null() ? "other" : "file";
         row.erase("path");

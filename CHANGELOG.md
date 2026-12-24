@@ -4,6 +4,11 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 ## Unreleased
 
+- Choose whether to browse or mount both image formats when opening them
+  from the desktop. Existing explicit file associations take precedence.
+- Preserve modification times and regular-file hard links during SquashFS
+  extraction. Export SHA-512/256 checksums for both formats.
+
 - Save named SquashFS profiles, choose a separate default for each format,
   and compare compression on a small sample. Automatic uses file types and
   sizes to choose between Balanced and Faster access.

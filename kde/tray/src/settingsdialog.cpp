@@ -105,6 +105,12 @@ SettingsDialog::SettingsDialog(QWidget* parent)
         i18n("Choose how images open and which folders and images to remember."),
         &generalForm,
         this);
+    m_imageOpen = new QComboBox(general);
+    m_imageOpen->setObjectName(QStringLiteral("imageOpen"));
+    m_imageOpen->addItem(i18n("By format (mount DwarFS, browse SquashFS)"), QStringLiteral("default"));
+    m_imageOpen->addItem(i18n("Browse in Kairna"), QStringLiteral("utility"));
+    m_imageOpen->addItem(i18n("Mount and open in Dolphin"), QStringLiteral("mount"));
+    generalForm->addRow(i18n("When opening an image:"), m_imageOpen);
     m_openAfterMount = new QCheckBox(i18n("Open the volume in Dolphin after mounting"), general);
     generalForm->addRow(QString(), m_openAfterMount);
     m_rememberDestination = new QCheckBox(i18n("Remember the last extraction folder"), general);
@@ -268,6 +274,8 @@ void SettingsDialog::loadSettings(bool preserveEdits)
                 showError(profiles.ok ? i18n("The compression profile list is invalid. Reload settings to try again.") : profiles.error);
                 return;
             }
+            const auto openKey = ui.value(QStringLiteral("image_open")).toString(QStringLiteral("default"));
+            m_imageOpen->setProperty("loadedMode", openKey);
             const auto savedKey = config.value(QStringLiteral("squashfs")).toObject()
                 .value(QStringLiteral("default_profile")).toString(QStringLiteral("balanced"));
             m_squashDefault->setProperty("loadedProfile", savedKey);
@@ -282,6 +290,7 @@ void SettingsDialog::loadSettings(bool preserveEdits)
             const int selected = m_squashDefault->findData(selectionKey);
             m_squashDefault->setCurrentIndex(selected < 0 ? 1 : selected);
             if (!preserveEdits) {
+                m_imageOpen->setCurrentIndex(qMax(0, m_imageOpen->findData(openKey)));
                 m_openAfterMount->setChecked(ui.value(QStringLiteral("open_after_mount")).toBool());
                 m_rememberDestination->setChecked(kairna_kde::ExtractionDestination().enabled());
                 m_recentLimit->setValue(kairna_tray::recentlyMountedLimit());
@@ -298,6 +307,8 @@ void SettingsDialog::loadSettings(bool preserveEdits)
             m_message->animatedHide();
             if (preserveEdits) {
                 QStringList differences;
+                if (openKey != m_imageOpen->currentData().toString())
+                    differences.append(i18n("Opening images: %1", openKey));
                 if (savedKey != m_squashDefault->currentData().toString())
                     differences.append(i18n("SquashFS default: %1", savedKey));
                 if (ui.value(QStringLiteral("open_after_mount")).toBool() != m_openAfterMount->isChecked())
@@ -393,6 +404,8 @@ void SettingsDialog::saveSettings()
         QStringLiteral("creation.default_mode"), m_advancedUser->isChecked() && m_useCustomProfile->isChecked() ? QStringLiteral("profile") : QStringLiteral("recommend"),
         QStringLiteral("creation.default_profile"), m_defaultProfile->currentData().toString(),
         QStringLiteral("creation.recommendation_goal"), m_recommendationGoal->currentData().toString()};
+    if (m_imageOpen->currentData() != m_imageOpen->property("loadedMode"))
+        arguments << QStringLiteral("ui.image_open") << m_imageOpen->currentData().toString();
     if (m_squashDefault->currentData() != m_squashDefault->property("loadedProfile"))
         arguments << QStringLiteral("squashfs.default_profile") << m_squashDefault->currentData().toString();
     QJsonObject expected;
@@ -456,6 +469,7 @@ void SettingsDialog::updateCreationControls()
     const bool usable = m_ready && !m_busy;
     buttonBox()->button(QDialogButtonBox::Ok)->setEnabled(usable && !m_needsReload
         && (!profileMode || m_profiles.contains(m_defaultProfile->currentData().toString())));
+    m_imageOpen->setEnabled(usable);
     m_squashDefault->setEnabled(usable);
     m_profileControls->setVisible(advanced);
     m_defaultProfile->setEnabled(usable && profileMode);

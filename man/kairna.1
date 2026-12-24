@@ -177,11 +177,15 @@ are literal, absolute image paths; directory selections include their descendant
 and empty directories. Overlapping selections are collapsed. Symlinks are
 preserved without following them. Missing paths and dot components are rejected.
 Selected extraction cannot be combined with --arg.
+SquashFS restores modification times and hard links among extracted
+regular files. Newly created parent directories retain their creation-time
+timestamps. File permissions remain private to the extracting user.
 .SS checksum export
 .B checksum export IMAGE --algo ALGO
 .RI [ --output " FILE"]
 .PP
-For SquashFS, use sha256 or sha512. Only regular files are included.
+Both formats support sha256, sha512 and sha512-256 for export.
+Only regular files are included. Verification excludes sha512-256.
 Use --output for lists exceeding the inline response limit.
 Export checksums for files inside an image. With --output, write a staged
 checksum file; otherwise return checksum text inside the JSON tool payload.
@@ -204,6 +208,9 @@ Show resolved configuration, or one section. Unknown sections are usage errors.
 .PP
 Atomically update supported user preferences. Values are validated before the
 user configuration is replaced.
+Set ui.image_open to utility to browse both formats, mount to open both
+as mounted volumes, or default to mount DwarFS and browse SquashFS.
+This setting applies to the native kairna-open desktop handler.
 For SquashFS, set squashfs.default_profile to balanced, fast, small,
 auto or saved:NAME. Add a profile with config set squash_profiles.NAME
 CODEC:LEVEL:BLOCK_KIB. Use remove in place of the encoded settings to

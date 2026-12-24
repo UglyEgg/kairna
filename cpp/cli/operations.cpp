@@ -817,7 +817,7 @@ J checksum_command(Input const &in, Config const &) {
     }
     const bool squash = isSquashImage(qs(image));
     if (squash && !imageCapabilities(qs(image)).checksumAlgorithms.contains(qs(algo)))
-      throw Error(2, "SquashFS checksum export supports sha256 and sha512");
+      throw Error(2, "SquashFS checksum export supports sha256, sha512 and sha512-256");
     auto r = squash ? engine("squash-checksums", {image, algo}, output)
                     : engine("dwarfsck", args, output);
     require_success(r);

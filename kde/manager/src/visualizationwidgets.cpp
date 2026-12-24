@@ -168,7 +168,7 @@ void CompressionOverviewWidget::paintEvent(QPaintEvent *event)
     };
     const qreal firstTop = area.top() + rowHeight * 1.3 + gap;
     drawRow(i18n("Original size"), dataSize(m_originalBytes), firstTop);
-    drawRow(i18n("DwarFS image"), dataSize(m_imageBytes), firstTop + rowStep);
+    drawRow(i18n("Image size"), dataSize(m_imageBytes), firstTop + rowStep);
 
     const QColor accent = palette().color(QPalette::Highlight);
     QColor originalColor = accent;

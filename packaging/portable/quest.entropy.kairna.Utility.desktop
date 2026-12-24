@@ -4,7 +4,7 @@
 Type=Application
 Name=Kairna
 GenericName=Filesystem Image Manager
-Comment=Create, browse, verify and extract DwarFS images
+Comment=Create, browse, verify and extract DwarFS and SquashFS images
 Exec=kairna-utility %F
 Icon=quest.entropy.kairna.Utility
 MimeType=application/vnd.squashfs;application/x-dwarfs;application/x-dwarfs-image;

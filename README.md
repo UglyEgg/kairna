@@ -61,16 +61,18 @@ SquashFS extraction is for personal copies. Files are private to you and
 retain the owner executable bit. Empty directories and simple relative
 symbolic links are preserved. Absolute links, links containing `..` and
 special files stop the extraction without publishing a partial folder.
-Ownership, timestamps, extended attributes and hard-link relationships are
-not restored.
+Kairna restores modification times for extracted entries and preserves
+hard links between selected regular files. Parent folders created just to
+hold a selection get fresh timestamps. Ownership and extended attributes
+are omitted.
 
 For SquashFS, **Verify** checks the directory tree and reads every regular
 file. This can reveal damaged metadata or unreadable data. A readable
 file can still contain changed bytes. Use a trusted checksum list to
 check an extracted copy against the original.
 
-In **Checksums**, export a SHA-256 or SHA-512 list for regular files in a
-SquashFS image. To check your extracted copy, select the list and the folder
+In **Checksums**, export a SHA-256 or SHA-512 list for regular files in
+either format. SHA-512/256 is also available for export only. To check your extracted copy, select the list and the folder
 containing the extracted files. This checks file contents only.
 
 With the native installation, choose **Mount** in Kairna or right-click
@@ -137,7 +139,7 @@ Dolphin to copy them. Enable **Remember the last extraction folder** in
 **Settings → General** to reuse your destination in Dolphin and Kairna.
 If the saved folder is unavailable or slow to respond, the picker starts beside the image.
 Turn it off to forget the folder. Drop a single folder onto Kairna to
-start creating an image, or drop a DwarFS image to open it.
+start creating an image, or drop either image format to open it.
 
 Switch to **Size Map** to explore folders by size. Point to a ring to see its
 path and contents.
@@ -152,10 +154,14 @@ share installation paths with DwarFSctl.
 
 In Dolphin:
 
-- Right-click a folder and choose **Build image → DwarFS**.
-- Open a `.dwarfs` file to mount it and show the volume in Places.
+- Right-click a folder and choose **Build image → DwarFS** or **SquashFS**.
+- By default, opening a DwarFS image mounts it and opens Dolphin. A SquashFS
+  image opens in Kairna without mounting. In **Settings → General → When
+  opening an image**, choose a single behavior for both formats. This
+  applies when **Open with Kairna** handles the file. Your explicit desktop
+  file associations take precedence.
 - Browse an image without mounting it through its `dwarfs:` location.
-- Open **Properties → DwarFS Image** for contents, compression and mount state.
+- Open **Properties** and choose the image format tab for contents, compression and mount state.
 - Right-click an image and choose **Kairna** to extract it or check its integrity.
 - Open tray **Settings…** to choose creation and mount behavior.
 

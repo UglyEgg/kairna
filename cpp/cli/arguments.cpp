@@ -33,7 +33,7 @@ static const std::map<std::string, CommandSpec> commands{
     {"checksum export", {1, 1, {"algo", "output"}, {}, {}}},
     {"checksum verify", {1, 1, {"algo", "input", "dir"}, {}, {}}},
     {"config show", {0, 0, {"section"}, {}, {}}},
-    {"config set", {2, 14, {}, {}, {}}},
+    {"config set", {2, 16, {}, {}, {}}},
     {"config mkdwarfs-profiles list", {0, 0, {}, {"all"}, {}}},
     {"config mkdwarfs-profiles get", {1, 1, {}, {}, {}}},
     {"config mkdwarfs-profiles set", {1, 1, {"arg"}, {}, {"arg"}}},

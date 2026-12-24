@@ -23,6 +23,7 @@ J defaults() {
             {"recommendation_goal", "balanced"}}},
           {"ui",
            {{"open_after_mount", true},
+           {"image_open", "default"},
             {"command_timeout_ms", 300000},
             {"build_timeout_ms", 0}}}};
 }
@@ -30,6 +31,7 @@ J defaults() {
 J config_set_command(Input const &in) {
   static const std::map<std::string, std::string> types{
       {"ui.open_after_mount", "bool"},
+      {"ui.image_open", "open"},
       {"ui.command_timeout_ms", "uint"},
       {"ui.build_timeout_ms", "uint"},
       {"creation.default_mode", "mode"},
@@ -108,6 +110,8 @@ J config_set_command(Input const &in) {
     } else {
       if (text.empty())
         throw Error(2, "preference cannot be empty: " + key);
+      if (type->second == "open" && text != "default" && text != "utility" && text != "mount")
+        throw Error(2, "ui.image_open must be default, utility or mount");
       if (type->second == "mode" && text != "recommend" && text != "profile")
         throw Error(2, "creation.default_mode must be recommend or profile");
       if (type->second == "squash" && text != "auto" && !squashPreset(qs(text)).valid() &&

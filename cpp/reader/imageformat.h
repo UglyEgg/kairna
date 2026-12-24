@@ -31,12 +31,9 @@ struct ImageCapabilities {
     QStringList checksumAlgorithms;
 };
 
-inline ImageCapabilities imageCapabilities(const QString &path)
+inline ImageCapabilities imageCapabilities(const QString &)
 {
-    const bool dwarfs = !isSquashImage(path);
-    QStringList algorithms{QStringLiteral("sha256"), QStringLiteral("sha512")};
-    if (dwarfs) algorithms.append(QStringLiteral("sha512-256"));
-    return {true, true, true, algorithms};
+    return {true, true, true, {QStringLiteral("sha256"), QStringLiteral("sha512"), QStringLiteral("sha512-256")}};
 }
 
 inline QStringList squashCompressionMethods()

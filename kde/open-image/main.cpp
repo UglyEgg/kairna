@@ -19,11 +19,12 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include "kairna_exec.h"
+#include "../../cpp/reader/imageformat.h"
 
 class OpenImageWindow : public QDialog {
 public:
     explicit OpenImageWindow(const QString &image, const QString &backend = kairna_kde::kairnaExe()) {
-        setWindowTitle(tr("Open DwarFS image"));
+        setWindowTitle(tr("Open filesystem image"));
         setMinimumWidth(440);
         auto *layout = new QVBoxLayout(this);
         status = new QLabel(tr("Mounting %1…").arg(QFileInfo(image).fileName()), this);
@@ -45,7 +46,7 @@ public:
             fail(tr("Mounting did not finish in time. Check the tray for the image's current state."));
         });
         connect(&process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-            if (error == QProcess::FailedToStart) fail(tr("Cannot start the DwarFS backend: %1").arg(process.errorString()));
+            if (error == QProcess::FailedToStart) fail(tr("Cannot start the Kairna backend: %1").arg(process.errorString()));
         });
         connect(&process, &QProcess::finished, this, [this](int code, QProcess::ExitStatus exitStatus) {
             if (!busy) return;
@@ -107,7 +108,7 @@ private:
         progress->hide();
         status->setText(tr("Mount failed"));
         closeButton->setEnabled(true);
-        QMessageBox box(QMessageBox::Critical, tr("Cannot mount DwarFS image"), message, QMessageBox::Ok, this);
+        QMessageBox box(QMessageBox::Critical, tr("Cannot mount image"), message, QMessageBox::Ok, this);
         box.setTextFormat(Qt::PlainText);
         box.setDetailedText(details);
         box.exec();
@@ -125,10 +126,48 @@ private:
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     if (app.arguments().size() != 2) {
-        QMessageBox::critical(nullptr, QObject::tr("Open DwarFS image"), QObject::tr("Select one local DwarFS image to open."));
+        QMessageBox::critical(nullptr, QObject::tr("Open filesystem image"), QObject::tr("Select one local DwarFS or SquashFS image to open."));
         return 2;
     }
-    OpenImageWindow window(app.arguments().at(1));
+    const auto image = QFileInfo(app.arguments().at(1)).absoluteFilePath();
+    QProcess query;
+    QTimer deadline;
+    deadline.setSingleShot(true);
+    QObject::connect(&deadline, &QTimer::timeout, &query, &QProcess::kill);
+    auto launch = [&](const QString &mode) {
+        if (mode == QStringLiteral("mount") ||
+            (mode == QStringLiteral("default") && !isSquashImage(image))) {
+            auto *window = new OpenImageWindow(image);
+            window->setAttribute(Qt::WA_DeleteOnClose);
+            return;
+        }
+        // A failed preference read must never implicitly mount an image.
+        const auto manager = QCoreApplication::applicationDirPath() + QStringLiteral("/kairna-manager");
+        if (!QProcess::startDetached(manager, {image})) {
+            QMessageBox::critical(nullptr, QObject::tr("Open filesystem image"), QObject::tr("Could not start Kairna."));
+            app.exit(1);
+        } else {
+            app.quit();
+        }
+    };
+    QObject::connect(&query, &QProcess::finished, &app, [&](int code, QProcess::ExitStatus status) {
+        deadline.stop();
+        const auto result = QJsonDocument::fromJson(query.readAllStandardOutput()).object();
+        const bool ok = status == QProcess::NormalExit && code == 0 && result.value(QStringLiteral("ok")).toBool();
+        launch(ok ? result.value(QStringLiteral("details")).toObject().value(QStringLiteral("image_open")).toString(QStringLiteral("default"))
+                  : QStringLiteral("utility"));
+    });
+    QObject::connect(&query, &QProcess::errorOccurred, &app, [&](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            deadline.stop();
+            launch(QStringLiteral("utility"));
+        }
+    });
+    QTimer::singleShot(0, &app, [&] {
+        deadline.start(5000);
+        query.start(kairna_kde::kairnaExe(), {QStringLiteral("config"), QStringLiteral("show"),
+                                             QStringLiteral("--section"), QStringLiteral("ui")});
+    });
     return app.exec();
 }
 #endif

@@ -807,9 +807,11 @@ private:
             if (!m_ctl->m_listWaitTimer.isActive()) m_ctl->m_listWaitTimer.start(8000);
             return {};
         }
-        // A passive refresh may delay one Mount. Foreground work and a full
-        // waiting slot still reject contention without dispatching it.
-        const bool waitForRefresh = command == QLatin1String("mount")
+        // A successful mount schedules a passive refresh. An immediate
+        // eject of a specific volume can share the single bounded wait slot.
+        // Never queue relative requests such as UnmountLast or UnmountAll.
+        const bool targeted = command == QLatin1String("mount") || command == QLatin1String("unmount");
+        const bool waitForRefresh = targeted
             && m_ctl->m_refreshInFlight && !m_ctl->m_waitingMount;
         if (m_ctl->m_authorityBusy && !waitForRefresh)
             return m_ctl->executorBusyReply(command, image);
