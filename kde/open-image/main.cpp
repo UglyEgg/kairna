@@ -125,7 +125,7 @@ private:
 #ifndef KAIRNA_OPEN_TEST
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
-    if (app.arguments().size() != 2) {
+    if (app.arguments().size() != 2 || !isBrowsableImage(app.arguments().at(1))) {
         QMessageBox::critical(nullptr, QObject::tr("Open filesystem image"), QObject::tr("Select one local DwarFS or SquashFS image to open."));
         return 2;
     }
@@ -136,7 +136,7 @@ int main(int argc, char **argv) {
     QObject::connect(&deadline, &QTimer::timeout, &query, &QProcess::kill);
     auto launch = [&](const QString &mode) {
         if (mode == QStringLiteral("mount") ||
-            (mode == QStringLiteral("default") && !isSquashImage(image))) {
+            (mode == QStringLiteral("default") && imageCapabilities(image).defaultOpen == OpenBehavior::Mount)) {
             auto *window = new OpenImageWindow(image);
             window->setAttribute(Qt::WA_DeleteOnClose);
             return;

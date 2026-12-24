@@ -424,7 +424,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
                                 false,
                                 [](const dwarfsplugin::Envelope &) {});
             });
-            if (isSquashImage(mountedImage)) return {unmount};
+            if (imageBackend(mountedImage) != ImageBackend::DwarFS) return {unmount};
             auto *status = new QAction(i18n("Preparing Kairna actions…"), unmount);
             status->setEnabled(false);
             auto *retry = new QAction(i18n("Retry Kairna Actions"), unmount);
@@ -624,11 +624,11 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     });
     menu->addAction(extractAction);
     menu->addSeparator();
-    if (imageCapabilities(imagePath).integrityCheck) menu->addAction(checkAction);
+    if (imageCapabilities(imagePath).integrityCheck()) menu->addAction(checkAction);
     menu->addAction(checksumAction);
 
     // SquashFS operations use the reader directly, without the DwarFS tool schema.
-    if (!isSquashImage(imagePath)) prepareMenu(menu);
+    if (imageBackend(imagePath) == ImageBackend::DwarFS) prepareMenu(menu);
     // Insert this passive status after readiness captures executable actions.
     auto *mountStatus = new QAction(i18n("Checking mount state…"), menu);
     mountStatus->setObjectName(QStringLiteral("mountStateStatus"));

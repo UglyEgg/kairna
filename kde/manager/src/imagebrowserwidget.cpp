@@ -470,7 +470,7 @@ void ImageBrowserWidget::setImage(const QString &path)
     cancel();
     m_ready = false;
     m_reader.close();
-    m_direct = isSquashImage(path) || ReaderSession::enabled();
+    m_direct = imageCapabilities(path).requiresReaderSession || ReaderSession::enabled();
     m_image = path;
     m_identity = identity();
     m_findError->hide();
@@ -589,7 +589,7 @@ void ImageBrowserWidget::request()
         if (generation != m_generation) return;
         if (!ok) { m_job = nullptr; fail(error); return; }
         const bool searching = !m_query.isEmpty();
-        if (isSquashImage(m_image) && !m_identity) { m_job = nullptr; fail(i18n("The image is unavailable.")); return; }
+        if (imageCapabilities(m_image).requiresReaderSession && !m_identity) { m_job = nullptr; fail(i18n("The image is unavailable.")); return; }
         if (m_direct && m_identity) {
             m_job = nullptr;
             const QJsonArray fields = searching
@@ -605,7 +605,7 @@ void ImageBrowserWidget::request()
                     return;
                 }
                 if (status != ReaderSession::Status::Ready) {
-                    if (isSquashImage(m_image)) {
+                    if (imageCapabilities(m_image).requiresReaderSession) {
                         fail(i18n("Could not read this SquashFS image. Check the image and its compression format."));
                         return;
                     }

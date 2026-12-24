@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
         return 2;
     }
 
-    const QImage img = renderImageThumbnail(sizePx, isSquashImage(a.at(1)));
+    const QImage img = renderImageThumbnail(sizePx, documentIcon(a.at(1)));
     if (!img.save(outPath, "PNG")) {
         return 1;
     }

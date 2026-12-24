@@ -5,35 +5,72 @@
 #include <QString>
 #include <QStringList>
 
-// Only a routing hint. The isolated reader validates the filesystem itself.
-inline bool isSquashImage(const QString &path)
+// Extensions select a backend, never validate image contents. The reader
+// validates the file. Keep unregistered suffixes distinct from known formats.
+enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs };
+enum class ImageBackend { Unavailable, DwarFS, SquashFS };
+enum class IntegrityMode { None, Embedded, ReadThrough };
+enum class OpenBehavior { Browse, Mount };
+
+struct ImageCapabilities {
+    ImageFormat format;
+    ImageBackend backend;
+    QStringList extensions;
+    QString icon;
+    OpenBehavior defaultOpen;
+    IntegrityMode integrity;
+    bool comparison;
+    bool compressionProfiles;
+    bool requiresReaderSession;
+    bool hasCreator;
+    QStringList checksumAlgorithms;
+
+    bool available() const { return backend != ImageBackend::Unavailable; }
+    bool integrityCheck() const { return integrity != IntegrityMode::None; }
+};
+
+inline const ImageCapabilities &imageCapabilities(const QString &path)
 {
-    return path.endsWith(QLatin1String(".sqsh"), Qt::CaseInsensitive)
-        || path.endsWith(QLatin1String(".squashfs"), Qt::CaseInsensitive)
-        || path.endsWith(QLatin1String(".sqfs"), Qt::CaseInsensitive)
-        || path.endsWith(QLatin1String(".sfs"), Qt::CaseInsensitive);
+    static const QStringList hashes{QStringLiteral("sha256"), QStringLiteral("sha512"), QStringLiteral("sha512-256")};
+    static const ImageCapabilities formats[] = {
+        {ImageFormat::DwarFS, ImageBackend::DwarFS, {QStringLiteral(".dwarfs")},
+         QStringLiteral("application-x-dwarfs"), OpenBehavior::Mount, IntegrityMode::Embedded,
+         true, true, false, true, hashes},
+        {ImageFormat::SquashFS, ImageBackend::SquashFS,
+         {QStringLiteral(".sqsh"), QStringLiteral(".squashfs"), QStringLiteral(".sqfs"), QStringLiteral(".sfs")},
+         QStringLiteral("application-vnd.squashfs"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
+         true, true, true, false, hashes},
+        // Reserve this suffix so an unavailable backend cannot create a
+        // mislabeled DwarFS image or become a desktop association.
+        {ImageFormat::Erofs, ImageBackend::Unavailable, {QStringLiteral(".erofs")},
+         QStringLiteral("application-octet-stream"), OpenBehavior::Browse, IntegrityMode::None,
+         false, false, false, false, {}}
+    };
+    for (const auto &format : formats)
+        for (const auto &suffix : format.extensions)
+            if (path.endsWith(suffix, Qt::CaseInsensitive)) return format;
+    static const ImageCapabilities unknown{ImageFormat::Unknown, ImageBackend::Unavailable, {},
+        QStringLiteral("application-octet-stream"), OpenBehavior::Browse, IntegrityMode::None,
+        false, false, false, false, {}};
+    return unknown;
+}
+
+// Historically the CLI accepts extensionless DwarFS files, including
+// temporary outputs. This compatibility rule never enables desktop discovery.
+inline ImageBackend imageBackend(const QString &path)
+{
+    const auto &caps = imageCapabilities(path);
+    return caps.format == ImageFormat::Unknown ? ImageBackend::DwarFS : caps.backend;
 }
 
 inline bool isBrowsableImage(const QString &path)
 {
-    return isSquashImage(path) || path.endsWith(QLatin1String(".dwarfs"), Qt::CaseInsensitive);
+    return imageCapabilities(path).available();
 }
 
 inline QString documentIcon(const QString &path)
 {
-    return isSquashImage(path) ? QStringLiteral("application-vnd.squashfs") : QStringLiteral("application-x-dwarfs");
-}
-
-struct ImageCapabilities {
-    bool integrityCheck;
-    bool comparison;
-    bool compressionProfiles;
-    QStringList checksumAlgorithms;
-};
-
-inline ImageCapabilities imageCapabilities(const QString &)
-{
-    return {true, true, true, {QStringLiteral("sha256"), QStringLiteral("sha512"), QStringLiteral("sha512-256")}};
+    return imageCapabilities(path).icon;
 }
 
 inline QStringList squashCompressionMethods()

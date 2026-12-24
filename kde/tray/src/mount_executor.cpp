@@ -602,6 +602,10 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
         return QJsonDocument(errEnvelope(QStringLiteral("mount"), imagePath, 1,
             QStringLiteral("Cli"), i18n("The image is unavailable. Check that its drive or network location is connected, then open the image again."))).toJson(QJsonDocument::Indented);
     }
+    const auto backend = imageBackend(ident.canonicalImage);
+    if (backend == ImageBackend::Unavailable)
+        return QJsonDocument(errEnvelope(QStringLiteral("mount"), imagePath, 2,
+            QStringLiteral("Cli"), i18n("Unsupported image format."))).toJson(QJsonDocument::Indented);
     QDir().mkpath(ident.mountRoot);
     QDir().mkpath(ident.lockDir);
     kairna::OperationFileLock lock;
@@ -698,7 +702,7 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
         }
     }
 
-    const QStringList args = isSquashImage(ident.canonicalImage)
+    const QStringList args = backend == ImageBackend::SquashFS
         ? QStringList{QStringLiteral("mount-squashfs"), ident.canonicalImage, ident.mountpoint}
         : QStringList{QStringLiteral("dwarfs"), ident.canonicalImage, ident.mountpoint,
                       QStringLiteral("-o"), QStringLiteral("ro"), QStringLiteral("-o"), QStringLiteral("readonly")};

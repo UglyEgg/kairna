@@ -334,6 +334,8 @@ J read_command(Input const &in, Config const &) {
   if (!fs::is_regular_file(image, source_status))
     throw Error(4, "image is not an accessible regular file: " + image.string(),
                 {{"reason", "image_unavailable"}});
+  const auto backend = imageBackend(qs(image.string()));
+  if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
   if (in.command == "cat") {
     auto inner = in.positions[1];
     fs::path dest = output_path(in.positions[2]);
@@ -406,7 +408,7 @@ J read_command(Input const &in, Config const &) {
     }
     fs::path extract_dest = staging->path().toStdString();
     auto args = extractionArguments(in.many("arg"));
-    if (!args.empty() && isSquashImage(qs(image.string())))
+    if (!args.empty() && backend == ImageBackend::SquashFS)
       throw Error(2, "DwarFS extraction options cannot be used with SquashFS");
     Run r;
     auto paths = in.many("path");
@@ -479,7 +481,7 @@ J read_command(Input const &in, Config const &) {
         throw Error(2, "duplicate fsck option: " + option);
       args.push_back(option);
     }
-    auto r = isSquashImage(qs(image.string()))
+    auto r = backend == ImageBackend::SquashFS
         ? engine("squash-check", {image.string(), in.has("arg") ? "full" : "structure"})
         : engine("dwarfsck", args);
     require_success(r);
@@ -523,7 +525,7 @@ J read_command(Input const &in, Config const &) {
         if (e["path"] != "/")
           ++dirs;
       } else {
-        if (!isSquashImage(qs(image.string())) || !e["size"].is_null()) ++files;
+        if (backend != ImageBackend::SquashFS || !e["size"].is_null()) ++files;
         if (e["size"].is_number_unsigned())
           bytes += e["size"].get<uint64_t>();
       }
@@ -542,7 +544,7 @@ J read_command(Input const &in, Config const &) {
     const auto caps = imageCapabilities(qs(image.string()));
     J algorithms = J::array();
     for (auto const &name : caps.checksumAlgorithms) algorithms.push_back(str(name));
-    tree["capabilities"] = {{"integrity_check", caps.integrityCheck}, {"comparison", caps.comparison},
+    tree["capabilities"] = {{"integrity_check", caps.integrityCheck()}, {"comparison", caps.comparison},
                             {"compression_profiles", caps.compressionProfiles}, {"checksum_algorithms", algorithms}};
     return {{"format", tree},
             {"counts",
@@ -563,7 +565,9 @@ J build_command(Input const &in, Config const &cfg) {
       in.has("force") || in.has("overwrite-output") || in.has("yes");
   if (!preview && path_exists(dest) && !overwrite)
     throw Error(2, "output exists; pass --force or --overwrite-output");
-  const auto format = in.get("format", isSquashImage(qs(dest.string())) ? "squashfs" : "dwarfs");
+  const auto outputBackend = imageBackend(qs(dest.string()));
+  if (outputBackend == ImageBackend::Unavailable) throw Error(2, "Unsupported output image format");
+  const auto format = in.get("format", outputBackend == ImageBackend::SquashFS ? "squashfs" : "dwarfs");
   const bool squash = format == "squashfs";
   if (in.has("squash-codec") && (!squash || in.has("compression")))
     throw Error(2, "Use --squash-codec only for SquashFS and without --compression");
@@ -574,7 +578,7 @@ J build_command(Input const &in, Config const &cfg) {
     throw Error(2, "Use a SquashFS profile or manual settings only when creating a SquashFS image");
   if (!squash && format != "dwarfs")
     throw Error(2, "expected --format dwarfs or squashfs");
-  if (isBrowsableImage(qs(dest.string())) && squash != isSquashImage(qs(dest.string())))
+  if (isBrowsableImage(qs(dest.string())) && squash != (outputBackend == ImageBackend::SquashFS))
     throw Error(2, "Image format must match the output extension");
   auto verify = [&](fs::path const &path) {
     if (!squash) return inspect(path);
@@ -815,7 +819,9 @@ J checksum_command(Input const &in, Config const &) {
       tmp.emplace(dest.parent_path());
       output = tmp->path;
     }
-    const bool squash = isSquashImage(qs(image));
+    const auto backend = imageBackend(qs(image));
+    if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
+    const bool squash = backend == ImageBackend::SquashFS;
     if (squash && !imageCapabilities(qs(image)).checksumAlgorithms.contains(qs(algo)))
       throw Error(2, "SquashFS checksum export supports sha256, sha512 and sha512-256");
     auto r = squash ? engine("squash-checksums", {image, algo}, output)

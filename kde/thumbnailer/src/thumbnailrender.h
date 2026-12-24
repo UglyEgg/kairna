@@ -4,4 +4,4 @@
 #pragma once
 #include <QImage>
 
-QImage renderImageThumbnail(int sizePx, bool squash);
+QImage renderImageThumbnail(int sizePx, const QString &iconName);

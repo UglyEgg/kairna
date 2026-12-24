@@ -294,12 +294,12 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
     form->addRow(i18n("Image created:"), v->created);
     form->addRow(i18n("Created by:"), v->createdBy);
     form->addRow(i18n("Format:"), v->formatVersion);
-    if (imageCapabilities(imagePath).integrityCheck) {
+    if (imageCapabilities(imagePath).integrityCheck()) {
         auto *integrity = new kairna_kde::IntegritySummary(page);
         form->addRow(i18n("Integrity:"), integrity);
         integrity->setImage(imagePath);
     }
-    form->setRowVisible(v->createdBy, !isSquashImage(imagePath));
+    form->setRowVisible(v->createdBy, imageCapabilities(imagePath).hasCreator);
     layout->addWidget(detailsBox);
 
     auto *mountBox = new QGroupBox(i18n("Mounted volume"), page);
@@ -367,7 +367,7 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
         details.exec();
     });
 
-    dialog->addPage(page, isSquashImage(imagePath) ? i18n("SquashFS Image") : i18n("DwarFS Image"));
+    dialog->addPage(page, i18n("Filesystem Image"));
 
     // Reading the full DwarFS metadata can take noticeable time for a large
     // image. Populate the page asynchronously and keep mount controls usable

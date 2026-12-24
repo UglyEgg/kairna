@@ -95,7 +95,7 @@ IntegrityCheckDialog::IntegrityCheckDialog(const QString &imagePath, QWidget *pa
     name->setToolTip(image.absoluteFilePath());
     name->setTextInteractionFlags(Qt::TextSelectableByMouse);
     headingLayout->addWidget(name);
-    auto *intro = new QLabel(isSquashImage(imagePath)
+    auto *intro = new QLabel(imageCapabilities(imagePath).integrity == IntegrityMode::ReadThrough
         ? i18n("Check the directory structure and read every file. To confirm the contents match the original, use a trusted checksum list.")
         : i18n("Check this image for errors. Large images may take longer."), heading);
     intro->setTextFormat(Qt::PlainText);
@@ -205,7 +205,7 @@ void IntegrityCheckDialog::launch(const kairna_kde::IntegrityHistory &history)
                     m_resultDetail->show();
                 }
             } else {
-                m_status->succeed(isSquashImage(m_imagePath)
+                m_status->succeed(imageCapabilities(m_imagePath).integrity == IntegrityMode::ReadThrough
                     ? i18n("Structure checked. All files were readable.")
                     : i18n("Integrity check passed."));
             }

@@ -194,7 +194,9 @@ J diagnostics(Input const &in, Config const &) {
   } catch (std::exception const &error) {
     details["mount_error"] = {{"message", error.what()}};
   }
-  if (isSquashImage(qs(image.string()))) {
+  const auto backend = imageBackend(qs(image.string()));
+  if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
+  if (backend == ImageBackend::SquashFS) {
     auto result = engine("squash-status", {image.string()});
     require_success(result);
     details["metadata"] = J::parse(result.out.toStdString());

@@ -211,13 +211,20 @@ public:
 };
 
 // The adapter borrows the DwarFS filesystem for the lifetime of the reader.
+static ImageBackend readerBackend(char const *path) {
+  const auto backend = imageBackend(QString::fromLocal8Bit(path));
+  if (backend == ImageBackend::Unavailable)
+    throw std::invalid_argument("Unsupported image format");
+  return backend;
+}
+
 struct OpenImage {
   std::optional<comparison::Filesystem> filesystem;
   std::unique_ptr<image::IndexedReader> reader;
 
   OpenImage(dwarfs::stream_logger &logger, dwarfs::os_access_generic &os, char const *path,
             dwarfs::reader::filesystem_options const &options) {
-    if (isSquashImage(QString::fromLocal8Bit(path)))
+    if (readerBackend(path) == ImageBackend::SquashFS)
       reader = image::openSquash(path);
     else {
       filesystem.emplace(logger, os, path, options);
@@ -338,9 +345,10 @@ int main(int argc, char **argv) {
       std::cout << squashBuildSummary(argv[2]).dump() << std::endl;
       return 0;
     }
-    if (argc == 3 && isSquashImage(QString::fromLocal8Bit(argv[2])) &&
+    if (argc == 3 &&
         (std::string_view(argv[1]) == "browse-session-v1" ||
-         std::string_view(argv[1]) == "preview-session-v1"))
+         std::string_view(argv[1]) == "preview-session-v1") &&
+        readerBackend(argv[2]) == ImageBackend::SquashFS)
       return image::squashSession(argv[2], std::string_view(argv[1]) == "preview-session-v1");
     if (argc == 3 && std::string_view(argv[1]) == "browse-session-v1")
       return metadataSession(argv[2], nullptr, false);
@@ -417,11 +425,11 @@ int main(int argc, char **argv) {
          command != "extract-selected" && command != "ls" && command != "find"))
       throw std::invalid_argument("invalid reader protocol arguments");
     if ((command == "extract" || command == "extract-selected") &&
-        isSquashImage(QString::fromLocal8Bit(argv[2]))) {
+        readerBackend(argv[2]) == ImageBackend::SquashFS) {
       image::extractSquash(argv[2], argv[3], std::span(argv + 4, argc - 4));
       return 0;
     }
-    if (isSquashImage(QString::fromLocal8Bit(argv[2]))) {
+    if (readerBackend(argv[2]) == ImageBackend::SquashFS) {
       image::squashCommand(argv, argc);
       return 0;
     }

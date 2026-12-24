@@ -898,10 +898,10 @@ void DwarfsManagerWindow::showImageContextMenu(const QPoint &position)
 void DwarfsManagerWindow::selectionChanged()
 {
     const QString path = currentImage();
-    const bool squash = isSquashImage(path);
+    const auto &format = imageCapabilities(path);
     m_integrity->setImage(path);
     m_imageIcon->setPixmap(QIcon::fromTheme(documentIcon(path)).pixmap(m_imageIcon->size()));
-    m_overviewForm->setRowVisible(m_createdBy, !squash);
+    m_overviewForm->setRowVisible(m_createdBy, format.hasCreator);
     if (m_readIntentPath != path) {
         m_statusRetry->cancel();
         m_usageRetry->cancel();
@@ -1199,7 +1199,7 @@ void DwarfsManagerWindow::updateActions()
     m_extractSelectedAction->setEnabled(idle && ready && m_imageViews->currentIndex() == 1
         && m_fileBrowser->imagePath() == image && m_fileBrowser->isReady() && !m_fileBrowser->selectedPaths().isEmpty());
     m_compareAction->setEnabled(idle && ready && imageCapabilities(image).comparison);
-    m_verifyAction->setEnabled(idle && source && imageCapabilities(image).integrityCheck);
+    m_verifyAction->setEnabled(idle && source && imageCapabilities(image).integrityCheck());
     m_checksumAction->setEnabled(!m_usesFilePortal && idle && source);
     m_locateAction->setEnabled(idle && !m_historyBusy && haveImage && !source && !mounted);
     m_showSourceAction->setEnabled(!m_standalone && idle && haveImage && info.isFile());
