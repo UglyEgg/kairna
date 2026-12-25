@@ -8,7 +8,7 @@
 // Extensions select a backend, never validate image contents. The reader
 // validates the file. Keep unregistered suffixes distinct from known formats.
 enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs };
-enum class ImageBackend { Unavailable, DwarFS, SquashFS };
+enum class ImageBackend { Unavailable, DwarFS, SquashFS, Erofs };
 enum class IntegrityMode { None, Embedded, ReadThrough };
 enum class OpenBehavior { Browse, Mount };
 
@@ -26,8 +26,7 @@ struct ImageCapabilities {
     QStringList checksumAlgorithms;
 
     // Utility sessions can be enabled independently of the full desktop backend.
-    bool canExtract() const { return format == ImageFormat::Erofs || backend != ImageBackend::Unavailable; }
-    bool utilityOnly() const { return format == ImageFormat::Erofs; }
+    bool canExtract() const { return available(); }
     bool available() const { return backend != ImageBackend::Unavailable; }
     bool integrityCheck() const { return integrity != IntegrityMode::None; }
 };
@@ -43,9 +42,7 @@ inline const ImageCapabilities &imageCapabilities(const QString &path)
          {QStringLiteral(".sqsh"), QStringLiteral(".squashfs"), QStringLiteral(".sqfs"), QStringLiteral(".sfs")},
          QStringLiteral("application-vnd.squashfs"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
          true, true, true, false, hashes},
-        // Reserve this suffix so an unavailable backend cannot create a
-        // mislabeled DwarFS image or become a desktop association.
-        {ImageFormat::Erofs, ImageBackend::Unavailable, {QStringLiteral(".erofs")},
+        {ImageFormat::Erofs, ImageBackend::Erofs, {QStringLiteral(".erofs")},
          QStringLiteral("drive-harddisk"), OpenBehavior::Browse, IntegrityMode::None,
          false, false, true, false, {}}
     };
@@ -74,7 +71,7 @@ inline bool isBrowsableImage(const QString &path)
 inline bool isUtilityImage(const QString &path)
 {
     const auto &caps = imageCapabilities(path);
-    return caps.available() || caps.utilityOnly();
+    return caps.available();
 }
 
 inline QString documentIcon(const QString &path)

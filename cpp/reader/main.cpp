@@ -388,6 +388,8 @@ int main(int argc, char **argv) {
         return main_adapter(dwarfsck_main).safe(argc - 1, argv + 1);
       if (op == "dwarfsextract")
         return main_adapter(dwarfsextract_main).safe(argc - 1, argv + 1);
+      if (op == "mount-erofs" && argc == 4)
+        return image::mountErofs(argv[2], argv[3]);
       if (op == "mount-squashfs" && argc == 4)
         return image::mountSquash(argv[2], argv[3]);
       if (op == "dwarfs")
@@ -440,9 +442,11 @@ int main(int argc, char **argv) {
         (command != "inspect" && command != "cat" && command != "extract" &&
          command != "extract-selected" && command != "ls" && command != "find"))
       throw std::invalid_argument("invalid reader protocol arguments");
-    if ((command == "extract" || command == "extract-selected") &&
-        imageCapabilities(QString::fromLocal8Bit(argv[2])).format == ImageFormat::Erofs) {
-      image::extractErofs(argv[2], argv[3], std::span(argv + 4, argc - 4));
+    if (imageCapabilities(QString::fromLocal8Bit(argv[2])).format == ImageFormat::Erofs) {
+      if (command == "extract" || command == "extract-selected")
+        image::extractErofs(argv[2], argv[3], std::span(argv + 4, argc - 4));
+      else
+        image::erofsCommand(argv, argc);
       return 0;
     }
     if ((command == "extract" || command == "extract-selected") &&

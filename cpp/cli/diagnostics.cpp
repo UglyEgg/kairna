@@ -165,14 +165,6 @@ J diagnostics(Input const &in, Config const &) {
                  {"mount_root", mount_root.string()}, {"mountpoint", nullptr},
                  {"lock_dir", lockdir},
                  {"lock_path", (fs::path(lockdir) / (digest + ".lock")).string()}}}};
-  if (imageCapabilities(qs(image.string())).format == ImageFormat::Erofs) {
-    auto result = engine(in.has("header-only") ? "erofs-header" : "erofs-status", {image.string()});
-    require_success(result);
-    details["metadata"] = J::parse(result.out.toStdString());
-    details["mounted"] = false;
-    details["mount_state_known"] = false;
-    return details;
-  }
   // Image inspection works offline. Mount knowledge belongs to the session
   // authority; an unavailable snapshot is different from a known empty one.
   details["mount_state_known"] = false;
@@ -204,6 +196,12 @@ J diagnostics(Input const &in, Config const &) {
     }
   } catch (std::exception const &error) {
     details["mount_error"] = {{"message", error.what()}};
+  }
+  if (imageCapabilities(qs(image.string())).format == ImageFormat::Erofs) {
+    auto result = engine(in.has("header-only") ? "erofs-header" : "erofs-status", {image.string()});
+    require_success(result);
+    details["metadata"] = J::parse(result.out.toStdString());
+    return details;
   }
   const auto backend = imageBackend(qs(image.string()));
   if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");

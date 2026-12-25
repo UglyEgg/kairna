@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Open with Kairna
-Comment=Browse or mount a DwarFS or SquashFS image
+Comment=Browse or mount a DwarFS, SquashFS or EROFS image
 Exec=kairna-open %f
 Icon=kairna
 Terminal=false
 NoDisplay=true
-MimeType=application/x-dwarfs;application/x-dwarfs-image;application/vnd.squashfs;
+MimeType=application/x-dwarfs;application/x-dwarfs-image;application/vnd.squashfs;application/x-erofs;
 Categories=Qt;KDE;Utility;Archiving;
 StartupNotify=true

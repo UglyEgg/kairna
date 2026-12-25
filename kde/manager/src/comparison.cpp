@@ -422,7 +422,7 @@ private:
 
 void DwarfsManagerWindow::compareImages(const QString &left, const QString &right)
 {
-    if (!isBrowsableImage(left) || !isBrowsableImage(right)) {
+    if (!imageCapabilities(left).comparison || !imageCapabilities(right).comparison) {
         showInlineError(i18n("Choose two DwarFS or SquashFS images."));
         return;
     }

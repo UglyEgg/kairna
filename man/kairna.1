@@ -1,6 +1,6 @@
 .TH KAIRNA 1 "2026-12-23" "kairna 1.5.0" "User Commands"
 .SH NAME
-kairna \- JSON backend and KDE integration for DwarFS and SquashFS images
+kairna \- JSON backend and KDE integration for DwarFS, SquashFS and EROFS images
 .SH SYNOPSIS
 .B kairna
 .RI [ --config " FILE"]
@@ -8,7 +8,8 @@ kairna \- JSON backend and KDE integration for DwarFS and SquashFS images
 .I COMMAND
 .RI [ ARGUMENTS ]
 .SH DESCRIPTION
-Build, inspect, browse, mount and extract read-only DwarFS and SquashFS images.
+Inspect, browse, mount and extract DwarFS, SquashFS and self-contained EROFS images.
+Creation supports DwarFS and SquashFS.
 Commands emit one JSON envelope on standard output. Help and version output
 are plain text. Diagnostics and build progress go to standard error.
 Mount control uses the tray's session D-Bus service; other operations work

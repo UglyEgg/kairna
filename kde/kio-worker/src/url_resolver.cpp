@@ -66,7 +66,7 @@ ResolvedUrl resolve(const QUrl &url)
     }
 
     if (imageIndex < 0) {
-        out.error = QStringLiteral("expected a .dwarfs, .squashfs, .sqfs, .sqsh or .sfs image in the path");
+        out.error = QStringLiteral("expected a .dwarfs, .squashfs, .sqfs, .sqsh, .sfs or .erofs image in the path");
         return out;
     }
 

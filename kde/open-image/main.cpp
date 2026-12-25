@@ -126,7 +126,7 @@ private:
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     if (app.arguments().size() != 2 || !isBrowsableImage(app.arguments().at(1))) {
-        QMessageBox::critical(nullptr, QObject::tr("Open filesystem image"), QObject::tr("Select one local DwarFS or SquashFS image to open."));
+        QMessageBox::critical(nullptr, QObject::tr("Open filesystem image"), QObject::tr("Select one local DwarFS, SquashFS or EROFS image to open."));
         return 2;
     }
     const auto image = QFileInfo(app.arguments().at(1)).absoluteFilePath();

@@ -328,10 +328,7 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
     layout->addLayout(buttonRow);
     layout->addStretch(1);
 
-    if (imageCapabilities(imagePath).utilityOnly()) {
-        mountBox->hide();
-        v->primaryButton->hide();
-    } else {
+    {
         // Initial status
         auto *mounts = MountsCache::instance();
         mounts->ensureStarted();
@@ -385,7 +382,7 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
 
         // The tray remains the authority for live mount state. Overlay its
         // lightweight answer without discarding the backend's image metadata.
-        if (!imageCapabilities(imagePath).utilityOnly()) {
+        {
             const StatusDetails mountDetails = cachedMountStatus(imagePath);
             combined.details.insert(QStringLiteral("mounted"), mountDetails.mounted);
             combined.details.insert(QStringLiteral("mountpoint"),

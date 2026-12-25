@@ -9,7 +9,7 @@ extern "C" {
 // One read-only filesystem per engine process. No upstream structs cross this ABI.
 struct kairna_erofs;
 struct kairna_erofs_entry {
-    uint64_t nid, mtime;
+    uint64_t nid, mtime, size;
     uint32_t nsec, mode, links, length;
     char target[4096];
 };

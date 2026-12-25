@@ -11,7 +11,7 @@
 </p>
 
 Kairna is a filesystem image manager for KDE Plasma, based on DwarFSctl
-1.5.0. Browse DwarFS and SquashFS images, preview photos and text,
+1.5.0. Browse DwarFS, SquashFS and EROFS images, preview photos and text,
 or extract a selection without mounting.
 The native installation can also mount images read-only.
 
@@ -20,7 +20,8 @@ onto the window. Use **Find in Image** to search by name and **Preview**
 to view supported photos and text. Overview and Dolphin’s Properties dialog show image details. Size Map
 shows logical file sizes, counting each hard-linked name separately and
 excluding symlink targets. Use **Extract All** or select items in **Files** and
-choose **Extract Selected**. EROFS mounting and creation are unavailable.
+choose **Extract Selected**. With the native installation, you can also
+mount the image or browse it directly in Dolphin. Kairna cannot create EROFS images.
 Images that need separate data devices are unsupported.
 
 To create a SquashFS image, right-click a folder in Dolphin and choose
@@ -69,7 +70,7 @@ Choose **Extract All** or select files and folders and choose **Extract
 Selected**. Kairna creates a new folder inside the destination you choose
 and keeps the original paths. It leaves existing folders untouched.
 
-SquashFS extraction is for personal copies. Files are private to you and
+SquashFS and EROFS extraction is for personal copies. Files are private to you and
 retain the owner executable bit. Empty directories and simple relative
 symbolic links are preserved. Absolute links, links containing `..` and
 special files stop the extraction without publishing a partial folder.
@@ -84,7 +85,7 @@ file can still contain changed bytes. Use a trusted checksum list to
 check an extracted copy against the original.
 
 In **Checksums**, export a SHA-256 or SHA-512 list for regular files in
-either format. SHA-512/256 is also available for export only. To check your extracted copy, select the list and the folder
+DwarFS or SquashFS. SHA-512/256 is also available for export only. To check your extracted copy, select the list and the folder
 containing the extracted files. This checks file contents only.
 
 With the native installation, choose **Mount** in Kairna or right-click
@@ -92,11 +93,11 @@ the image in Dolphin and choose **Kairna → Mount and Open**. The volume
 appears in Places. To eject it, choose **Unmount** in Kairna or the
 image’s Dolphin menu. You can also choose **Extract** directly in Dolphin.
 
-SquashFS mounts are read-only. Programs cannot run directly from the
+SquashFS and EROFS mounts are read-only. Programs cannot run directly from the
 volume. Absolute symbolic links and links containing `..` cannot be
 followed. Device files and other special files cannot be opened.
 
-In Dolphin, right-click either format and choose **Browse Without Mounting**
+In Dolphin, right-click an image and choose **Browse Without Mounting**
 to open it as a read-only folder. **Properties** shows the image format,
 contents, storage savings and mount state. The Plasma tray gives you quick
 access to mounted images and shared settings.
@@ -167,9 +168,9 @@ share installation paths with DwarFSctl.
 In Dolphin:
 
 - Right-click a folder and choose **Build image → DwarFS** or **SquashFS**.
-- By default, opening a DwarFS image mounts it and opens Dolphin. A SquashFS
-  image opens in Kairna without mounting. In **Settings → General → When
-  opening an image**, choose a single behavior for both formats. This
+- By default, opening a DwarFS image mounts it and opens Dolphin. SquashFS and
+  EROFS images open in Kairna without mounting. In **Settings → General → When
+  opening an image**, choose a single behavior for all three formats. This
   applies when **Open with Kairna** handles the file. Your explicit desktop
   file associations take precedence.
 - Browse an image without mounting it through its `kairna:` location.

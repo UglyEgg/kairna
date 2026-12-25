@@ -105,7 +105,7 @@ int kairna_erofs_stat(struct kairna_erofs *fs, const char *path, struct kairna_e
     int rc = erofs_ilookup(path, &inode);
     if (rc) return rc;
     *entry = (struct kairna_erofs_entry){
-        .nid = inode.nid, .mtime = inode.i_mtime, .nsec = inode.i_mtime_nsec,
+        .nid = inode.nid, .size = inode.i_size, .mtime = inode.i_mtime, .nsec = inode.i_mtime_nsec,
         .mode = inode.i_mode, .links = inode.i_nlink
     };
     if (!S_ISLNK(inode.i_mode)) return 0;

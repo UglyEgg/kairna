@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
+#define FUSE_USE_VERSION 31
+#include "readonlymount.h"
+#include <cstring>
+#include <charconv>
 #include "erofsreader.h"
 #include "extraction.h"
 #include "erofsbridge.h"
@@ -133,6 +137,75 @@ public:
   explicit ErofsReader(char const *path) : fs(kairna_erofs_open(path), kairna_erofs_close) {
     if (!fs) throw std::runtime_error("Expected a readable, self-contained EROFS image");
   }
+  int attributes(char const *path, struct stat *st) const {
+    validate(path);
+    kairna_erofs_entry e{};
+    if (int rc = kairna_erofs_stat(fs.get(), path, &e)) return rc;
+    *st = {};
+    st->st_uid = ::getuid();
+    st->st_gid = ::getgid();
+    st->st_ino = e.nid;
+    st->st_nlink = e.links;
+    st->st_mtim = st->st_ctim = st->st_atim = {time_t(e.mtime), long(e.nsec)};
+    if (S_ISDIR(e.mode)) st->st_mode = S_IFDIR | 0555;
+    else if (S_ISREG(e.mode)) {
+      if (e.size > INT64_MAX) return -EOVERFLOW;
+      st->st_mode = S_IFREG | 0444;
+      st->st_size = e.size;
+      st->st_blocks = (e.size + 511) / 512;
+    } else if (S_ISLNK(e.mode)) {
+      st->st_mode = S_IFLNK | 0777;
+      st->st_size = e.length;
+    } else st->st_mode = S_IFREG;
+    return 0;
+  }
+
+  int linkTarget(char const *path, char *buf, size_t size) const {
+    validate(path);
+    kairna_erofs_entry e{};
+    if (int rc = kairna_erofs_stat(fs.get(), path, &e)) return rc;
+    if (!S_ISLNK(e.mode)) return -EINVAL;
+    const std::string target(e.target, e.length);
+    if (!extraction::localLink(target)) return -EACCES;
+    if (target.size() >= size) return -ENAMETOOLONG;
+    std::memcpy(buf, target.c_str(), target.size() + 1);
+    return 0;
+  }
+
+  int directory(char const *path, std::vector<std::string> &names) const {
+    validate(path);
+    names = {".", ".."};
+    size_t budget = 32U << 20;
+    forEachChild(path, [&](const std::string &child) {
+      auto name = child.substr(child.rfind('/') + 1);
+      if (name.size() + sizeof(name) > budget) throw std::length_error("Directory too large");
+      budget -= name.size() + sizeof(name);
+      names.push_back(std::move(name));
+    });
+    return 0;
+  }
+
+  int statistics(struct statvfs *st) const {
+    const auto info = kairna_erofs_metadata(fs.get());
+    *st = {};
+    st->f_bsize = st->f_frsize = info.block_size;
+    st->f_blocks = info.blocks;
+    st->f_files = info.inodes;
+    st->f_namemax = 255;
+    st->f_flag = ST_RDONLY | ST_NOSUID;
+    return 0;
+  }
+
+  Json entry(const std::string &path) const {
+    validate(path);
+    kairna_erofs_entry e{};
+    if (kairna_erofs_stat(fs.get(), path.c_str(), &e))
+      throw std::invalid_argument("Image entry not found");
+    return {{"path", path}, {"name", path.substr(path.rfind('/') + 1)},
+            {"mode", e.mode}, {"is_dir", !!S_ISDIR(e.mode)},
+            {"size", S_ISREG(e.mode) ? Json(e.size) : Json(nullptr)}};
+  }
+
   void extract(char const *destination, std::span<char *> paths) const {
     extraction::extract(*this, destination, paths,
       [&](const std::string &path) -> std::optional<extraction::Entry> {
@@ -147,28 +220,32 @@ public:
         return result;
       },
       [&](const std::string &path, auto &enqueue) {
-        // No exceptions may cross the libEROFS callback boundary.
-        struct Context {
-          const std::string &parent;
-          decltype(enqueue) push;
-          std::exception_ptr error;
-        } context{path, enqueue, {}};
-        const int rc = kairna_erofs_list(fs.get(), path.c_str(),
-          [](void *opaque, const char *raw, size_t length, uint32_t, uint64_t) noexcept {
-            auto &ctx = *static_cast<Context *>(opaque);
-            try {
-              std::string name(raw, length);
-              validateName(name);
-              ctx.push(ctx.parent == "/" ? "/" + name : ctx.parent + "/" + name);
-              return 0;
-            } catch (...) {
-              ctx.error = std::current_exception();
-              return 1;
-            }
-          }, &context);
-        if (context.error) std::rethrow_exception(context.error);
-        if (rc) throw std::runtime_error("Cannot enumerate EROFS directory: " + path);
+        forEachChild(path, enqueue);
       });
+  }
+
+  template<class F> void forEachChild(const std::string &path, F &&enqueue) const {
+    // No exceptions may cross the libEROFS callback boundary.
+    struct Context {
+      const std::string &parent;
+      F &push;
+      std::exception_ptr error;
+    } context{path, enqueue, {}};
+    const int rc = kairna_erofs_list(fs.get(), path.c_str(),
+      [](void *opaque, const char *raw, size_t length, uint32_t, uint64_t) noexcept {
+        auto &ctx = *static_cast<Context *>(opaque);
+        try {
+          std::string name(raw, length);
+          validateName(name);
+          ctx.push(ctx.parent == "/" ? "/" + name : ctx.parent + "/" + name);
+          return 0;
+        } catch (...) {
+          ctx.error = std::current_exception();
+          return 1;
+        }
+      }, &context);
+    if (context.error) std::rethrow_exception(context.error);
+    if (rc) throw std::runtime_error("Cannot enumerate EROFS directory: " + path);
   }
 
   // Keep a bounded summary per active directory. No file data is read.
@@ -283,6 +360,56 @@ void erofsStatus(char const *path, ErofsReport report) {
   }
   if (original != identity(path)) throw std::runtime_error("EROFS image changed");
   std::cout << result.dump() << std::endl;
+}
+
+int mountErofs(char const *path, char const *mountpoint) {
+  return mounting::mount<ErofsReader>(path, mountpoint, "erofs");
+}
+
+void erofsCommand(char **argv, int argc) {
+  const auto original = identity(argv[2]);
+  ErofsReader reader(argv[2]);
+  const std::string_view op(argv[1]);
+  if (op == "cat") {
+    std::string path(argv[3]);
+    uint64_t limit = UINT64_MAX;
+    if (argc == 5) {
+      const auto end = argv[4] + std::strlen(argv[4]);
+      auto [ptr, ec] = std::from_chars(argv[4], end, limit);
+      if (ptr != end || ec != std::errc{} || !limit) throw std::invalid_argument("Invalid byte limit");
+    }
+    auto member = reader.open(path.starts_with('/') ? path : "/" + path, limit);
+    if (!member) throw std::invalid_argument("Missing, non-regular or oversized EROFS member");
+    std::array<char, 128 * 1024> buffer;
+    for (uint64_t pos = 0; pos < member->size();) {
+      auto n = member->read(pos, buffer);
+      if (!n || !std::cout.write(buffer.data(), n)) throw std::runtime_error("Cannot copy EROFS member");
+      pos += n;
+    }
+  } else if (op == "ls") {
+    std::string path(argv[3]);
+    if (!path.starts_with('/')) path.insert(0, "/");
+    while (path.size() > 1 && path.back() == '/') path.pop_back();
+    const std::string_view mode(argv[4]);
+    if (mode != "entry" && mode != "children" && mode != "subtree")
+      throw std::invalid_argument("Invalid listing mode");
+    Json rows = Json::array();
+    size_t budget = 64U << 20;
+    auto visit = [&](auto &self, Json &row, unsigned depth) -> void {
+      if (depth > 128) throw std::length_error("EROFS directory too deep");
+      const auto cost = row.dump().size() + 1;
+      if (cost > budget) throw std::length_error("EROFS listing too large");
+      budget -= cost;
+      if (depth || mode != "children") rows.push_back(row);
+      if (!row.at("is_dir").get<bool>() || mode == "entry" || (depth && mode == "children")) return;
+      auto page = reader.children(row.at("path").get<std::string>(), budget);
+      for (auto &child : page.at("entries")) self(self, child, depth + 1);
+    };
+    auto root = reader.entry(path);
+    visit(visit, root, 0);
+    std::cout << Json{{"entries", std::move(rows)}}.dump() << '\n';
+  } else throw std::invalid_argument("Unsupported EROFS operation");
+  if (original != identity(argv[2])) throw std::runtime_error("EROFS image changed");
 }
 
 void extractErofs(char const *path, char const *destination, std::span<char *> paths) {

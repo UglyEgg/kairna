@@ -702,7 +702,9 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
         }
     }
 
-    const QStringList args = backend == ImageBackend::SquashFS
+    const QStringList args = backend == ImageBackend::Erofs
+        ? QStringList{QStringLiteral("mount-erofs"), ident.canonicalImage, ident.mountpoint}
+        : backend == ImageBackend::SquashFS
         ? QStringList{QStringLiteral("mount-squashfs"), ident.canonicalImage, ident.mountpoint}
         : QStringList{QStringLiteral("dwarfs"), ident.canonicalImage, ident.mountpoint,
                       QStringLiteral("-o"), QStringLiteral("ro"), QStringLiteral("-o"), QStringLiteral("readonly")};

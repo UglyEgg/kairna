@@ -9,7 +9,8 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 - Inspect EROFS image properties in Dolphin and Kairna and explore folder sizes in Size Map.
 - Extract a complete EROFS image or selected files and folders without mounting.
 - Manage profiles for DwarFS and SquashFS in Settings → Image Creation.
-- Browse DwarFS and SquashFS through `kairna:` in Dolphin. Existing `dwarfs:`
+- Mount EROFS images read-only, open them from Dolphin and see them in Places.
+- Browse DwarFS, SquashFS and EROFS through `kairna:` in Dolphin. Existing `dwarfs:`
   bookmarks remain supported.
 - Retire the inherited KDE Linux companion. KDE neon continues to use the
   native Debian package.

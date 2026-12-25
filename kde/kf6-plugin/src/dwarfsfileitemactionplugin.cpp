@@ -625,7 +625,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     menu->addAction(extractAction);
     menu->addSeparator();
     if (imageCapabilities(imagePath).integrityCheck()) menu->addAction(checkAction);
-    menu->addAction(checksumAction);
+    if (!imageCapabilities(imagePath).checksumAlgorithms.isEmpty()) menu->addAction(checksumAction);
 
     // SquashFS operations use the reader directly, without the DwarFS tool schema.
     if (imageBackend(imagePath) == ImageBackend::DwarFS) prepareMenu(menu);
