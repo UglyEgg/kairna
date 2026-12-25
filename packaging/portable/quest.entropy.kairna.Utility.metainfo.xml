@@ -4,12 +4,12 @@
 <component type="desktop-application">
   <id>quest.entropy.kairna.Utility</id>
   <name>Kairna</name>
-  <summary>Create, browse and extract DwarFS and SquashFS images</summary>
+  <summary>Create, browse and extract DwarFS, SquashFS and EROFS images</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <developer id="quest.entropy"><name>Richard Majewski</name></developer>
   <description>
-    <p>Open a DwarFS or SquashFS image, browse or search its contents,
+    <p>Open a DwarFS, SquashFS or EROFS image, browse or search its contents,
        check its integrity and extract individual files or the entire image.
        Preview photos and text without mounting, or build new images from folders.</p>
     <p>The standalone edition operates on images directly. The native Kairna

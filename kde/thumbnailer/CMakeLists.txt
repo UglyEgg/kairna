@@ -34,8 +34,11 @@ foreach(target kairna-thumbnailer dwarfsthumbnail)
     target_link_libraries(${target} PRIVATE Qt6::Svg)
     qt_add_resources(${target} "kairna_documents"
         PREFIX "/kairna/mime" BASE "${icon_dir}"
-        FILES "${icon_dir}/application-vnd.squashfs.svg"
+        FILES "${icon_dir}/application-x-erofs.svg"
+              "${icon_dir}/application-vnd.squashfs.svg"
+              "${icon_dir}/application-x-erofs-16.svg"
               "${icon_dir}/application-vnd.squashfs-16.svg"
+              "${icon_dir}/application-x-erofs-22.svg"
               "${icon_dir}/application-vnd.squashfs-22.svg"
               "${icon_dir}/application-x-dwarfs.svg"
               "${icon_dir}/application-x-dwarfs-16.svg"

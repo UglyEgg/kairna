@@ -102,7 +102,7 @@ static J inspectSource(fs::path const &root, CompressionSample *sample = nullptr
   return p;
 }
 
-J squashRecommendation(fs::path const &root) {
+J compressionRecommendation(fs::path const &root) {
   auto p = inspectSource(root);
   const auto bytes = number(p, "sampled_bytes");
   const bool partial = p.at("truncated").get<bool>() || number(p, "unreadable");

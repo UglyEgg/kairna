@@ -576,7 +576,8 @@ J build_command(Input const &in, Config const &cfg) {
       const auto level = in.get("erofs-level", std::to_string(ErofsSettings::defaultLevel(method)));
       settings = parseErofsProfile(method + ":" + qs(level) + ":" + qs(in.get("erofs-cluster-kib", "4")));
     } else {
-      const auto key = in.get("erofs-profile", cfg.value.at("erofs").value("default_profile", "fast"));
+      auto key = in.get("erofs-profile", cfg.value.at("erofs").value("default_profile", "fast"));
+      if (key == "auto") key = compressionRecommendation(resolved_path(source)).at("profile").get<std::string>();
       settings = erofsPreset(qs(key));
       if (key.starts_with("saved:"))
         settings = parseErofsProfile(qs(cfg.value.value("erofs_profiles", J::object()).value(key.substr(6), "")));
@@ -596,7 +597,7 @@ J build_command(Input const &in, Config const &cfg) {
       throw Error(2, "save the SquashFS image outside its source folder");
     auto profile = in.get("squash-profile", manual || in.has("compression")
         ? std::string("balanced") : cfg.value.at("squashfs").value("default_profile", "balanced"));
-    if (profile == "auto") profile = squashRecommendation(root).at("profile").get<std::string>();
+    if (profile == "auto") profile = compressionRecommendation(root).at("profile").get<std::string>();
     auto settings = squashPreset(qs(profile));
     if (profile.starts_with("saved:"))
       settings = parseSquashProfile(qs(cfg.value.value("squash_profiles", J::object()).value(profile.substr(6), "")));

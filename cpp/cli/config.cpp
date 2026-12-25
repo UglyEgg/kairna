@@ -131,7 +131,7 @@ J config_set_command(Input const &in) {
         throw Error(2, "ui.image_open must be default, utility or mount");
       if (type->second == "mode" && text != "recommend" && text != "profile")
         throw Error(2, "creation.default_mode must be recommend or profile");
-      if (type->second == "erofs" && !erofsPreset(qs(text)).valid() &&
+      if (type->second == "erofs" && text != "auto" && !erofsPreset(qs(text)).valid() &&
           !(text.starts_with("saved:") && table["erofs_profiles"][text.substr(6)].is_string()))
         throw Error(2, "Unknown EROFS profile");
       if (type->second == "squash" && text != "auto" && !squashPreset(qs(text)).valid() &&

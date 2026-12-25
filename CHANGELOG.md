@@ -4,6 +4,7 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 ## Unreleased
 
+- Choose Automatic compression for EROFS and recognize EROFS images by their amber document icon in Dolphin.
 - Verify EROFS images, export file checksums and compare contents across
   EROFS, SquashFS and DwarFS.
 - Create self-contained EROFS images in Kairna and Dolphin. Choose how to

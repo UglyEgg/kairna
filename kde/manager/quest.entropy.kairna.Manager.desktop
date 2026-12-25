@@ -2,7 +2,7 @@
 Type=Application
 Name=Kairna
 GenericName=Filesystem Image Manager
-Comment=Create and manage DwarFS and SquashFS images
+Comment=Create and manage DwarFS, SquashFS and EROFS images
 Exec=kairna-manager %F
 Icon=kairna
 Terminal=false

@@ -272,6 +272,8 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     });
 
     addDivider();
+    QString automatic;
+    QString automaticReason;
     auto *erofsPanel = new QWidget(&dialog);
     auto *erofsForm = new QFormLayout(erofsPanel);
     erofsForm->setContentsMargins(0, 0, 0, 0);
@@ -280,6 +282,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     erofsProfile->addItem(i18n("Faster access (LZ4)"), QStringLiteral("fast"));
     erofsProfile->addItem(i18n("Balanced (Zstandard)"), QStringLiteral("balanced"));
     erofsProfile->addItem(i18n("Smaller image (Zstandard)"), QStringLiteral("small"));
+    erofsProfile->addItem(i18n("Automatic"), QStringLiteral("auto"));
     erofsProfile->addItem(i18n("Custom…"), QStringLiteral("custom"));
     erofsForm->addRow(i18n("Compression:"), erofsProfile);
     auto *erofsCodec = new QComboBox(erofsPanel);
@@ -315,7 +318,9 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         erofsForm->setRowVisible(erofsLevel, custom && max);
         erofsForm->setRowVisible(cluster, custom && method != QLatin1String("none"));
         if (method == QLatin1String("none")) cluster->setCurrentIndex(0);
-        erofsHint->setText(custom ? i18n("Larger clusters can improve compression but make small reads more expensive.")
+        erofsHint->setText(key == QLatin1String("auto")
+            ? (automatic.isEmpty() ? i18n("Checking file types…") : automaticReason)
+            : custom ? i18n("Larger clusters can improve compression but make small reads more expensive.")
                                  : i18n("Save the image outside the source folder."));
         erofsHint->setVisible(!custom || method != QLatin1String("none"));
         QTimer::singleShot(0, &dialog, [&dialog] { dialog.adjustSize(); });
@@ -381,8 +386,6 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     description->setTextFormat(Qt::PlainText);
     bool profilesLoaded = false;
     bool profileBusy = false;
-    QString automatic;
-    QString automaticReason;
     auto selectedSettings = [=] {
         return SquashSettings{codec->currentData().toString(), level->currentData().toInt(), block->currentData().toInt()};
     };
@@ -607,7 +610,8 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
                 && !name.contains(QLatin1Char('/'))));
     };
     updateCreate = [&] {
-        const bool available = erofs() ? profilesLoaded : (squash() ? profilesLoaded && !profileBusy &&
+        const bool available = erofs() ? profilesLoaded &&
+            (erofsProfile->currentData() != QStringLiteral("auto") || !automatic.isEmpty()) : (squash() ? profilesLoaded && !profileBusy &&
             (preset->currentData() != QStringLiteral("auto") || !automatic.isEmpty()) : ready && !loading);
         createButton->setEnabled(available && validOutput());
     };
@@ -685,10 +689,12 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         });
     };
     bool recommending = false;
-    auto recommendSquash = [&] {
-        if (!squash() || preset->currentData() != QStringLiteral("auto") || recommending || !automatic.isEmpty()) return;
+    auto recommendProfile = [&] {
+        updateCreate();
+        if (recommending || !automatic.isEmpty() || (!squash() && !erofs())) return;
+        if ((erofs() ? erofsProfile : preset)->currentData() != QStringLiteral("auto")) return;
         recommending = true;
-        BackendQuery::json(&dialog, {QStringLiteral("squashfs"), QStringLiteral("recommend"), sourceDir},
+        BackendQuery::json(&dialog, {erofs() ? QStringLiteral("erofs") : QStringLiteral("squashfs"), QStringLiteral("recommend"), sourceDir},
                            [&](const BackendReply &reply) {
             const auto data = reply.envelope.details;
             const bool fast = reply.ok && data.value(QStringLiteral("profile")).toString() == QLatin1String("fast");
@@ -697,9 +703,12 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
                 : !reply.ok || data.value(QStringLiteral("partial")).toBool() ? i18n("Balanced · Folder scan incomplete.")
                 : i18n("Balanced · A good starting point for general files.");
             if (preset->currentData() == QStringLiteral("auto")) showProfile();
+            if (erofsProfile->currentData() == QStringLiteral("auto")) showErofs();
+            updateCreate();
         });
     };
-    QObject::connect(preset, &QComboBox::currentIndexChanged, &dialog, recommendSquash);
+    QObject::connect(preset, &QComboBox::currentIndexChanged, &dialog, recommendProfile);
+    QObject::connect(erofsProfile, &QComboBox::currentIndexChanged, &dialog, recommendProfile);
     QObject::connect(outputEdit, &QLineEdit::textChanged, &dialog, [&](const QString &) { updateCreate(); });
     auto fail = [&](const QString &message) {
         loading = false;
@@ -728,7 +737,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         if (erofs()) {
             result.format = QStringLiteral("erofs");
             const auto key = erofsProfile->currentData().toString();
-            auto settings = erofsPreset(key);
+            auto settings = erofsPreset(key == QLatin1String("auto") ? automatic : key);
             if (key == QLatin1String("custom"))
                 settings = {erofsCodec->currentData().toString(), erofsLevel->currentData().toInt(), cluster->currentData().toInt()};
             else if (key.startsWith(QLatin1String("saved:")))
@@ -863,7 +872,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         sampleButton->setEnabled(squash() || ready);
         sampleButton->setToolTip(squash() ? i18n("Compare Balanced and Faster access on up to 8 MiB without changing your settings.")
                                           : i18n("Compare two compression speeds on up to 8 MiB without changing your settings."));
-        if (squash() || erofs()) loadProfiles();
+        if (squash() || erofs()) { loadProfiles(); recommendProfile(); }
         codecPanel->setVisible(squash());
         squashStatus->setVisible(squash());
         retryButton->hide();

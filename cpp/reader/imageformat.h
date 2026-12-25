@@ -43,8 +43,8 @@ inline const ImageCapabilities &imageCapabilities(const QString &path)
          QStringLiteral("application-vnd.squashfs"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
          true, true, true, false, hashes},
         {ImageFormat::Erofs, ImageBackend::Erofs, {QStringLiteral(".erofs")},
-         QStringLiteral("drive-harddisk"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
-         true, false, true, false, hashes}
+         QStringLiteral("application-x-erofs"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
+         true, true, true, false, hashes}
     };
     for (const auto &format : formats)
         for (const auto &suffix : format.extensions)

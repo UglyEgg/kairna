@@ -37,7 +37,7 @@ Show version and affiliation notice.
 .RB [ --dry-run ]
 .RB [ --preview ]
 .RI [ --format " dwarfs|squashfs|erofs"]
-.RI [ --erofs-profile " fast|balanced|small|saved:NAME"]
+.RI [ --erofs-profile " fast|balanced|small|auto|saved:NAME"]
 .RI [ --erofs-level " N"]
 .RI [ --erofs-cluster-kib " N"]
 .RI [ --squash-profile " balanced|fast|small|auto|saved:NAME"]
@@ -49,7 +49,7 @@ Show version and affiliation notice.
 .PP
 Choose EROFS with a .erofs output name or --format erofs.
 Use --erofs-profile fast (initial default, LZ4), balanced (Zstandard level 3),
-small (Zstandard level 15) or saved:NAME. Omitting options uses the configured default.
+small (Zstandard level 15), auto or saved:NAME. Omitting options uses the configured default.
 For manual settings use --compression with lz4, lz4hc, zstd, deflate, lzma or none.
 The --erofs-level ranges are 0–12 for lz4hc, 0–22 for zstd and 0–9 for
 deflate and lzma. Only 0 is accepted for lz4 and none.
@@ -240,7 +240,7 @@ CODEC:LEVEL:BLOCK_KIB. Use remove in place of the encoded settings to
 delete a profile after changing the default. To edit an existing profile, use
 edit:OLD_CODEC:OLD_LEVEL:OLD_BLOCK_KIB:NEW_CODEC:NEW_LEVEL:NEW_BLOCK_KIB.
 The previous settings must still match. Quote arguments with spaces.
-.SS squashfs recommend DIR
+.SS erofs recommend DIR and squashfs recommend DIR
 Examine extensions and sizes of up to 512 files within the bounded folder
 scan. Automatic chooses fast if commonly compressed types account for at
 least 70% of the sampled bytes. Otherwise it chooses balanced, including

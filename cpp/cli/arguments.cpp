@@ -41,6 +41,7 @@ static const std::map<std::string, CommandSpec> commands{
     {"config mkdwarfs-profiles validate", {0, 0, {"arg"}, {}, {"arg"}}},
     {"mkdwarfs schema", {0, 0, {}, {"include-long-help"}, {}}},
     {"squashfs recommend", {1, 1, {}, {}, {}}},
+    {"erofs recommend", {1, 1, {}, {}, {}}},
     {"squashfs estimate", {1, 1, {}, {}, {}}},
     {"mkdwarfs estimate", {1, 1, {}, {}, {}}},
     {"mkdwarfs recommend", {1, 1, {"goal", "cache"}, {}, {}}},

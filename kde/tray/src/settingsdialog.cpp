@@ -314,6 +314,7 @@ void SettingsDialog::loadSettings(bool preserveEdits)
             m_erofsDefault->addItem(i18n("Faster access (LZ4)"), QStringLiteral("fast"));
             m_erofsDefault->addItem(i18n("Balanced (Zstandard)"), QStringLiteral("balanced"));
             m_erofsDefault->addItem(i18n("Smaller image (Zstandard)"), QStringLiteral("small"));
+            m_erofsDefault->addItem(i18n("Automatic"), QStringLiteral("auto"));
             m_erofsProfiles = config.value(QStringLiteral("erofs_profiles")).toObject();
             for (const auto &name : m_erofsProfiles.keys())
                 m_erofsDefault->addItem(i18n("Saved: %1", name), QStringLiteral("saved:%1").arg(name));

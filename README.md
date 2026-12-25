@@ -60,9 +60,9 @@ it or choose **New profile**. Profile changes take effect immediately.
 To remove the active default, choose a different default and save Settings
 first.
 
-For SquashFS, **Automatic** looks at file types and sizes. It favors Faster access for
+For SquashFS and EROFS, **Automatic** looks at file types and sizes. It favors Faster access for
 folders dominated by already-compressed media and Balanced otherwise.
-Use **Test compression** to compare the savings from these two presets
+For SquashFS, use **Test compression** to compare the savings from these two presets
 on up to 8 MiB of actual data. The test leaves the selection unchanged.
 For the exact size with your chosen settings, use **Preview**.
 

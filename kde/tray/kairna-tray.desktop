@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Kairna Volumes
-Comment=Manage mounted DwarFS and SquashFS images
+Comment=Manage mounted DwarFS, SquashFS and EROFS images
 Exec=kairna-tray
 Icon=kairna
 Terminal=false

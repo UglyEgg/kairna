@@ -11,9 +11,9 @@
     <name>Richard Majewski</name>
   </developer>
   <description>
-    <p>Kairna manages compressed DwarFS filesystem images on KDE Plasma. Inspect an image, compare its original and compressed sizes, and explore which folders take up the most space.</p>
+    <p>Kairna manages DwarFS, SquashFS and EROFS images on KDE Plasma. Inspect an image, compare its original and compressed sizes, and explore which folders take up the most space.</p>
     <p>Browse an image and extract selected files without mounting it. Mount the image read-only to open it as a volume in Dolphin. The same installation also provides image actions in Dolphin and volume controls in the system tray.</p>
-    <p>Create Zstandard-compressed SquashFS images from folders. Browse SquashFS folders, search filenames and preview photos or text without mounting the image. Extract all files or just the items you select. Mount SquashFS images read-only and open them in Dolphin.</p>
+    <p>Create images from folders, choose a compression profile and measure the image size before saving. Compare images across formats or export file checksums.</p>
   </description>
   <launchable type="desktop-id">quest.entropy.kairna.Manager.desktop</launchable>
   <provides>

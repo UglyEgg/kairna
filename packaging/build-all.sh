@@ -49,8 +49,11 @@ install -Dm644 LICENSES/MIT.txt "$stage/usr/share/licenses/kairna/MIT.txt"
 install -Dm644 THIRD_PARTY_NOTICES.md "$stage/usr/share/licenses/kairna/THIRD_PARTY_NOTICES.md"
 
 install -Dm644 kde/mime/icons/application-x-dwarfs.svg "$stage/usr/share/icons/hicolor/scalable/mimetypes/application-x-dwarfs.svg"
+install -Dm644 kde/mime/icons/application-x-erofs.svg "$stage/usr/share/icons/hicolor/scalable/mimetypes/application-x-erofs.svg"
 install -Dm644 kde/mime/icons/application-vnd.squashfs.svg "$stage/usr/share/icons/hicolor/scalable/mimetypes/application-vnd.squashfs.svg"
 for size in 16 22; do
+  install -Dm644 "kde/mime/icons/application-x-erofs-$size.svg" \
+    "$stage/usr/share/icons/hicolor/${size}x${size}/mimetypes/application-x-erofs.svg"
   install -Dm644 "kde/mime/icons/application-vnd.squashfs-$size.svg" \
     "$stage/usr/share/icons/hicolor/${size}x${size}/mimetypes/application-vnd.squashfs.svg"
 done
