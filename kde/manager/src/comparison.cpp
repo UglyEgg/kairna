@@ -423,7 +423,7 @@ private:
 void DwarfsManagerWindow::compareImages(const QString &left, const QString &right)
 {
     if (!imageCapabilities(left).comparison || !imageCapabilities(right).comparison) {
-        showInlineError(i18n("Choose two DwarFS or SquashFS images."));
+        showInlineError(i18n("Choose two DwarFS, SquashFS or EROFS images."));
         return;
     }
     auto *dialog = new Comparison(this, left, right, [this](const QString &image, const QStringList &paths, const Identity &identity) {

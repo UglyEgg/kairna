@@ -33,7 +33,6 @@
 #include <sys/stat.h>
 #include <vector>
 
-#include <openssl/evp.h>
 #include <map>
 #include <QDateTime>
 #include <charconv>
@@ -382,50 +381,19 @@ void squashCommand(char **argv, int argc) {
       throw std::invalid_argument("Invalid numeric argument");
     return value;
   };
-  auto stream = [&](std::string const &path, uint64_t limit, EVP_MD_CTX *hash) {
+  auto stream = [&](std::string const &path, uint64_t limit) {
     auto file = reader.open(path, limit);
     if (!file) throw std::invalid_argument("Missing, non-regular or oversized image member");
     std::array<char, 128 * 1024> buffer;
     for (uint64_t pos = 0; pos < file->size();) {
       auto n = file->read(pos, std::span(buffer).first(std::min<uint64_t>(buffer.size(), file->size() - pos)));
       if (!n) throw std::runtime_error("Unexpected end of image member");
-      if (hash) {
-        if (EVP_DigestUpdate(hash, buffer.data(), n) != 1)
-          throw std::runtime_error("Checksum update failed");
-      }
-      else std::cout.write(buffer.data(), n);
+      std::cout.write(buffer.data(), n);
       if (!std::cout) throw std::runtime_error("Cannot write image member");
       pos += n;
     }
   };
-  if (command == "squash-check") {
-    const bool full = std::string_view(argv[3]) == "full";
-    if (!full && std::string_view(argv[3]) != "structure")
-      throw std::invalid_argument("Invalid SquashFS check mode");
-    uint64_t files = 0, bytes = 0;
-    std::set<std::string> seen;
-    size_t pathBytes = 0;
-    std::array<char, 128 * 1024> buffer;
-    reader.walk([&](std::string path, Entry item) {
-      pathBytes += path.size();
-      if (pathBytes > (128U << 20) || seen.size() >= 1000000)
-        throw std::length_error("SquashFS check exceeds the entry limit");
-      if (!seen.insert(path).second) throw std::runtime_error("Duplicate SquashFS path");
-      if (!S_ISREG(item.mode)) return;
-      ++files;
-      if (!full) return;
-      auto member = reader.open(path, item.size);
-      if (!member || member->size() != item.size) throw std::runtime_error("Invalid SquashFS file");
-      for (uint64_t pos = 0; pos < item.size;) {
-        auto n = member->read(pos, buffer);
-        if (!n || n > item.size - pos || n > UINT64_MAX - bytes)
-          throw std::runtime_error("Incomplete SquashFS file read");
-        bytes += n;
-        pos += n;
-      }
-    }, false);
-    std::cout << Json{{"mode", argv[3]}, {"files", files}, {"bytes_read", bytes}}.dump() << '\n';
-  } else if (command == "find") {
+  if (command == "find") {
     std::string filter = argc == 6 ? argv[5] : "all";
     if (filter != "all" && filter != "file" && filter != "folder")
       throw std::invalid_argument("Invalid search filter");
@@ -434,15 +402,11 @@ void squashCommand(char **argv, int argc) {
     std::string path(argv[3]);
     auto limit = argc == 5 ? number(argv[4]) : UINT64_MAX;
     if (!limit || path.empty()) throw std::invalid_argument("Invalid path or size limit");
-    stream(path.starts_with('/') ? path : "/" + path, limit, nullptr);
+    stream(path.starts_with('/') ? path : "/" + path, limit);
   } else {
-    const bool checksum = command == "squash-checksums";
     const bool inspect = command == "inspect";
     const bool status = command == "squash-status";
     uint64_t files = 0, directories = 0, bytes = 0;
-    const std::string_view algo = checksum ? argv[3] : "";
-    if (checksum && algo != "sha256" && algo != "sha512" && algo != "sha512-256")
-      throw std::invalid_argument("Unsupported SquashFS checksum");
     std::string path = command == "ls" ? argv[3] : "/";
     const std::string_view mode = command == "ls" ? argv[4] : "subtree";
     if (path.find("//") != path.npos || (mode != "entry" && mode != "children" && mode != "subtree"))
@@ -463,32 +427,11 @@ void squashCommand(char **argv, int argc) {
           bytes += size;
           ++files;
         }
-      } else if (checksum && !row.at("size").is_null()) {
-        const EVP_MD *method = algo == "sha256" ? EVP_sha256() :
-                               algo == "sha512" ? EVP_sha512() : EVP_sha512_256();
-        std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> hash(EVP_MD_CTX_new(), EVP_MD_CTX_free);
-        if (!hash || EVP_DigestInit_ex(hash.get(), method, nullptr) != 1)
-          throw std::runtime_error("Checksum algorithm unavailable");
-        stream(name, UINT64_MAX, hash.get());
-        unsigned char digest[EVP_MAX_MD_SIZE];
-        unsigned int size = 0;
-        if (EVP_DigestFinal_ex(hash.get(), digest, &size) != 1)
-          throw std::runtime_error("Checksum failed");
-        // GNU checksum lists escape unusual filenames and prefix the digest.
-        std::string escaped;
-        for (auto ch : name.substr(1)) {
-          if (ch == '\\') escaped += "\\\\";
-          else if (ch == '\n') escaped += "\\n";
-          else if (ch == '\r') escaped += "\\r";
-          else escaped += ch;
-        }
-        if (escaped.size() != name.size() - 1) std::cout << '\\';
-        std::cout << QByteArray(reinterpret_cast<const char *>(digest), size).toHex().toStdString() << "  " << escaped << '\n';
       } else if (inspect) {
         row["type"] = dir ? "directory" : row.at("size").is_null() ? "other" : "file";
         row.erase("path");
         row.erase("is_dir");
-      } else if (!checksum && (depth || mode != "children")) {
+      } else if (depth || mode != "children") {
         rows.push_back(row);
       }
       if (!dir || mode == "entry" || (depth && mode == "children")) return;
@@ -510,7 +453,7 @@ void squashCommand(char **argv, int argc) {
       summary["directory_count"] = directories;
       std::cout << summary.dump() << '\n';
     } else if (inspect) std::cout << Json{{"format", "SquashFS"}, {"root", std::move(root)}}.dump() << '\n';
-    else if (!checksum) {
+    else {
       std::sort(rows.begin(), rows.end(), [](Json const &a, Json const &b) { return a.at("path") < b.at("path"); });
       std::cout << Json{{"entries", std::move(rows)}}.dump() << '\n';
     }

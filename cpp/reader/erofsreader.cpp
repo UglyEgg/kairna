@@ -54,8 +54,10 @@ public:
   }
 };
 
-class ErofsReader final : public Reader, public Search {
+class ErofsReader final : public IndexedReader, public Search {
   std::unique_ptr<kairna_erofs, decltype(&kairna_erofs_close)> fs;
+
+  uint64_t length;
 
   struct Listing {
     std::string parent;
@@ -135,8 +137,50 @@ class ErofsReader final : public Reader, public Search {
 
 public:
   explicit ErofsReader(char const *path) : fs(kairna_erofs_open(path), kairna_erofs_close) {
+    length = identity(path).size;
     if (!fs) throw std::runtime_error("Expected a readable, self-contained EROFS image");
   }
+  void walk(Visitor const &visit, bool) const override {
+    const auto info = kairna_erofs_metadata(fs.get());
+    if (!info.block_size || !info.blocks || info.blocks > length / info.block_size)
+      throw std::runtime_error("Invalid EROFS image length");
+    if (kairna_erofs_verify(fs.get())) throw std::runtime_error("EROFS superblock checksum failed");
+    std::set<uint64_t> directories;
+    std::vector<std::string> pending{"/"};
+    size_t queued = 1;
+    while (!pending.empty()) {
+      auto parent = std::move(pending.back());
+      pending.pop_back();
+      queued -= parent.size();
+      kairna_erofs_entry dir{};
+      if (kairna_erofs_stat(fs.get(), parent.c_str(), &dir) || !S_ISDIR(dir.mode) ||
+          !directories.insert(dir.nid).second)
+        throw std::runtime_error("Invalid EROFS directory tree");
+      forEachChild(parent, [&](std::string path) {
+        validate(path);
+        kairna_erofs_entry node{};
+        if (kairna_erofs_stat(fs.get(), path.c_str(), &node))
+          throw std::runtime_error("Cannot read EROFS entry");
+        Entry item;
+        item.mode = node.mode;
+        item.uid = node.uid;
+        item.gid = node.gid;
+        item.seconds = node.mtime;
+        item.nanos = node.nsec;
+        item.device = node.device;
+        if (S_ISREG(node.mode)) item.size = node.size;
+        if (S_ISLNK(node.mode)) item.target.assign(node.target, node.length);
+        if (S_ISDIR(node.mode)) {
+          queued += path.size();
+          if (queued > (16U << 20) || pending.size() >= 131072)
+            throw std::length_error("EROFS directory queue too large");
+          pending.push_back(path);
+        }
+        visit(std::move(path), std::move(item));
+      });
+    }
+  }
+
   int attributes(char const *path, struct stat *st) const {
     validate(path);
     kairna_erofs_entry e{};
@@ -360,6 +404,10 @@ void erofsStatus(char const *path, ErofsReport report) {
   }
   if (original != identity(path)) throw std::runtime_error("EROFS image changed");
   std::cout << result.dump() << std::endl;
+}
+
+std::unique_ptr<IndexedReader> openErofs(char const *path) {
+  return std::make_unique<ErofsReader>(path);
 }
 
 int mountErofs(char const *path, char const *mountpoint) {

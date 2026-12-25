@@ -136,9 +136,10 @@ Diagnose environment and tool availability.
 .RB [ --arg " " --check-integrity ]
 .PP
 Inspect image metadata. For SquashFS this walks the directory tree and checks
-the ID table. Pass --arg --check-integrity to read every regular file in
-SquashFS or run the bundled DwarFS integrity check. A successful SquashFS
-read does not establish that file contents match their originals.
+the ID table. For EROFS this checks the directory tree and verifies the
+superblock checksum when present. Pass --arg --check-integrity to read every
+regular file in SquashFS or EROFS or run the bundled DwarFS integrity check.
+Readable files can still differ from their originals.
 .SS ls
 .B ls IMAGE
 .RI [ --path " PATH"]
@@ -202,7 +203,7 @@ timestamps. File permissions remain private to the extracting user.
 .B checksum export IMAGE --algo ALGO
 .RI [ --output " FILE"]
 .PP
-Both formats support sha256, sha512 and sha512-256 for export.
+All three formats support sha256, sha512 and sha512-256 for export.
 Only regular files are included. Verification excludes sha512-256.
 Use --output for lists exceeding the inline response limit.
 Export checksums for files inside an image. With --output, write a staged

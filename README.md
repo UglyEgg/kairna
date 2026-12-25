@@ -93,13 +93,14 @@ hard links between selected regular files. Parent folders created just to
 hold a selection get fresh timestamps. Ownership and extended attributes
 are omitted.
 
-For SquashFS, **Verify** checks the directory tree and reads every regular
-file. This can reveal damaged metadata or unreadable data. A readable
+For SquashFS and EROFS, **Verify** checks the directory tree and reads every regular
+file. For EROFS it also checks the superblock checksum when present.
+This can reveal damaged metadata or unreadable data. A readable
 file can still contain changed bytes. Use a trusted checksum list to
 check an extracted copy against the original.
 
 In **Checksums**, export a SHA-256 or SHA-512 list for regular files in
-DwarFS or SquashFS. SHA-512/256 is also available for export only. To check your extracted copy, select the list and the folder
+DwarFS, SquashFS or EROFS. SHA-512/256 is also available for export only. To check your extracted copy, select the list and the folder
 containing the extracted files. This checks file contents only.
 
 With the native installation, choose **Mount** in Kairna or right-click
@@ -148,8 +149,8 @@ or folders and use **Next** and **Previous** to browse results in pages
 of up to 500 matches. Select a result to reveal it in its folder or extract it.
 
 Choose **Image → Compare With…** in Kairna, or select two local images in
-Dolphin and choose **Compare Filesystem Images…**. You can compare two
-DwarFS images, two SquashFS images or one of each. Added and removed items are
+Dolphin and choose **Compare Filesystem Images…**. You can compare any two
+DwarFS, SquashFS or EROFS images, including mixed formats. Added and removed items are
 relative to the first image. The first pass compares file information.
 Choose **Verify Contents** to detect edits that leave file sizes and dates
 unchanged. Filter by change, then choose which image to preview or extract

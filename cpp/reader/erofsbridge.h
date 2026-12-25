@@ -6,13 +6,14 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-// One read-only filesystem per engine process. No upstream structs cross this ABI.
+// The engine shares libEROFS configuration across its read-only handles. No upstream structs cross this ABI.
 struct kairna_erofs;
 struct kairna_erofs_entry {
     uint64_t nid, mtime, size;
-    uint32_t nsec, mode, links, length;
+    uint32_t nsec, mode, links, length, uid, gid, device;
     char target[4096];
 };
+int kairna_erofs_verify(struct kairna_erofs *);
 int kairna_erofs_stat(struct kairna_erofs *, const char *, struct kairna_erofs_entry *);
 struct kairna_erofs_info {
     uint64_t blocks, inodes, created;

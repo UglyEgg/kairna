@@ -280,7 +280,7 @@ J read_command(Input const &in, Config const &) {
   const auto backend = imageBackend(qs(image.string()));
   if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
   if (backend == ImageBackend::Erofs && in.command != "extract" && in.command != "cat" &&
-      in.command != "ls")
+      in.command != "ls" && in.command != "fsck")
     throw Error(2, "Unsupported EROFS operation");
   if (in.command == "cat") {
     auto inner = in.positions[1];
@@ -427,8 +427,9 @@ J read_command(Input const &in, Config const &) {
         throw Error(2, "duplicate fsck option: " + option);
       args.push_back(option);
     }
-    auto r = backend == ImageBackend::SquashFS
-        ? engine("squash-check", {image.string(), in.has("arg") ? "full" : "structure"})
+    auto r = backend != ImageBackend::DwarFS
+        ? engine(backend == ImageBackend::Erofs ? "erofs-check" : "squash-check",
+                 {image.string(), in.has("arg") ? "full" : "structure"})
         : engine("dwarfsck", args);
     require_success(r);
     if (!r.out.isEmpty())
@@ -793,12 +794,12 @@ J checksum_command(Input const &in, Config const &) {
       output = tmp->path;
     }
     const auto backend = imageBackend(qs(image));
-    if (backend == ImageBackend::Unavailable || backend == ImageBackend::Erofs) throw Error(2, "Unsupported image format");
-    const bool squash = backend == ImageBackend::SquashFS;
-    if (squash && !imageCapabilities(qs(image)).checksumAlgorithms.contains(qs(algo)))
-      throw Error(2, "SquashFS checksum export supports sha256, sha512 and sha512-256");
-    auto r = squash ? engine("squash-checksums", {image, algo}, output)
-                    : engine("dwarfsck", args, output);
+    if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
+    if (backend != ImageBackend::DwarFS && !imageCapabilities(qs(image)).checksumAlgorithms.contains(qs(algo)))
+      throw Error(2, "This format supports sha256, sha512 and sha512-256 checksum export");
+    auto r = backend == ImageBackend::DwarFS
+        ? engine("dwarfsck", args, output)
+        : engine(backend == ImageBackend::Erofs ? "erofs-checksums" : "squash-checksums", {image, algo}, output);
     require_success(r);
     if (!output && r.payload.value("stdout_truncated", false))
       throw Error(2, "Checksum list too large for inline output. Use --output.");
