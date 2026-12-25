@@ -8,6 +8,10 @@ for p in Path('kde').rglob('*'):
     if p.suffix not in ('.cpp','.h'): continue
     code='\n'.join(line for line in p.read_text().splitlines() if not line.lstrip().startswith('//'))
     assert 'config.toml' not in code, f'KDE must use resolved backend config: {p}'
+    # Only the EROFS creation dialog and its job parser exchange this option.
+    if p.as_posix() in {'kde/kf6-plugin/src/builddialog.cpp', 'kde/manager/src/main.cpp'}:
+        assert '"--erofs-level"' in code and '"--erofs-cluster-kib"' in code
+        code = code.replace('"--compression"', '')
     assert not re.search(r'"--(?:compression|order|filter|block-size-bits)', code), p
 print('Architecture guards passed')
 
@@ -78,7 +82,9 @@ manager_entry.read('kde/manager/quest.entropy.kairna.Manager.desktop')
 manager_desktop = manager_entry['Desktop Entry']
 assert manager_desktop['Exec'] == 'kairna-manager %F'
 assert manager_desktop['Icon'] == 'kairna'
-assert 'MimeType' not in manager_desktop, 'manager competes with the DwarFS default opener'
+assert 'MimeType' not in manager_desktop, 'use the common open handler for all formats'
+image_types = {'application/x-dwarfs', 'application/x-dwarfs-image', 'application/vnd.squashfs', 'application/x-erofs'}
+assert set(entry['Desktop Entry']['MimeType'].rstrip(';').split(';')) == image_types
 assert entry['Desktop Entry']['Exec'] == 'kairna-open %f', 'manager replaced the default mount handler'
 for shared_source in ['builddialog.cpp', 'integritycheckdialog.cpp',
                       'checksumdialog.cpp', 'settingsdialog.cpp',
@@ -86,9 +92,9 @@ for shared_source in ['builddialog.cpp', 'integritycheckdialog.cpp',
     assert shared_source in manager_cmake, f'manager forked shared component: {shared_source}'
 assert 'TrayAgentJob' in manager_source and 'KairnaJob' in manager_source
 visualizations = Path('kde/manager/src/visualizationwidgets.cpp').read_text()
-operations = Path('cpp/cli/operations.cpp').read_text()
 assert 'QStringLiteral("usage")' in manager_source
-assert 'kairna.usage.v1' in operations and 'kUsageMaxChildren' in operations
+usage = Path('cpp/reader/usage.h').read_text()
+assert 'kairna.usage.v1' in usage and 'UsageNode::maxChildren' in usage
 assert 'Whole-image compression' in visualizations and 'Content Rings' in visualizations
 assert 'category' not in visualizations.lower(), 'manager invented per-category compression attribution'
 assert 'for part in tray kf6-plugin manager thumbnailer' in Path('packaging/build-all.sh').read_text()
@@ -163,6 +169,9 @@ expected_icon_assets = {
     'kde/tray/resources/about/homepage-icon.png',
     'kde/tray/resources/about/gplv3plus-icon.png',
     'kde/tray/resources/kairna-app.svg',
+    'kde/mime/icons/application-x-erofs.svg',
+    'kde/mime/icons/application-x-erofs-16.svg',
+    'kde/mime/icons/application-x-erofs-22.svg',
     'kde/mime/icons/application-vnd.squashfs-16.svg',
     'kde/mime/icons/application-vnd.squashfs-22.svg',
     'kde/mime/icons/application-vnd.squashfs.svg',
@@ -191,8 +200,9 @@ assert 'compressionStatus' in build_dialog
 assert 'Change this default in Kairna tray Settings.' in build_dialog
 assert 'Optimized for %1' in build_dialog and 'confidence' not in build_dialog.split('compressionStatus->setText', 1)[-1]
 assert 'ProfileEditorDialog editor' in settings
-assert 'Create or Edit Profiles…' in settings
-for everyday_control in ['Optimize for:', 'Balanced (recommended)', 'Advanced User',
+for fmt in ("DwarFS", "SquashFS", "EROFS"):
+    assert f"Manage {fmt} Profiles…" in settings
+for everyday_control in ['DwarFS priority:', 'Balanced (recommended)', 'Advanced User',
                           'Diagnostics', 'settingsAdvancedUserToggle']:
     assert everyday_control in settings
 assert settings.count('i18n("Advanced User")') == 1
@@ -233,9 +243,7 @@ properties_metadata = json.loads(
     .read_text()
     .replace('@KAIRNA_DOLPHIN_VERSION@', '0.0.0')
 )
-assert set(properties_metadata['KPlugin']['MimeTypes']) == {
-    'application/x-dwarfs', 'application/x-dwarfs-image'
-}
+assert set(properties_metadata['KPlugin']['MimeTypes']) == image_types
 assert properties_metadata['X-KDE-Protocols'] == ['file']
 print('KF6 Properties plugin discovery contract passed')
 
@@ -245,10 +253,12 @@ assert 'QFont' not in thumbnail and 'drawText' not in thumbnail
 build_all = Path('packaging/build-all.sh').read_text()
 assert 'hicolor/${size}x${size}/mimetypes/application-x-dwarfs.svg' in build_all
 for asset in ('kde/tray/resources/kairna-app', 'kde/mime/icons/application-x-dwarfs',
-              'kde/mime/icons/application-vnd.squashfs'):
+              'kde/mime/icons/application-vnd.squashfs', 'kde/mime/icons/application-x-erofs'):
     for suffix, size in [('', 128), ('-16', 16), ('-22', 22)]:
         svg = ET.parse(f'{asset}{suffix}.svg').getroot()
         assert svg.get('viewBox') == f'0 0 {size} {size}'
         assert not any(e.tag.endswith(('}image', '}text')) for e in svg.iter())
-assert ':/kairna/mime/application-x-dwarfs.svg' in thumbnail
+assert ':/kairna/mime/' in thumbnail
+thumbnail_types = json.loads(Path('kde/thumbnailer/src/dwarfsthumbnail.json.in').read_text())
+assert set(thumbnail_types['KPlugin']['MimeTypes']) == image_types
 print('Kairna thumbnail and fixed-size icon fallback contract passed')

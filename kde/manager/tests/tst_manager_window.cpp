@@ -344,7 +344,7 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
             QTRY_VERIFY(browse->isEnabled() && browse->text() == QStringLiteral("Open Mounted Folder"));
             expected = QUrl::fromLocalFile(mountpoint);
         } else {
-            expected.setScheme(QStringLiteral("dwarfs"));
+            expected.setScheme(QStringLiteral("kairna"));
             expected.setPath(image, QUrl::DecodedMode);
         }
         QTRY_VERIFY_WITH_TIMEOUT(browse->isEnabled(), 5000);

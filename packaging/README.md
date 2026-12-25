@@ -15,6 +15,7 @@ to preserve empty directories during selected extraction. The option defaults
 to upstream behavior and is enabled only by the selected-extraction wrapper.
 The build also applies `patches/dwarfs-0.15.10-extraction-names.patch` to reject
 unsafe stored filename components on every extraction path.
+The checksum-names patch escapes filenames in GNU checksum lists.
 The build applies `patches/dwarfs-0.15.10-build-metrics.patch` for live writer
 counters. The package includes these patches beside the original DwarFS source
 archive.

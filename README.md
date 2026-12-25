@@ -101,7 +101,7 @@ check an extracted copy against the original.
 
 In **Checksums**, export a SHA-256 or SHA-512 list for regular files in
 DwarFS, SquashFS or EROFS. SHA-512/256 is also available for export only. To check your extracted copy, select the list and the folder
-containing the extracted files. This checks file contents only.
+containing the extracted files. Only files named in the list are checked. Malformed records fail verification.
 
 With the native installation, choose **Mount** in Kairna or right-click
 the image in Dolphin and choose **Kairna → Mount and Open**. The volume

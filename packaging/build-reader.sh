@@ -30,7 +30,8 @@ fi
 # Apply our pinned compatibility change strictly; accept an already patched tree.
 compat_patch="$repo/packaging/patches/dwarfs-$version-selected-directories.patch"
 metrics_patch="$repo/packaging/patches/dwarfs-$version-build-metrics.patch"
-for reader_patch in "$compat_patch" "$metrics_patch"; do
+checksum_patch="$repo/packaging/patches/dwarfs-$version-checksum-names.patch"
+for reader_patch in "$compat_patch" "$metrics_patch" "$checksum_patch"; do
     if patch --dry-run --silent --fuzz=0 --forward -p1 -d "$build/dwarfs-$version" < "$reader_patch"; then
         patch --batch --fuzz=0 --forward -p1 -d "$build/dwarfs-$version" < "$reader_patch"
     elif ! patch --dry-run --silent --fuzz=0 --reverse -p1 -d "$build/dwarfs-$version" < "$reader_patch"; then
@@ -66,7 +67,7 @@ if [[ $# -ge 2 ]]; then
     fi
     # Ship the pinned source archive, compatibility patch, and all notices.
     install -Dm644 "$archive" "$stage/usr/share/kairna/sources/dwarfs-$version.tar.xz"
-    for reader_patch in "$compat_patch" "$metrics_patch"; do
+    for reader_patch in "$compat_patch" "$metrics_patch" "$checksum_patch"; do
         install -Dm644 "$reader_patch" "$stage/usr/share/kairna/sources/$(basename "$reader_patch")"
     done
     install -Dm644 "$repo/packaging/patches/dwarfs-$version-extraction-names.patch" \

@@ -81,7 +81,7 @@ else:
         QVERIFY(!mount->isEnabled());
         QTRY_VERIFY_WITH_TIMEOUT(retry->isVisible(), 3000);
         QVERIFY(status->isVisible());
-        QCOMPARE(status->text(), QStringLiteral("DwarFS actions unavailable"));
+        QCOMPARE(status->text(), QStringLiteral("Kairna actions unavailable"));
         QCOMPARE(dialogs, 0);
         QFile ready(directory.filePath(QStringLiteral("ready")));
         QVERIFY(ready.open(QIODevice::WriteOnly)); ready.close();

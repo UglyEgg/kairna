@@ -220,7 +220,7 @@ void ChecksumDialog::startVerify()
         QStringLiteral("--algo"), algo(), QStringLiteral("--input"), input};
     const QString dir = m_verifyDir->text().trimmed();
     if (!dir.isEmpty()) args << QStringLiteral("--dir") << dir;
-    startJob(args, i18n("Verifying checksums…"), i18n("Verification succeeded."));
+    startJob(args, i18n("Verifying checksums…"), i18n("All files listed in the checksum file matched."));
 }
 
 void ChecksumDialog::startJob(const QStringList &args, const QString &running, const QString &success)

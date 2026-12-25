@@ -173,7 +173,7 @@ SPDX-FileCopyrightText = ["Marcus Holland-Moritz", "2026 Richard Majewski <uglye
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = ["packaging/patches/dwarfs-0.15.10-build-metrics.patch"]
+path = ["packaging/patches/dwarfs-0.15.10-build-metrics.patch", "packaging/patches/dwarfs-0.15.10-checksum-names.patch"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = ["Marcus Holland-Moritz", "2026 Richard Majewski <uglyegg@entropy.quest>"]
 SPDX-License-Identifier = "GPL-3.0-or-later"

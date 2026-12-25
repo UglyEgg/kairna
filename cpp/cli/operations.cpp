@@ -644,7 +644,8 @@ J build_command(Input const &in, Config const &cfg) {
       {"stdout", ""},
       {"stderr", ""},
       {"status_code", 0},
-      {"output_verified", true}};
+      {"dry_run", in.has("dry-run")},
+      {"output_verified", false}};
   if (in.has("dry-run"))
     return details;
   // Build beside the destination and publish only a verified, readable image.
@@ -766,7 +767,10 @@ J build_command(Input const &in, Config const &cfg) {
       {"elapsed_ms", std::chrono::duration_cast<std::chrono::milliseconds>(
                          std::chrono::steady_clock::now() - started)
                          .count()}};
-  if (!preview) publish(temp.path, dest, overwrite);
+  if (!preview) {
+    publish(temp.path, dest, overwrite);
+    details["output_verified"] = true;
+  }
   else {
     details["output_verified"] = false;
     details["preview_verified"] = true;
@@ -825,7 +829,7 @@ J checksum_command(Input const &in, Config const &) {
     throw Error(4, "checksum input does not exist");
   auto cwd = in.has("dir") ? fs::path(resolved_path(in.get("dir")))
                            : input.parent_path();
-  auto r = execute(program, {"--check", input.string()}, {}, cwd);
+  auto r = execute(program, {"--check", "--strict", input.string()}, {}, cwd);
   r.payload["tool"] = verifiers.at(algo);
   J details = {{"tool", r.payload}, {"verified", r.code == 0}};
   if (r.code)

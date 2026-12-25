@@ -47,6 +47,9 @@ Show version and affiliation notice.
 .RI [ --compression " ALGO"]
 .RI [ --mkdwarfs-arg " TOKEN"]
 .PP
+With --dry-run, Kairna returns the planned arguments with dry_run true and
+output_verified false. No image is written or verified.
+.PP
 Choose EROFS with a .erofs output name or --format erofs.
 Use --erofs-profile fast (initial default, LZ4), balanced (Zstandard level 3),
 small (Zstandard level 15), auto or saved:NAME. Omitting options uses the configured default.
@@ -213,6 +216,7 @@ The image itself cannot be the output destination.
 .B checksum verify IMAGE --algo ALGO --input FILE
 .RI [ --dir " DIR"]
 .PP
+Malformed checksum records fail verification. Only listed files are checked.
 Verify local files using sha256, sha512, sha1 or md5. IMAGE is context only;
 this command checks extracted files, not the image bytes. Resolve FILE in the
 caller's working directory. Resolve paths recorded in FILE against --dir,

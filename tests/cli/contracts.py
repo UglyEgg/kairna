@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix='kairna-cpp-') as tmp:
     for i in range(12):(src/f'f{i}.txt').write_text('some data'*20)
     img=root/'image.dwarfs'
     args=('build',src,'--output',img,'--mkdwarfs-arg=--compress-level=1')
-    plan=run(*args,'--dry-run');assert plan['output_verified'] and not img.exists()
+    plan=run(*args,'--dry-run');assert plan['dry_run'] and not plan['output_verified'] and not img.exists()
     run(*args,'--dry-run','--preview',code=2)
     measured=run(*args,'--preview')
     assert not measured['output_verified'] and measured['preview_verified']

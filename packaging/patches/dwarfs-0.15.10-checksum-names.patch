@@ -1,0 +1,25 @@
+--- a/tools/src/dwarfsck_main.cpp
++++ b/tools/src/dwarfsck_main.cpp
+@@ -144,8 +144,20 @@
+                 cs.update(r.data(), r.size());
+               }
+
+-              auto output =
+-                  fmt::format("{}  {}\n", cs.hexdigest(), de.unix_path());
++              // GNU checksum records mark escaped file names before the digest.
++              std::string name;
++              bool escaped = false;
++              for (char ch : de.unix_path()) {
++                if (ch == '\\' || ch == '\n' || ch == '\r') {
++                  escaped = true;
++                  name += '\\';
++                  name += ch == '\n' ? 'n' : ch == '\r' ? 'r' : '\\';
++                } else {
++                  name += ch;
++                }
++              }
++              auto output = fmt::format("{}{}  {}\n", escaped ? "\\" : "",
++                                        cs.hexdigest(), name);
+
+               {
+                 std::lock_guard lock(mx);
