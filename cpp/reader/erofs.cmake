@@ -14,6 +14,8 @@ set(erofs_units config io super namei data zmap decompress dir bitops metabox gl
                 diskbuf dedupe_ext vmdk importer base64 compressor_lz4 compressor_lz4hc
                 compressor_liblzma kite_deflate compressor_deflate compressor_libzstd gzran)
 add_library(kairna-erofs STATIC "${CMAKE_CURRENT_LIST_DIR}/erofsbridge.c")
+# Both embedded libraries define xxh32. Bind every EROFS caller to its own implementation.
+target_compile_definitions(kairna-erofs PRIVATE xxh32=kairna_erofs_xxh32)
 # Only the engine's validated build operation invokes the embedded tool.
 target_sources(kairna-erofs PRIVATE "${erofs_src}/mkfs/main.c" "${CMAKE_CURRENT_LIST_DIR}/erofs_no_blobs.c")
 set_source_files_properties("${erofs_src}/mkfs/main.c" PROPERTIES COMPILE_DEFINITIONS main=kairna_erofs_mkfs)

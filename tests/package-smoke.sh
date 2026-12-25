@@ -63,7 +63,7 @@ for size in 16 22 24 32 48 64 128; do
   test -f "/usr/share/icons/hicolor/${size}x${size}/mimetypes/application-x-dwarfs.svg"
 done
 grep -q 'application/x-dwarfs' /usr/share/mime/globs2
-grep -q 'application-x-dwarfs' /usr/share/mime/icons
+grep -qx 'application/x-dwarfs:kairnadwarfs' /usr/share/mime/icons
 mkdir -p "$XDG_DATA_HOME/icons/GenericFirst/32x32/mimetypes" "$XDG_CONFIG_HOME"
 cat > "$XDG_DATA_HOME/icons/GenericFirst/index.theme" <<'EOF'
 [Icon Theme]
@@ -83,11 +83,16 @@ cat > "$XDG_DATA_HOME/icons/GenericFirst/32x32/mimetypes/application-x-generic.s
 EOF
 printf '[Icons]\nTheme=GenericFirst\n' > "$XDG_CONFIG_HOME/kdeglobals"
 command -v kiconfinder6 >/dev/null
-resolved_mime_icon=$(QT_QPA_PLATFORM=offscreen kiconfinder6 application-x-dwarfs)
-case "$resolved_mime_icon" in
-  /usr/share/icons/hicolor/*/mimetypes/application-x-dwarfs.svg) ;;
-  *) echo "Unexpected DwarFS MIME icon: $resolved_mime_icon" >&2; exit 1 ;;
-esac
+for format in dwarfs erofs squashfs; do
+  mime=application/x-$format
+  if [[ $format == squashfs ]]; then mime=application/vnd.squashfs; fi
+  grep -Fxq "$mime:kairna$format" /usr/share/mime/icons
+  resolved_mime_icon=$(QT_QPA_PLATFORM=offscreen kiconfinder6 "kairna$format")
+  case "$resolved_mime_icon" in
+    /usr/share/icons/hicolor/*/mimetypes/kairna"$format".svg) ;;
+    *) echo "Unexpected $format MIME icon: $resolved_mime_icon" >&2; exit 1 ;;
+  esac
+done
 test -f /usr/share/icons/hicolor/scalable/apps/kairna.svg
 grep -qx 'Icon=kairna' /usr/share/applications/kairna-tray.desktop
 test -f /usr/share/dbus-1/services/quest.entropy.kairna.Tray.service

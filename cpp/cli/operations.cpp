@@ -821,7 +821,14 @@ J checksum_command(Input const &in, Config const &) {
       {"blake2b", "b2sum"}};
   if (!verifiers.contains(algo))
     throw Error(2, "unsupported checksum verification algorithm: " + algo);
-  auto program = str(QStandardPaths::findExecutable(qs(verifiers.at(algo))));
+  // Ubuntu 26.04's default uutils verifier rejects GNU escaped filenames.
+  // Prefer its packaged GNU companion when installed alongside the default.
+  auto tool = "gnu" + verifiers.at(algo);
+  auto program = str(QStandardPaths::findExecutable(qs(tool), {QStringLiteral("/usr/bin")}));
+  if (program.empty()) {
+    tool = verifiers.at(algo);
+    program = str(QStandardPaths::findExecutable(qs(tool)));
+  }
   if (program.empty())
     throw Error(3, "checksum verifier unavailable: " + verifiers.at(algo));
   fs::path input = resolved_path(in.get("input"));
@@ -830,7 +837,7 @@ J checksum_command(Input const &in, Config const &) {
   auto cwd = in.has("dir") ? fs::path(resolved_path(in.get("dir")))
                            : input.parent_path();
   auto r = execute(program, {"--check", "--strict", input.string()}, {}, cwd);
-  r.payload["tool"] = verifiers.at(algo);
+  r.payload["tool"] = tool;
   J details = {{"tool", r.payload}, {"verified", r.code == 0}};
   if (r.code)
     throw Error(9, "checksum verification failed", details);

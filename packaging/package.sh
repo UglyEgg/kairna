@@ -75,6 +75,10 @@ CTRL
   deps=$(cd "$work" && dpkg-shlibdeps -O "${binaries[@]}" | sed -n 's/^shlibs:Depends=//p')
   [[ -n "$deps" ]] || { echo 'No shared-library dependencies found' >&2; exit 1; }
   arch=$(dpkg --print-architecture)
+  checksum_tools=coreutils
+  if [[ $ID == ubuntu && $VERSION_ID == 26.04 ]]; then
+    checksum_tools="coreutils, gnu-coreutils"
+  fi
   cat > "$work/payload/DEBIAN/control" <<CTRL
 Package: kairna
 Version: $version-1+$ID$VERSION_ID
@@ -83,7 +87,7 @@ Priority: optional
 Architecture: $arch
 Maintainer: UglyEgg <uglyegg@users.noreply.github.com>
 Homepage: https://github.com/UglyEgg/kairna
-Depends: $deps, fuse3, coreutils, shared-mime-info, desktop-file-utils, qt6-qpa-plugins, qt6-wayland, dbus-daemon
+Depends: $deps, fuse3, $checksum_tools, shared-mime-info, desktop-file-utils, qt6-qpa-plugins, qt6-wayland, dbus-daemon
 Conflicts: dwarfs-dolphin, dwarfsctl, dwarfsctl-integration
 Recommends: dolphin
 Description: Kairna filesystem image manager for KDE Plasma

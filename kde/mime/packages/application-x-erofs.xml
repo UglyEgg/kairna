@@ -4,7 +4,7 @@
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-erofs">
     <comment>EROFS filesystem image</comment>
-    <icon name="application-x-erofs"/>
+    <icon name="kairnaerofs"/>
     <generic-icon name="drive-harddisk"/>
     <glob pattern="*.erofs" weight="80"/>
     <magic priority="50">

@@ -44,8 +44,7 @@ glob=type_node.find('m:glob',ns)
 magic=type_node.find('m:magic/m:match',ns)
 assert glob.attrib=={'pattern':'*.dwarfs','weight':'80'}
 assert magic.attrib['offset']=='0' and magic.attrib['value']=='DWARFS'
-assert Path(f'kde/mime/icons/{icon}.svg').is_file()
-ET.parse(f'kde/mime/icons/{icon}.svg')
+assert icon == 'kairnadwarfs'
 entry=configparser.ConfigParser(interpolation=None)
 entry.read('kde/open-image/kairna-open.desktop')
 assert type_node.attrib['type'] in entry['Desktop Entry']['MimeType'].split(';')
@@ -251,7 +250,8 @@ thumbnail = (Path('kde/thumbnailer/src/main.cpp').read_text()
              + Path('kde/thumbnailer/src/thumbnailrender.cpp').read_text())
 assert 'QFont' not in thumbnail and 'drawText' not in thumbnail
 build_all = Path('packaging/build-all.sh').read_text()
-assert 'hicolor/${size}x${size}/mimetypes/application-x-dwarfs.svg' in build_all
+assert 'bash packaging/document-icons.sh' in build_all
+assert 'packaging/document-icons.sh' in Path('packaging/portable/appdir.sh').read_text()
 for asset in ('kde/tray/resources/kairna-app', 'kde/mime/icons/application-x-dwarfs',
               'kde/mime/icons/application-vnd.squashfs', 'kde/mime/icons/application-x-erofs'):
     for suffix, size in [('', 128), ('-16', 16), ('-22', 22)]:

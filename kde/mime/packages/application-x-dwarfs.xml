@@ -2,7 +2,7 @@
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-dwarfs">
     <comment>DwarFS filesystem image</comment>
-    <icon name="application-x-dwarfs"/>
+    <icon name="kairnadwarfs"/>
     <generic-icon name="package-x-generic"/>
     <alias type="application/x-dwarfs-image"/>
     <glob pattern="*.dwarfs" weight="80"/>

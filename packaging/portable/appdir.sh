@@ -20,15 +20,11 @@ install -Dm644 "$portable/$id.metainfo.xml" "$appdir/usr/share/metainfo/$id.meta
 install -Dm644 "$repo/kde/tray/resources/kairna-app.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/$id.svg"
 install -Dm644 "$repo/kde/mime/packages/application-x-dwarfs.xml" "$appdir/usr/share/mime/packages/$id.xml"
 install -Dm644 "$repo/kde/mime/packages/application-x-erofs.xml" "$appdir/usr/share/mime/packages/$id.erofs.xml"
-install -Dm644 "$repo/kde/mime/icons/application-x-dwarfs.svg" "$appdir/usr/share/icons/hicolor/scalable/mimetypes/application-x-dwarfs.svg"
-install -Dm644 "$repo/kde/mime/icons/application-x-erofs.svg" "$appdir/usr/share/icons/hicolor/scalable/mimetypes/application-x-erofs.svg"
-install -Dm644 "$repo/kde/mime/icons/application-vnd.squashfs.svg" "$appdir/usr/share/icons/hicolor/scalable/mimetypes/application-vnd.squashfs.svg"
+install -Dm644 "$repo/kde/mime/packages/kairna-squashfs.xml" "$appdir/usr/share/mime/packages/$id.squashfs.xml"
+bash "$repo/packaging/document-icons.sh" "$appdir/usr/share/icons/hicolor"
 for size in 16 22; do
     dest="$appdir/usr/share/icons/hicolor/${size}x${size}"
-    install -Dm644 "$repo/kde/mime/icons/application-x-erofs-$size.svg" "$dest/mimetypes/application-x-erofs.svg"
-    install -Dm644 "$repo/kde/mime/icons/application-vnd.squashfs-$size.svg" "$dest/mimetypes/application-vnd.squashfs.svg"
     install -Dm644 "$repo/kde/tray/resources/kairna-app-$size.svg" "$dest/apps/$id.svg"
-    install -Dm644 "$repo/kde/mime/icons/application-x-dwarfs-$size.svg" "$dest/mimetypes/application-x-dwarfs.svg"
 done
 ln -s "$id.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/kairna.svg"
 cp -a "$stage/usr/share/kairna" "$appdir/usr/share/"

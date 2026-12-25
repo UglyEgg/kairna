@@ -74,6 +74,10 @@ with tempfile.TemporaryDirectory(prefix="kairna-reader-") as temporary:
     assert peek["counts"]["directories"] == 1
     reference = json.loads(subprocess.check_output([dwarfsck, "--json", "-d", "metadata_summary,directory_tree", "-i", str(image)]))
     reference.pop("root")
+    reference["capabilities"] = {
+        "integrity_check": True, "comparison": True, "compression_profiles": True,
+        "checksum_algorithms": ["sha256", "sha512", "sha512-256"],
+    }
     assert peek["format"] == reference
     for name, data in content.items():
         dest = root / "read" / name

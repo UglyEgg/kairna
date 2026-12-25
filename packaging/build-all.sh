@@ -48,20 +48,5 @@ install -Dm644 LICENSES/CC0-1.0.txt "$stage/usr/share/licenses/kairna/CC0-1.0.tx
 install -Dm644 LICENSES/MIT.txt "$stage/usr/share/licenses/kairna/MIT.txt"
 install -Dm644 THIRD_PARTY_NOTICES.md "$stage/usr/share/licenses/kairna/THIRD_PARTY_NOTICES.md"
 
-install -Dm644 kde/mime/icons/application-x-dwarfs.svg "$stage/usr/share/icons/hicolor/scalable/mimetypes/application-x-dwarfs.svg"
-install -Dm644 kde/mime/icons/application-x-erofs.svg "$stage/usr/share/icons/hicolor/scalable/mimetypes/application-x-erofs.svg"
-install -Dm644 kde/mime/icons/application-vnd.squashfs.svg "$stage/usr/share/icons/hicolor/scalable/mimetypes/application-vnd.squashfs.svg"
-for size in 16 22; do
-  install -Dm644 "kde/mime/icons/application-x-erofs-$size.svg" \
-    "$stage/usr/share/icons/hicolor/${size}x${size}/mimetypes/application-x-erofs.svg"
-  install -Dm644 "kde/mime/icons/application-vnd.squashfs-$size.svg" \
-    "$stage/usr/share/icons/hicolor/${size}x${size}/mimetypes/application-vnd.squashfs.svg"
-done
-for size in 16 22 24 32 48 64 128; do
-  icon=kde/mime/icons/application-x-dwarfs.svg
-  case "$size" in
-    16|22) icon=kde/mime/icons/application-x-dwarfs-$size.svg ;;
-  esac
-  install -Dm644 "$icon" \
-    "$stage/usr/share/icons/hicolor/${size}x${size}/mimetypes/application-x-dwarfs.svg"
-done
+install -Dm644 kde/mime/packages/kairna-squashfs.xml "$stage/usr/share/mime/packages/kairna-squashfs.xml"
+bash packaging/document-icons.sh "$stage/usr/share/icons/hicolor"

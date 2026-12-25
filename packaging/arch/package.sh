@@ -10,6 +10,13 @@ trap 'rm -rf "$work"' EXIT
 cp "$repo/packaging/arch/PKGBUILD" "$work/"
 version=$(<"$repo/VERSION")
 sed -i "s/^pkgver=.*/pkgver=$version/" "$work/PKGBUILD"
+# Boost shared library names include the full upstream version. Allow
+# packaging revisions, but reject incompatible rolling-release upgrades.
+boost=$(pacman -Q boost-libs)
+boost=${boost#boost-libs }
+boost=${boost%-*}
+[[ $boost =~ ^[0-9]+([.][0-9]+)+$ ]]
+sed -i "s/'boost-libs'/'boost-libs=$boost'/" "$work/PKGBUILD"
 if [[ $EUID == 0 ]]; then
     chown nobody:nobody "$work"
     (cd "$work"; runuser -u nobody -- env KAIRNA_STAGE="$KAIRNA_STAGE" PACKAGER='Richard Majewski <uglyegg@users.noreply.github.com>' makepkg --nodeps --noconfirm)
