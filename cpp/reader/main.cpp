@@ -319,8 +319,42 @@ static nlohmann::json squashBuildSummary(char const *path) {
   return nlohmann::json{{"types", types}};
 }
 
+extern "C" int kairna_erofs_mkfs(int, char **);
+
+static int buildErofs(const char *source, const char *output, const char *codec) {
+  if (!erofsCompressionMethods().contains(QString::fromLatin1(codec)))
+    throw std::invalid_argument("Unsupported EROFS compressor");
+  struct stat st{};
+  if (::lstat(output, &st) || !S_ISREG(st.st_mode) || st.st_size || st.st_nlink != 1 ||
+      st.st_uid != ::geteuid())
+    throw std::invalid_argument("Expected an empty private EROFS staging file");
+  const auto root = std::filesystem::canonical(source);
+  const auto relative = std::filesystem::canonical(output).lexically_relative(root);
+  if (!std::filesystem::is_directory(root) || relative.empty() || *relative.begin() != "..")
+    throw std::invalid_argument("Save the EROFS image outside the source folder");
+  std::cerr << "scanning" << std::endl;
+  for (const auto &entry : std::filesystem::recursive_directory_iterator(root)) {
+    const auto status = entry.symlink_status();
+    if (!std::filesystem::is_directory(status) && !std::filesystem::is_regular_file(status) &&
+        !std::filesystem::is_symlink(status))
+      throw std::invalid_argument("Special files are unsupported in EROFS images");
+  }
+  // The embedded writer runs once in this short-lived engine process.
+  // Keep operands separate from options, including names beginning with '-'.
+  std::vector<std::string> args{"mkfs.erofs", "--quiet", "-b4096", "-x-1"};
+  if (std::string_view(codec) != "none") args.emplace_back(std::string("-z") + codec);
+  args.insert(args.end(), {"--", output, root.string()});
+  std::vector<char *> raw;
+  for (auto &arg : args) raw.push_back(arg.data());
+  raw.push_back(nullptr);
+  std::cerr << "compressing" << std::endl;
+  return kairna_erofs_mkfs(static_cast<int>(args.size()), raw.data());
+}
+
 int main(int argc, char **argv) {
   try {
+    if (argc == 5 && std::string_view(argv[1]) == "build-erofs")
+      return buildErofs(argv[2], argv[3], argv[4]);
     if ((argc == 4 && (std::string_view(argv[1]) == "squash-checksums" || std::string_view(argv[1]) == "squash-check")) ||
         (argc == 3 && std::string_view(argv[1]) == "squash-status")) {
       image::squashCommand(argv, argc);

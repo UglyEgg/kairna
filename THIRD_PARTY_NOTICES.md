@@ -1,8 +1,9 @@
 # Third-party notices
 
-The EROFS reader uses selected sources from erofs-utils 1.9.4
-(https://github.com/erofs/erofs-utils/tree/v1.9.4), under the MIT and
-BSD-2-Clause license options. The archive in /usr/share/kairna/sources/
+The EROFS reader and writer use selected sources from erofs-utils 1.9.4
+(https://github.com/erofs/erofs-utils/tree/v1.9.4), under the MIT,
+BSD-2-Clause and Unlicense terms. The writer excludes the optional blob
+store and its hash map. The archive in /usr/share/kairna/sources/
 contains the original copyright and license notices, including those for
 unused components. See /usr/share/licenses/kairna/erofs-utils/ and
 cpp/reader/erofs.cmake for the license texts and build selection.

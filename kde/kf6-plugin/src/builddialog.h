@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "../../../cpp/reader/imageformat.h"
 #include <QString>
 #include <QStringList>
 
@@ -16,8 +17,8 @@ struct BuildDialogResult {
     QString profileName;
     QStringList profileArgs; // resolved args for selected profile
 
-    bool squash = false;
-    QStringList squashArgs;
+    QString format;
+    QStringList formatArgs;
     bool force = false;
     bool preview = false;
 };
@@ -26,6 +27,6 @@ enum class BuildDialogMode { Integrated, Standalone, Portal };
 
 BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir,
                                      BuildDialogMode mode = BuildDialogMode::Integrated,
-                                     bool startSquash = false);
+                                     ImageBackend initialFormat = ImageBackend::DwarFS);
 
 } // namespace dwarfsplugin

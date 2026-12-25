@@ -218,7 +218,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     connect(aboutAction, &QAction::triggered, this, [this] {
         if (m_standalone) {
             QMessageBox::about(this, i18n("About Kairna"),
-                i18n("Kairna %1\n\nCreate, browse and extract DwarFS and SquashFS images.\n"
+                i18n("Kairna %1\n\nCreate, browse and extract DwarFS, SquashFS and EROFS images.\n"
                      "Distributed under the GNU General Public License, version 3 or later.",
                      QCoreApplication::applicationVersion()));
         } else {
@@ -1558,8 +1558,7 @@ void DwarfsManagerWindow::createFromFolder(const QString &source)
     const auto options = dwarfsplugin::promptBuildOptions(this, source, mode);
     if (!options.accepted) return;
     QStringList arguments{QStringLiteral("build"), QStringLiteral("--output"), options.outputPath};
-    if (options.squash) arguments << QStringLiteral("--format") << QStringLiteral("squashfs")
-        << options.squashArgs;
+    if (!options.format.isEmpty()) arguments << QStringLiteral("--format") << options.format << options.formatArgs;
     for (const QString &argument : options.profileArgs) {
         const QString trimmed = argument.trimmed();
         if (!trimmed.isEmpty()) arguments << QStringLiteral("--mkdwarfs-arg") << trimmed;
@@ -1600,7 +1599,7 @@ void DwarfsManagerWindow::createFromFolder(const QString &source)
             jobArguments.insert(jobArguments.size() - 1, QStringLiteral("--preview-stage"));
             jobArguments.insert(jobArguments.size() - 1, feedback->previewStage());
             connect(feedback, &dwarfsplugin::BuildFeedback::createRequested, feedback,
-                    [this, feedback, output = options.outputPath, source, force = options.force, squash = options.squash,
+                    [this, feedback, output = options.outputPath, source, force = options.force, format = options.format,
                      timeout = config.build_timeout_ms](const QString &candidate, qint64 size) {
                 if (m_operationBusy) {
                     feedback->publishFailed(i18n("Finish the current operation before creating this image."));
@@ -1612,7 +1611,7 @@ void DwarfsManagerWindow::createFromFolder(const QString &source)
                 QStringList publishArgs{QStringLiteral("build"), QStringLiteral("--output"), output,
                                         QStringLiteral("--publish-preview"), candidate,
                                         QStringLiteral("--expected-size"), QString::number(size)};
-                if (squash) publishArgs << QStringLiteral("--format") << QStringLiteral("squashfs");
+                if (!format.isEmpty()) publishArgs << QStringLiteral("--format") << format;
                 if (force) publishArgs << QStringLiteral("--force");
                 publishArgs << source;
                 auto *publishJob = new dwarfsplugin::KairnaJob(

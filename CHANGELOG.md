@@ -4,6 +4,9 @@ Kairna continues the DwarFSctl project. The entries below describe the inherited
 
 ## Unreleased
 
+- Create self-contained EROFS images in Kairna and Dolphin. Choose how to
+  compress the image and preview its size before saving.
+
 - Browse self-contained EROFS images in Kairna, search by filename and
   preview photos and text without mounting.
 - Inspect EROFS image properties in Dolphin and Kairna and explore folder sizes in Size Map.

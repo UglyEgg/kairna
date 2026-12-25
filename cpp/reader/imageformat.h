@@ -79,6 +79,12 @@ inline QString documentIcon(const QString &path)
     return imageCapabilities(path).icon;
 }
 
+inline QStringList erofsCompressionMethods()
+{
+    return {QStringLiteral("lz4"), QStringLiteral("lz4hc"), QStringLiteral("zstd"),
+            QStringLiteral("deflate"), QStringLiteral("lzma"), QStringLiteral("none")};
+}
+
 inline QStringList squashCompressionMethods()
 {
     return {QStringLiteral("zstd"), QStringLiteral("gzip"), QStringLiteral("xz"), QStringLiteral("lz4"), QStringLiteral("lzma")};

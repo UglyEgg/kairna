@@ -21,8 +21,16 @@ to view supported photos and text. Overview and Dolphin’s Properties dialog sh
 shows logical file sizes, counting each hard-linked name separately and
 excluding symlink targets. Use **Extract All** or select items in **Files** and
 choose **Extract Selected**. With the native installation, you can also
-mount the image or browse it directly in Dolphin. Kairna cannot create EROFS images.
+mount the image or browse it directly in Dolphin.
 Images that need separate data devices are unsupported.
+
+To create an EROFS image, right-click a folder in Dolphin and choose
+**Build image → EROFS**, or select **EROFS** in Kairna’s creation dialog.
+Save the image outside the source folder. LZ4 is the default. Choose LZ4
+high compression, Zstandard, Deflate, LZMA or no compression to suit the
+reader on your target system. Use **More options → Measure image size
+before creating** to preview the result. Kairna creates self-contained
+images with 4 KiB blocks and omits extended attributes.
 
 To create a SquashFS image, right-click a folder in Dolphin and choose
 **Build image → SquashFS**, or drop a folder onto Kairna and choose
@@ -167,7 +175,7 @@ share installation paths with DwarFSctl.
 
 In Dolphin:
 
-- Right-click a folder and choose **Build image → DwarFS** or **SquashFS**.
+- Right-click a folder and choose **Build image → DwarFS**, **SquashFS** or **EROFS**.
 - By default, opening a DwarFS image mounts it and opens Dolphin. SquashFS and
   EROFS images open in Kairna without mounting. In **Settings → General → When
   opening an image**, choose a single behavior for all three formats. This

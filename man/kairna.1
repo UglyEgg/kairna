@@ -9,7 +9,7 @@ kairna \- JSON backend and KDE integration for DwarFS, SquashFS and EROFS images
 .RI [ ARGUMENTS ]
 .SH DESCRIPTION
 Inspect, browse, mount and extract DwarFS, SquashFS and self-contained EROFS images.
-Creation supports DwarFS and SquashFS.
+EROFS creation uses 4 KiB blocks and omits extended attributes.
 Commands emit one JSON envelope on standard output. Help and version output
 are plain text. Diagnostics and build progress go to standard error.
 Mount control uses the tray's session D-Bus service; other operations work
@@ -36,13 +36,18 @@ Show version and affiliation notice.
 .RB [ --yes ]
 .RB [ --dry-run ]
 .RB [ --preview ]
-.RI [ --format " dwarfs|squashfs"]
+.RI [ --format " dwarfs|squashfs|erofs"]
 .RI [ --squash-profile " balanced|fast|small|auto|saved:NAME"]
 .RI [ --squash-codec " zstd|gzip|xz|lz4|lzma"]
 .RI [ --squash-level " N"]
 .RI [ --squash-block-kib " N"]
 .RI [ --compression " ALGO"]
 .RI [ --mkdwarfs-arg " TOKEN"]
+.PP
+Choose EROFS with a .erofs output name or --format erofs.
+Use --compression with lz4 (default), lz4hc, zstd, deflate, lzma or none.
+Save the image outside the source directory. The writer accepts regular files,
+directories and symbolic links. Special files stop creation.
 .PP
 Choose SquashFS with a .squashfs, .sqfs, .sqsh or .sfs output name.
 Other names default to DwarFS. An explicit format must agree with a known
@@ -387,7 +392,7 @@ metadata heuristics and cannot promise an optimal size or performance result.
 .BR sha256sum (1)
 
 .SH NATIVE ENGINE
-The private C++ engine embeds DwarFS 0.15.10 and libsquashfs.
+The private C++ engine embeds DwarFS 0.15.10, libsquashfs and selected erofs-utils 1.9.4 components.
 External DwarFS tools are not required. The KAIRNA_ENGINE
 environment variable selects an explicit development engine executable.
 The default engine is found in libexec beside the installation's bin directory.

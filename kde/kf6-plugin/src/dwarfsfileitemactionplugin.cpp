@@ -185,12 +185,12 @@ static void runResolvedKairnaJob(QWidget *parentWidget,
             jobArgs.insert(jobArgs.size() - 1, feedback->previewStage());
             QObject::connect(feedback, &dwarfsplugin::BuildFeedback::createRequested, feedback,
                              [feedback, output, source = args.last(), force = args.contains(QStringLiteral("--force")),
-                              squash = args.contains(QStringLiteral("--format")),
+                              format = args.contains(QStringLiteral("--format")) ? args.value(args.indexOf(QStringLiteral("--format")) + 1) : QString(),
                               parentWidget, timeoutMs, onSuccess](const QString &candidate, qint64 size) {
                 QStringList publishArgs{QStringLiteral("build"), QStringLiteral("--output"), output,
                                         QStringLiteral("--publish-preview"), candidate,
                                         QStringLiteral("--expected-size"), QString::number(size)};
-                if (squash) publishArgs << QStringLiteral("--format") << QStringLiteral("squashfs");
+                if (!format.isEmpty()) publishArgs << QStringLiteral("--format") << format;
                 if (force) publishArgs << QStringLiteral("--force");
                 publishArgs << source;
                 auto *publishJob = new KairnaJob(
@@ -443,8 +443,8 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
 
         QAction *buildAction = new QAction(QIcon::fromTheme(QStringLiteral("document-save")), i18n("DwarFS"), rootMenu);
         buildAction->setIconVisibleInMenu(true);
-        auto create = [parentWidget, path](bool squash) {
-            const auto res = dwarfsplugin::promptBuildOptions(parentWidget, path, dwarfsplugin::BuildDialogMode::Integrated, squash);
+        auto create = [parentWidget, path](ImageBackend format) {
+            const auto res = dwarfsplugin::promptBuildOptions(parentWidget, path, dwarfsplugin::BuildDialogMode::Integrated, format);
             if (!res.accepted) {
                 return;
             }
@@ -457,8 +457,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
             QStringList args;
             args << QStringLiteral("build")
                  << QStringLiteral("--output") << res.outputPath;
-            if (res.squash) args << QStringLiteral("--format") << QStringLiteral("squashfs")
-                << res.squashArgs;
+            if (!res.format.isEmpty()) args << QStringLiteral("--format") << res.format << res.formatArgs;
             for (const QString &a : res.profileArgs) {
                 // Avoid emitting a bare "--mkdwarfs-arg" with an empty value; this
                 // produces a Clap parse error that looks like a plugin bug (it is).
@@ -488,10 +487,12 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
                                qCInfo(DWARFS_DOLPHIN_LOG) << (created ? "Build completed successfully" : "Preview measured") << "output=" << out;
                            });
         };
-        QObject::connect(buildAction, &QAction::triggered, parentWidget, [create] { create(false); });
+        QObject::connect(buildAction, &QAction::triggered, parentWidget, [create] { create(ImageBackend::DwarFS); });
         rootMenu->addAction(buildAction);
         auto *squashAction = rootMenu->addAction(buildAction->icon(), QStringLiteral("SquashFS"));
-        QObject::connect(squashAction, &QAction::triggered, parentWidget, [create] { create(true); });
+        QObject::connect(squashAction, &QAction::triggered, parentWidget, [create] { create(ImageBackend::SquashFS); });
+        auto *erofsAction = rootMenu->addAction(buildAction->icon(), QStringLiteral("EROFS"));
+        QObject::connect(erofsAction, &QAction::triggered, parentWidget, [create] { create(ImageBackend::Erofs); });
         return {rootAction};
     }
 

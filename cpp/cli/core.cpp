@@ -127,8 +127,8 @@ Run execute(std::string const &program, std::vector<std::string> const &args,
   // reader can make the CLI retain in memory. File data follows a separate path.
   constexpr qsizetype structuredLimit = 64 * 1024 * 1024;
   bool structuredOverflow = false;
-  const bool squashBuild = !args.empty() && args[0] == "build-squashfs";
-  const bool building = squashBuild || (!args.empty() && args[0] == "mkdwarfs" &&
+  const bool nativeBuild = !args.empty() && (args[0] == "build-squashfs" || args[0] == "build-erofs");
+  const bool building = nativeBuild || (!args.empty() && args[0] == "mkdwarfs" &&
                         std::find(args.begin(), args.end(), "-i") != args.end());
   if (building) {
     auto environment = QProcessEnvironment::systemEnvironment();
@@ -174,7 +174,7 @@ Run execute(std::string const &program, std::vector<std::string> const &args,
           continue;
         }
         std::string next;
-        if (squashBuild) {
+        if (nativeBuild) {
           if (line == "scanning" || line == "compressing" || line == "metadata")
             next = line.toByteArray().toStdString();
         } else if (line.contains("scanning ")) next = "scanning";

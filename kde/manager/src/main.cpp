@@ -24,7 +24,7 @@ int main(int argc, char **argv)
     app.setOrganizationDomain(QStringLiteral("entropy.quest"));
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(i18n("Create and manage DwarFS and SquashFS images"));
+    parser.setApplicationDescription(i18n("Create and manage DwarFS, SquashFS and EROFS images"));
     parser.addHelpOption();
     parser.addVersionOption();
     const QCommandLineOption standalone(QStringLiteral("standalone"), i18n("Run without Dolphin or tray integration."));
@@ -59,7 +59,12 @@ int main(int argc, char **argv)
         for (int i = 3; build && i < args.size() - 1; ++i) {
             if (args.at(i) == QLatin1String("--force")) continue;
             if (args.at(i) == QLatin1String("--format")) {
-                if (++i >= args.size() - 1 || args.at(i) != QLatin1String("squashfs")) return 2;
+                if (++i >= args.size() - 1) return 2;
+                if (args.at(i) == QLatin1String("erofs")) {
+                    if (i + 2 >= args.size() - 1 || args.at(i + 1) != QLatin1String("--compression")
+                        || !erofsCompressionMethods().contains(args.at(i + 2))) return 2;
+                    i += 2;
+                } else if (args.at(i) != QLatin1String("squashfs")) return 2;
                 continue;
             }
             if (args.at(i).startsWith(QLatin1String("--squash-"))) {

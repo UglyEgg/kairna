@@ -145,7 +145,7 @@ QString sampleDescription(const QJsonObject &data)
 
 } // namespace
 
-BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, BuildDialogMode mode, bool startSquash)
+BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, BuildDialogMode mode, ImageBackend initialFormat)
 {
     BuildDialogResult result;
     const bool chooseFolder = mode == BuildDialogMode::Portal;
@@ -199,8 +199,10 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     format->setObjectName(QStringLiteral("buildFormat"));
     format->addItem(QStringLiteral("DwarFS"));
     format->addItem(QStringLiteral("SquashFS"));
+    format->addItem(QStringLiteral("EROFS"));
     format->setAccessibleName(i18n("Image format"));
     root->addWidget(format);
+    auto erofs = [format] { return format->currentIndex() == 2; };
     auto squash = [format] { return format->currentIndex() == 1; };
     auto *saveTitle = new QLabel(i18n("Save as"), &dialog);
     saveTitle->setFont(sectionFont);
@@ -258,6 +260,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
             ? current : QDir(outputDirectory).filePath(current);
         const QString path = QFileDialog::getSaveFileName(
             &dialog, i18n("Select output image"), suggested,
+            erofs() ? i18n("EROFS images (*.erofs);;All files (*)") :
             squash() ? i18n("SquashFS images (*.squashfs *.sqfs *.sfs *.sqsh);;All files (*)")
                      : i18n("DwarFS images (*.dwarfs);;All files (*)"));
         if (!path.isEmpty()) {
@@ -269,6 +272,22 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     });
 
     addDivider();
+    auto *erofsPanel = new QWidget(&dialog);
+    auto *erofsForm = new QFormLayout(erofsPanel);
+    erofsForm->setContentsMargins(0, 0, 0, 0);
+    auto *erofsCodec = new QComboBox(erofsPanel);
+    erofsCodec->setObjectName(QStringLiteral("erofsCompression"));
+    for (const auto &method : erofsCompressionMethods()) {
+        QString label = method.toUpper();
+        if (method == QLatin1String("lz4")) label = i18n("LZ4 (default)");
+        if (method == QLatin1String("lz4hc")) label = i18n("LZ4 high compression");
+        if (method == QLatin1String("zstd")) label = QStringLiteral("Zstandard");
+        if (method == QLatin1String("none")) label = i18n("No compression");
+        erofsCodec->addItem(label, method);
+    }
+    erofsForm->addRow(i18n("Compression:"), erofsCodec);
+    erofsPanel->hide();
+    root->addWidget(erofsPanel);
     auto *codecPanel = new QWidget(&dialog);
     auto *codecLayout = new QFormLayout(codecPanel);
     codecLayout->setContentsMargins(0, 0, 0, 0);
@@ -544,14 +563,14 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     bool loading = false;
     const auto validOutput = [&] {
         const QString name = outputEdit->text().trimmed();
-        if (imageBackend(name) != (squash() ? ImageBackend::SquashFS : ImageBackend::DwarFS)) return false;
+        if (imageBackend(name) != (erofs() ? ImageBackend::Erofs : squash() ? ImageBackend::SquashFS : ImageBackend::DwarFS)) return false;
         return !name.isEmpty() && (!chooseFolder
             || (!outputDirectory.isEmpty() && name != QLatin1String(".") && name != QLatin1String("..")
                 && !name.contains(QLatin1Char('/'))));
     };
     updateCreate = [&] {
-        const bool available = squash() ? squashLoaded && !profileBusy &&
-            (preset->currentData() != QStringLiteral("auto") || !automatic.isEmpty()) : ready && !loading;
+        const bool available = erofs() || (squash() ? squashLoaded && !profileBusy &&
+            (preset->currentData() != QStringLiteral("auto") || !automatic.isEmpty()) : ready && !loading);
         createButton->setEnabled(available && validOutput());
     };
     auto addProfile = [&](const QString &name, const QString &encoded) {
@@ -639,7 +658,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         compressionStatus->setText(i18n("Compression settings unavailable"));
         banner->setTitleAndBody(i18n("Image creation unavailable"), message);
         banner->show();
-        retryButton->setVisible(!squash());
+        retryButton->setVisible(!squash() && !erofs());
         retryButton->setEnabled(true);
     };
     auto prepared = [&] {
@@ -656,17 +675,20 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         const QString imageName = outputEdit->text().trimmed();
         result.outputPath = QDir::isAbsolutePath(imageName)
             ? imageName : QDir(outputDirectory).filePath(imageName);
-        result.squash = squash();
-        if (result.squash) {
+        if (erofs()) {
+            result.format = QStringLiteral("erofs");
+            result.formatArgs = {QStringLiteral("--compression"), erofsCodec->currentData().toString()};
+        } else if (squash()) {
+            result.format = QStringLiteral("squashfs");
             const auto key = preset->currentData().toString();
             if (key == QLatin1String("custom") || key.startsWith(QLatin1String("saved:")))
-                result.squashArgs = {QStringLiteral("--squash-codec"), codec->currentData().toString(),
+                result.formatArgs = {QStringLiteral("--squash-codec"), codec->currentData().toString(),
                                      QStringLiteral("--squash-level"), level->currentData().toString(),
                                      QStringLiteral("--squash-block-kib"), block->currentData().toString()};
             else
-                result.squashArgs = {QStringLiteral("--squash-profile"), key == QLatin1String("auto") ? automatic : key};
+                result.formatArgs = {QStringLiteral("--squash-profile"), key == QLatin1String("auto") ? automatic : key};
         }
-        if (!result.squash) {
+        if (result.format.isEmpty()) {
             result.profileName = compressionName;
             result.profileArgs = compressionArgs;
         }
@@ -767,14 +789,16 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     QObject::connect(retryButton, &QPushButton::clicked, &dialog, [&] { load(); });
     QObject::connect(format, &QComboBox::currentIndexChanged, &dialog, [&] {
         QString name = outputEdit->text().trimmed();
-        for (const auto &ext : {QStringLiteral(".dwarfs"), QStringLiteral(".squashfs"), QStringLiteral(".sqfs"), QStringLiteral(".sfs"), QStringLiteral(".sqsh")}) {
+        for (const auto &ext : {QStringLiteral(".dwarfs"), QStringLiteral(".squashfs"), QStringLiteral(".sqfs"), QStringLiteral(".sfs"), QStringLiteral(".sqsh"), QStringLiteral(".erofs")}) {
             if (name.endsWith(ext, Qt::CaseInsensitive)) {
                 name.chop(ext.size());
                 break;
             }
         }
-        outputEdit->setText(name + (squash() ? QStringLiteral(".squashfs") : QStringLiteral(".dwarfs")));
-        profilePanel->setVisible(!squash());
+        outputEdit->setText(name + (erofs() ? QStringLiteral(".erofs") : squash() ? QStringLiteral(".squashfs") : QStringLiteral(".dwarfs")));
+        profilePanel->setVisible(!squash() && !erofs());
+        erofsPanel->setVisible(erofs());
+        sampleButton->setVisible(!erofs());
         sampleResult->hide();
         sampleButton->setText(i18n("Test compression"));
         sampleButton->setEnabled(squash() || ready);
@@ -784,12 +808,13 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         codecPanel->setVisible(squash());
         squashStatus->setVisible(squash());
         retryButton->hide();
-        if (!squash() && !ready && !loading) load();
+        if (!squash() && !erofs() && !ready && !loading) load();
         updateCreate();
         QTimer::singleShot(0, &dialog, [&dialog] { dialog.adjustSize(); });
     });
-    if (startSquash) format->setCurrentIndex(1);
-    else QTimer::singleShot(0, &dialog, [&] { if (!squash()) load(); });
+    if (initialFormat == ImageBackend::Erofs) format->setCurrentIndex(2);
+    else if (initialFormat == ImageBackend::SquashFS) format->setCurrentIndex(1);
+    else QTimer::singleShot(0, &dialog, [&] { if (!squash() && !erofs()) load(); });
 
     dialog.exec();
     return result;

@@ -508,8 +508,12 @@ J build_command(Input const &in, Config const &cfg) {
   if (!preview && path_exists(dest) && !overwrite)
     throw Error(2, "output exists; pass --force or --overwrite-output");
   const auto outputBackend = imageBackend(qs(dest.string()));
-  if (outputBackend == ImageBackend::Unavailable || outputBackend == ImageBackend::Erofs) throw Error(2, "Unsupported output image format");
-  const auto format = in.get("format", outputBackend == ImageBackend::SquashFS ? "squashfs" : "dwarfs");
+  if (outputBackend == ImageBackend::Unavailable) throw Error(2, "Unsupported output image format");
+  const auto format = in.get("format", outputBackend == ImageBackend::Erofs ? "erofs" :
+                                       outputBackend == ImageBackend::SquashFS ? "squashfs" : "dwarfs");
+  const bool erofs = format == "erofs";
+  if (erofs && (in.has("mkdwarfs-arg") || (in.has("publish-preview") && in.has("compression"))))
+    throw Error(2, "Invalid EROFS creation options");
   const bool squash = format == "squashfs";
   if (in.has("squash-codec") && (!squash || in.has("compression")))
     throw Error(2, "Use --squash-codec only for SquashFS and without --compression");
@@ -518,13 +522,14 @@ J build_command(Input const &in, Config const &cfg) {
       (in.has("squash-profile") && (manual || in.has("compression"))) ||
       (squash && in.has("publish-preview") && (manual || in.has("squash-profile") || in.has("compression"))))
     throw Error(2, "Use a SquashFS profile or manual settings only when creating a SquashFS image");
-  if (!squash && format != "dwarfs")
-    throw Error(2, "expected --format dwarfs or squashfs");
-  if (isBrowsableImage(qs(dest.string())) && squash != (outputBackend == ImageBackend::SquashFS))
+  if (!erofs && !squash && format != "dwarfs")
+    throw Error(2, "expected --format dwarfs, squashfs or erofs");
+  if (isBrowsableImage(qs(dest.string())) &&
+      (squash != (outputBackend == ImageBackend::SquashFS) || erofs != (outputBackend == ImageBackend::Erofs)))
     throw Error(2, "Image format must match the output extension");
   auto verify = [&](fs::path const &path) {
-    if (!squash) return inspect(path);
-    auto result = engine("squash-build-summary", {path.string()});
+    if (!squash && !erofs) return inspect(path);
+    auto result = engine(erofs ? "erofs-status" : "squash-build-summary", {path.string()});
     require_success(result);
     return J::parse(result.out.toStdString());
   };
@@ -546,7 +551,7 @@ J build_command(Input const &in, Config const &cfg) {
       throw Error(4, "preview candidate size changed");
     std::cerr << J({{"event", "build_progress"}, {"phase", "verifying"}}).dump() << std::endl;
     const auto metadata = verify(candidate);
-    if (!metadata.contains(squash ? "types" : "root")) throw Error(9, "preview candidate could not be verified");
+    if (!metadata.contains(erofs ? "file_count" : squash ? "types" : "root")) throw Error(9, "preview candidate could not be verified");
     cancellation_point();
     publish(candidate, dest, overwrite);
     return {{"output_image", dest.string()}, {"published_preview", true},
@@ -555,10 +560,19 @@ J build_command(Input const &in, Config const &cfg) {
   if (!fs::is_directory(source))
     throw Error(4, "source must be an existing directory");
   const std::string writer = engine_path();
-  const std::string tool = squash ? "build-squashfs" : "mkdwarfs";
+  const std::string tool = erofs ? "build-erofs" : squash ? "build-squashfs" : "mkdwarfs";
   std::vector<std::string> args, actual;
   J argv = {writer, tool};
-  if (squash) {
+  if (erofs) {
+    const auto codec = in.get("compression", "lz4");
+    if (!erofsCompressionMethods().contains(qs(codec)))
+      throw Error(2, "Unsupported EROFS compression method");
+    const auto root = resolved_path(source);
+    const auto relative = dest.lexically_relative(root);
+    if (relative.empty() || *relative.begin() != "..")
+      throw Error(2, "Save the EROFS image outside its source folder");
+    actual = {root, dest.string(), codec};
+  } else if (squash) {
     if (in.has("mkdwarfs-arg"))
       throw Error(2, "DwarFS profiles do not apply to SquashFS");
     const auto root = resolved_path(source);
@@ -632,7 +646,7 @@ J build_command(Input const &in, Config const &cfg) {
     reclaim_abandoned_previews(dest.parent_path(), stage);
   }
   Temp temp(stage.empty() ? dest.parent_path() : stage, dest);
-  if (squash) {
+  if (squash || erofs) {
     actual[1] = temp.path.string();
   } else {
     actual[3] = temp.path.string();
@@ -703,7 +717,10 @@ J build_command(Input const &in, Config const &cfg) {
       for (auto const &child : entry["inodes"])
         count(child);
   };
-  if (squash) {
+  if (erofs) {
+    files = metadata.at("file_count");
+    original = metadata.at("original_filesystem_size");
+  } else if (squash) {
     metadata.at("types").get_to(byType);
     for (const auto &[name, totals] : byType) {
       files += totals.first;
