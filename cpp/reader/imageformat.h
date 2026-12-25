@@ -131,3 +131,47 @@ inline SquashSettings squashPreset(const QString &name)
     if (name == QLatin1String("small")) return {QStringLiteral("xz"), 7, 1024};
     return {};
 }
+
+struct ErofsSettings {
+    QString codec;
+    int level = 0;
+    int clusterKiB = 4;
+
+    static int maxLevel(const QString &method) {
+        if (method == QLatin1String("zstd")) return 22;
+        if (method == QLatin1String("lz4hc")) return 12;
+        if (method == QLatin1String("deflate") || method == QLatin1String("lzma")) return 9;
+        return 0;
+    }
+    static int defaultLevel(const QString &method) {
+        if (method == QLatin1String("zstd")) return 3;
+        if (method == QLatin1String("lz4hc")) return 9;
+        if (method == QLatin1String("lzma")) return 6;
+        if (method == QLatin1String("deflate")) return 1;
+        return 0;
+    }
+    bool valid() const {
+        return erofsCompressionMethods().contains(codec) && level >= 0 && level <= maxLevel(codec)
+            && clusterKiB >= 4 && clusterKiB <= 64 && !(clusterKiB & (clusterKiB - 1))
+            && (codec != QLatin1String("none") || clusterKiB == 4);
+    }
+    QString encode() const {
+        return QStringLiteral("%1:%2:%3").arg(codec).arg(level).arg(clusterKiB);
+    }
+};
+
+inline ErofsSettings erofsPreset(const QString &name)
+{
+    if (name == QLatin1String("fast")) return {QStringLiteral("lz4"), 0, 4};
+    if (name == QLatin1String("balanced")) return {QStringLiteral("zstd"), 3, 16};
+    if (name == QLatin1String("small")) return {QStringLiteral("zstd"), 15, 64};
+    return {};
+}
+
+inline ErofsSettings parseErofsProfile(const QString &encoded)
+{
+    const auto fields = encoded.split(QLatin1Char(':'));
+    if (fields.size() != 3) return {};
+    ErofsSettings result{fields[0], fields[1].toInt(), fields[2].toInt()};
+    return result.valid() && result.encode() == encoded ? result : ErofsSettings{};
+}

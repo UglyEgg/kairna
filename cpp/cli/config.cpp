@@ -16,6 +16,7 @@ J defaults() {
             {"dwarfsck", "dwarfsck"},
             {"dwarfsextract", "dwarfsextract"}}},
           {"mkdwarfs", {{"args", {"--compression=zstd:level=9"}}}},
+          {"erofs", {{"default_profile", "fast"}}},
           {"squashfs", {{"default_profile", "balanced"}}},
           {"creation",
            {{"default_mode", "recommend"},
@@ -35,6 +36,7 @@ J config_set_command(Input const &in) {
       {"ui.command_timeout_ms", "uint"},
       {"ui.build_timeout_ms", "uint"},
       {"creation.default_mode", "mode"},
+      {"erofs.default_profile", "erofs"},
       {"squashfs.default_profile", "squash"},
       {"creation.default_profile", "string"},
       {"creation.recommendation_goal", "goal"},
@@ -54,35 +56,40 @@ J config_set_command(Input const &in) {
   for (size_t i = 0; i < in.positions.size(); i += 2) {
     auto const &key = in.positions[i];
     auto const &text = in.positions[i + 1];
-    if (key.starts_with("squash_profiles.")) {
-      const auto name = key.substr(16);
+    if (key.starts_with("squash_profiles.") || key.starts_with("erofs_profiles.")) {
+      const bool erofs = key.starts_with("erofs_profiles.");
+      const auto group = erofs ? "erofs_profiles" : "squash_profiles";
+      const auto valid = [erofs](const QString &v) {
+        return erofs ? parseErofsProfile(v).valid() : parseSquashProfile(v).valid();
+      };
+      const auto name = key.substr(key.find('.') + 1);
       auto label = qs(name);
       if (label.isEmpty() || label.size() > 48 || label != label.trimmed() ||
           !std::all_of(label.cbegin(), label.cend(), [](QChar c) {
             return c.isLetterOrNumber() || QStringLiteral(" _-").contains(c);
           }))
         throw Error(2, "Use up to 48 letters, digits, spaces, underscores or hyphens");
-      if (!table.contains("squash_profiles"))
-        table.insert("squash_profiles", toml::table{});
-      auto profiles = table["squash_profiles"].as_table();
-      if (!profiles) throw Error(2, "Invalid SquashFS profile table");
+      if (!table.contains(group))
+        table.insert(group, toml::table{});
+      auto profiles = table[group].as_table();
+      if (!profiles) throw Error(2, "Invalid compression profile table");
       if (text.starts_with("edit:")) {
         const auto fields = qs(text).split(QLatin1Char(':'));
-        if (fields.size() != 7) throw Error(2, "Expected previous and new SquashFS settings");
+        if (fields.size() != 7) throw Error(2, "Expected previous and new compression settings");
         const auto previous = fields.mid(1, 3).join(QLatin1Char(':'));
         const auto next = fields.mid(4).join(QLatin1Char(':'));
-        if (!parseSquashProfile(next).valid() || !parseSquashProfile(previous).valid())
-          throw Error(2, "Invalid SquashFS settings");
+        if (!valid(next) || !valid(previous))
+          throw Error(2, "Invalid compression settings");
         if ((*profiles)[name].value_or(std::string{}) != previous.toStdString())
           throw Error(2, "This profile has changed. Reopen Settings and try again.");
         profiles->insert_or_assign(name, next.toStdString());
       } else if (text == "remove") {
-        if (table["squashfs"]["default_profile"].value_or(std::string{}) == "saved:" + name)
-          throw Error(2, "Choose a different SquashFS default in Settings before removing this profile");
+        if (table[erofs ? "erofs" : "squashfs"]["default_profile"].value_or(std::string{}) == "saved:" + name)
+          throw Error(2, "Choose a different compression default in Settings before removing this profile");
         if (!profiles->erase(name)) throw Error(2, "Profile no longer exists");
       } else {
-        if (!parseSquashProfile(qs(text)).valid() || profiles->size() >= 64)
-          throw Error(2, "Invalid settings or too many SquashFS profiles");
+        if (!valid(qs(text)) || profiles->size() >= 64)
+          throw Error(2, "Invalid settings or too many compression profiles");
         if (profiles->contains(name)) throw Error(2, "Choose a new profile name");
         profiles->insert(name, text);
       }
@@ -124,6 +131,9 @@ J config_set_command(Input const &in) {
         throw Error(2, "ui.image_open must be default, utility or mount");
       if (type->second == "mode" && text != "recommend" && text != "profile")
         throw Error(2, "creation.default_mode must be recommend or profile");
+      if (type->second == "erofs" && !erofsPreset(qs(text)).valid() &&
+          !(text.starts_with("saved:") && table["erofs_profiles"][text.substr(6)].is_string()))
+        throw Error(2, "Unknown EROFS profile");
       if (type->second == "squash" && text != "auto" && !squashPreset(qs(text)).valid() &&
           !(text.starts_with("saved:") && table["squash_profiles"][text.substr(6)].is_string()))
         throw Error(2, "Unknown SquashFS profile");
@@ -194,7 +204,7 @@ static void warn_unknown(J const &layer, J const &expected, J &warnings,
     return;
   for (auto const &[k, v] : layer.items()) {
     auto key = prefix.empty() ? k : prefix + '.' + k;
-    if (key == "mkdwarfs_profiles" || key == "squash_profiles")
+    if (key == "mkdwarfs_profiles" || key == "squash_profiles" || key == "erofs_profiles")
       continue;
     if (!expected.contains(k))
       warnings.push_back(
@@ -246,16 +256,20 @@ Config::Config(std::string const &override_path) : value(defaults()) {
     warn_unknown(layer, defaults(), warnings, p.string());
     merge(value, layer);
   }
-  auto profiles = value.value("squash_profiles", J::object());
+  const auto squash = value.value("squash_profiles", J::object());
+  const auto erofs = value.value("erofs_profiles", J::object());
   validate_types(value, defaults());
-  if (profiles.is_object()) {
+  auto restore = [&](const char *key, const J &profiles, auto parse) {
+    if (!profiles.is_object()) return;
     J valid = J::object();
     for (auto const &[name, encoded] : profiles.items())
       if (valid.size() < 64 && name.size() <= 192 && encoded.is_string() &&
-          parseSquashProfile(qs(encoded.get<std::string>())).valid())
+          parse(qs(encoded.get<std::string>())).valid())
         valid[name] = encoded;
-    if (!valid.empty()) value["squash_profiles"] = std::move(valid);
-  }
+    if (!valid.empty()) value[key] = std::move(valid);
+  };
+  restore("squash_profiles", squash, parseSquashProfile);
+  restore("erofs_profiles", erofs, parseErofsProfile);
   auto const mode = value["creation"]["default_mode"].get<std::string>();
   if (mode != "recommend" && mode != "profile")
     throw Error(2, "creation.default_mode must be recommend or profile");

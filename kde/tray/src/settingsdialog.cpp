@@ -168,7 +168,15 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     m_manageSquash->setObjectName(QStringLiteral("manageSquashProfiles"));
     m_manageSquash->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
     creationForm->addRow(QString(), m_manageSquash);
-    connect(m_manageSquash, &QPushButton::clicked, this, &SettingsDialog::openSquashEditor);
+    connect(m_manageSquash, &QPushButton::clicked, this, [this] { openCompressionEditor(false); });
+    m_erofsDefault = new QComboBox(creation);
+    m_erofsDefault->setObjectName(QStringLiteral("erofsDefault"));
+    creationForm->addRow(i18n("EROFS default:"), m_erofsDefault);
+    m_manageErofs = new QPushButton(i18n("Manage EROFS Profiles…"), creation);
+    m_manageErofs->setObjectName(QStringLiteral("manageErofsProfiles"));
+    m_manageErofs->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
+    creationForm->addRow(QString(), m_manageErofs);
+    connect(m_manageErofs, &QPushButton::clicked, this, [this] { openCompressionEditor(true); });
     auto* creationItem = addPage(creation, i18n("Image Creation"));
     creationItem->setIcon(QIcon::fromTheme(QStringLiteral("drive-harddisk")));
 
@@ -298,6 +306,18 @@ void SettingsDialog::loadSettings(bool preserveEdits)
                 m_squashDefault->addItem(i18n("Saved: %1", name), QStringLiteral("saved:%1").arg(name));
             const int selected = m_squashDefault->findData(selectionKey);
             m_squashDefault->setCurrentIndex(selected < 0 ? 1 : selected);
+            const auto erofsKey = config.value(QStringLiteral("erofs")).toObject()
+                .value(QStringLiteral("default_profile")).toString(QStringLiteral("fast"));
+            m_erofsDefault->setProperty("loadedProfile", erofsKey);
+            const auto choice = preserveEdits ? m_erofsDefault->currentData().toString() : erofsKey;
+            m_erofsDefault->clear();
+            m_erofsDefault->addItem(i18n("Faster access (LZ4)"), QStringLiteral("fast"));
+            m_erofsDefault->addItem(i18n("Balanced (Zstandard)"), QStringLiteral("balanced"));
+            m_erofsDefault->addItem(i18n("Smaller image (Zstandard)"), QStringLiteral("small"));
+            m_erofsProfiles = config.value(QStringLiteral("erofs_profiles")).toObject();
+            for (const auto &name : m_erofsProfiles.keys())
+                m_erofsDefault->addItem(i18n("Saved: %1", name), QStringLiteral("saved:%1").arg(name));
+            m_erofsDefault->setCurrentIndex(qMax(0, m_erofsDefault->findData(choice)));
             if (!preserveEdits) {
                 m_imageOpen->setCurrentIndex(qMax(0, m_imageOpen->findData(openKey)));
                 m_openAfterMount->setChecked(ui.value(QStringLiteral("open_after_mount")).toBool());
@@ -318,6 +338,8 @@ void SettingsDialog::loadSettings(bool preserveEdits)
                 QStringList differences;
                 if (openKey != m_imageOpen->currentData().toString())
                     differences.append(i18n("Opening images: %1", openKey));
+                if (erofsKey != m_erofsDefault->currentData().toString())
+                    differences.append(i18n("EROFS default: %1", erofsKey));
                 if (savedKey != m_squashDefault->currentData().toString())
                     differences.append(i18n("SquashFS default: %1", savedKey));
                 if (ui.value(QStringLiteral("open_after_mount")).toBool() != m_openAfterMount->isChecked())
@@ -387,29 +409,34 @@ void SettingsDialog::loadProfiles(const QString &selectedProfile)
     });
 }
 
-void SettingsDialog::openSquashEditor()
+void SettingsDialog::openCompressionEditor(bool erofs)
 {
+    auto *defaults = erofs ? m_erofsDefault : m_squashDefault;
+    const auto saved = erofs ? m_erofsProfiles : m_squashProfiles;
+    const auto title = erofs ? i18n("EROFS Profiles") : i18n("SquashFS Profiles");
     QDialog dialog(this);
-    dialog.setWindowTitle(i18n("SquashFS Profiles"));
+    dialog.setWindowTitle(title);
     auto *form = new QFormLayout(&dialog);
     auto *profiles = new QComboBox(&dialog);
     profiles->addItem(i18n("New profile…"), QString());
-    for (const auto &key : m_squashProfiles.keys())
+    for (const auto &key : saved.keys())
         profiles->addItem(key, key);
     form->addRow(i18n("Profile:"), profiles);
     auto *name = new QLineEdit(&dialog);
     name->setMaxLength(48);
     form->addRow(i18n("Name:"), name);
     auto *codec = new QComboBox(&dialog);
-    for (const auto &method : squashCompressionMethods())
+    for (const auto &method : (erofs ? erofsCompressionMethods() : squashCompressionMethods()))
         codec->addItem(method.toUpper(), method);
     form->addRow(i18n("Compression:"), codec);
     auto *level = new QSpinBox(&dialog);
     form->addRow(i18n("Level:"), level);
     auto *block = new QComboBox(&dialog);
-    for (int size : {64, 128, 256, 512, 1024})
+    const QList<int> sizes = erofs ? QList<int>{4, 8, 16, 32, 64} : QList<int>{64, 128, 256, 512, 1024};
+    for (int size : sizes)
         block->addItem(i18n("%1 KiB", size), size);
-    form->addRow(i18n("Block size:"), block);
+    form->addRow(erofs ? i18n("Cluster size:") : i18n("Block size:"), block);
+    if (erofs) block->setToolTip(i18n("Larger clusters can improve compression but require more work for small reads."));
     auto *hint = new QLabel(i18n("Saved changes apply immediately. Choose the default separately in Settings."), &dialog);
     hint->setWordWrap(true);
     form->addRow(hint);
@@ -418,6 +445,16 @@ void SettingsDialog::openSquashEditor()
     form->addRow(actions);
     const auto updateLevel = [=] {
         const auto method = codec->currentData().toString();
+        if (erofs) {
+            const int max = ErofsSettings::maxLevel(method);
+            level->setRange(0, max);
+            level->setValue(ErofsSettings::defaultLevel(method));
+            form->setRowVisible(level, max > 0);
+            const bool compressed = method != QLatin1String("none");
+            form->setRowVisible(block, compressed);
+            if (!compressed) block->setCurrentIndex(0);
+            return;
+        }
         level->setRange(method == QLatin1String("zstd") || method == QLatin1String("gzip") ? 1 : 0,
                         method == QLatin1String("zstd") ? 22 : method == QLatin1String("lz4") ? 1 : 9);
         level->setValue(squashDefaultLevel(method));
@@ -426,23 +463,33 @@ void SettingsDialog::openSquashEditor()
         const auto key = profiles->currentData().toString();
         name->setText(key);
         name->setReadOnly(!key.isEmpty());
-        const bool active = !key.isEmpty() && m_squashDefault->property("loadedProfile").toString() == QStringLiteral("saved:") + key;
+        const bool active = !key.isEmpty() && defaults->property("loadedProfile").toString() == QStringLiteral("saved:") + key;
         remove->setEnabled(!key.isEmpty() && !active);
         remove->setToolTip(active ? i18n("Save a different default before removing this profile.") : QString());
-        auto value = key.isEmpty() ? squashPreset(m_squashDefault->currentData().toString())
-                                   : parseSquashProfile(m_squashProfiles.value(key).toString());
-        if (!value.valid()) value = squashPreset(QStringLiteral("balanced"));
-        codec->setCurrentIndex(codec->findData(value.codec));
-        updateLevel();
-        level->setValue(value.level);
-        block->setCurrentIndex(block->findData(value.blockKiB));
+        auto apply = [&](const auto &value, int size) {
+            codec->setCurrentIndex(codec->findData(value.codec));
+            updateLevel();
+            level->setValue(value.level);
+            block->setCurrentIndex(block->findData(size));
+        };
+        if (erofs) {
+            auto value = key.isEmpty() ? erofsPreset(defaults->currentData().toString())
+                                       : parseErofsProfile(saved.value(key).toString());
+            if (!value.valid()) value = erofsPreset(QStringLiteral("fast"));
+            apply(value, value.clusterKiB);
+        } else {
+            auto value = key.isEmpty() ? squashPreset(defaults->currentData().toString())
+                                       : parseSquashProfile(saved.value(key).toString());
+            if (!value.valid()) value = squashPreset(QStringLiteral("balanced"));
+            apply(value, value.blockKiB);
+        }
     };
     connect(codec, &QComboBox::currentIndexChanged, &dialog, updateLevel);
     connect(profiles, &QComboBox::currentIndexChanged, &dialog, populate);
     connect(name, &QLineEdit::textChanged, &dialog, [=] {
         actions->button(QDialogButtonBox::Save)->setEnabled(!name->text().trimmed().isEmpty());
     });
-    const auto current = m_squashDefault->currentData().toString();
+    const auto current = defaults->currentData().toString();
     if (current.startsWith(QLatin1String("saved:")))
         profiles->setCurrentIndex(qMax(0, profiles->findData(current.mid(6))));
     populate();
@@ -457,13 +504,13 @@ void SettingsDialog::openSquashEditor()
                          .arg(level->value()).arg(block->currentData().toInt());
         if (deleting) value = QStringLiteral("remove");
         else if (profiles->currentIndex() > 0)
-            value = QStringLiteral("edit:") + m_squashProfiles.value(key).toString() + QLatin1Char(':') + value;
+            value = QStringLiteral("edit:") + saved.value(key).toString() + QLatin1Char(':') + value;
         dialog.setEnabled(false);
         dwarfsplugin::BackendQuery::json(&dialog, {QStringLiteral("config"), QStringLiteral("set"),
-            QStringLiteral("squash_profiles.") + key, value}, [&dialog](const dwarfsplugin::BackendReply &reply) {
+            (erofs ? QStringLiteral("erofs_profiles.") : QStringLiteral("squash_profiles.")) + key, value}, [&dialog, title](const dwarfsplugin::BackendReply &reply) {
             dialog.setEnabled(true);
             if (reply.ok) dialog.accept();
-            else QMessageBox::warning(&dialog, i18n("SquashFS Profiles"), reply.error);
+            else QMessageBox::warning(&dialog, title, reply.error);
         });
     };
     connect(actions, &QDialogButtonBox::accepted, &dialog, [submit] { submit(false); });
@@ -499,6 +546,8 @@ void SettingsDialog::saveSettings()
         QStringLiteral("creation.recommendation_goal"), m_recommendationGoal->currentData().toString()};
     if (m_imageOpen->currentData() != m_imageOpen->property("loadedMode"))
         arguments << QStringLiteral("ui.image_open") << m_imageOpen->currentData().toString();
+    if (m_erofsDefault->currentData() != m_erofsDefault->property("loadedProfile"))
+        arguments << QStringLiteral("erofs.default_profile") << m_erofsDefault->currentData().toString();
     if (m_squashDefault->currentData() != m_squashDefault->property("loadedProfile"))
         arguments << QStringLiteral("squashfs.default_profile") << m_squashDefault->currentData().toString();
     QJsonObject expected;
@@ -563,6 +612,9 @@ void SettingsDialog::updateCreationControls()
     buttonBox()->button(QDialogButtonBox::Ok)->setEnabled(usable && !m_needsReload
         && (!profileMode || m_profiles.contains(m_defaultProfile->currentData().toString())));
     m_imageOpen->setEnabled(usable);
+    m_erofsDefault->setEnabled(usable);
+    m_manageErofs->setVisible(advanced);
+    m_manageErofs->setEnabled(usable && advanced);
     m_squashDefault->setEnabled(usable);
     m_profileControls->setVisible(advanced);
     m_defaultProfile->setEnabled(usable && profileMode);

@@ -37,6 +37,9 @@ Show version and affiliation notice.
 .RB [ --dry-run ]
 .RB [ --preview ]
 .RI [ --format " dwarfs|squashfs|erofs"]
+.RI [ --erofs-profile " fast|balanced|small|saved:NAME"]
+.RI [ --erofs-level " N"]
+.RI [ --erofs-cluster-kib " N"]
 .RI [ --squash-profile " balanced|fast|small|auto|saved:NAME"]
 .RI [ --squash-codec " zstd|gzip|xz|lz4|lzma"]
 .RI [ --squash-level " N"]
@@ -45,7 +48,12 @@ Show version and affiliation notice.
 .RI [ --mkdwarfs-arg " TOKEN"]
 .PP
 Choose EROFS with a .erofs output name or --format erofs.
-Use --compression with lz4 (default), lz4hc, zstd, deflate, lzma or none.
+Use --erofs-profile fast (initial default, LZ4), balanced (Zstandard level 3),
+small (Zstandard level 15) or saved:NAME. Omitting options uses the configured default.
+For manual settings use --compression with lz4, lz4hc, zstd, deflate, lzma or none.
+The --erofs-level ranges are 0–12 for lz4hc, 0–22 for zstd and 0–9 for
+deflate and lzma. Only 0 is accepted for lz4 and none.
+Use --erofs-cluster-kib 4, 8, 16, 32 or 64. Uncompressed output requires 4.
 Save the image outside the source directory. The writer accepts regular files,
 directories and symbolic links. Special files stop creation.
 .PP
@@ -221,6 +229,10 @@ user configuration is replaced.
 Set ui.image_open to utility to browse both formats, mount to open both
 as mounted volumes, or default to mount DwarFS and browse SquashFS.
 This setting applies to the native kairna-open desktop handler.
+Set erofs.default_profile to fast, balanced, small or saved:NAME.
+Store erofs_profiles.NAME as CODEC:LEVEL:CLUSTER_KIB, for example zstd:5:16.
+Use remove to delete a profile after selecting a different default.
+.PP
 For SquashFS, set squashfs.default_profile to balanced, fast, small,
 auto or saved:NAME. Add a profile with config set squash_profiles.NAME
 CODEC:LEVEL:BLOCK_KIB. Use remove in place of the encoded settings to

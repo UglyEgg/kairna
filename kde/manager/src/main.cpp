@@ -64,6 +64,11 @@ int main(int argc, char **argv)
                     if (i + 2 >= args.size() - 1 || args.at(i + 1) != QLatin1String("--compression")
                         || !erofsCompressionMethods().contains(args.at(i + 2))) return 2;
                     i += 2;
+                    if (i + 1 < args.size() - 1 && args.at(i + 1) == QLatin1String("--erofs-level")) {
+                        if (i + 4 >= args.size() - 1 || args.at(i + 3) != QLatin1String("--erofs-cluster-kib") ||
+                            !parseErofsProfile(args.at(i) + QLatin1Char(':') + args.at(i + 2) + QLatin1Char(':') + args.at(i + 4)).valid()) return 2;
+                        i += 4;
+                    }
                 } else if (args.at(i) != QLatin1String("squashfs")) return 2;
                 continue;
             }

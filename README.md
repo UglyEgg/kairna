@@ -26,11 +26,17 @@ Images that need separate data devices are unsupported.
 
 To create an EROFS image, right-click a folder in Dolphin and choose
 **Build image → EROFS**, or select **EROFS** in Kairna’s creation dialog.
-Save the image outside the source folder. LZ4 is the default. Choose LZ4
-high compression, Zstandard, Deflate, LZMA or no compression to suit the
-reader on your target system. Use **More options → Measure image size
-before creating** to preview the result. Kairna creates self-contained
-images with 4 KiB blocks and omits extended attributes.
+Save the image outside the source folder. **Faster access** uses LZ4 and
+is the initial default. **Balanced** and **Smaller image** use Zstandard
+with different compression levels and cluster sizes. Choose **Custom**
+for a one-time change. Larger clusters can save space but may make small
+reads more expensive. Check which codecs the target system can read.
+
+Use **More options → Measure image size before creating** for an exact
+preview. During creation the file count and logical input total appear
+after scanning. The compression ratio is provisional because the writer
+buffers output. Hard-linked names count separately. Kairna creates
+self-contained images with 4 KiB blocks and omits extended attributes.
 
 To create a SquashFS image, right-click a folder in Dolphin and choose
 **Build image → SquashFS**, or drop a folder onto Kairna and choose
@@ -48,13 +54,13 @@ Choose **Save as Profile** to reuse custom settings. In **Settings → Image
 Creation**, choose a separate default for each format. Both Dolphin and
 Kairna use these defaults.
 
-Enable **Advanced User** to manage DwarFS and SquashFS profiles on that
-same page. In **Manage SquashFS Profiles**, select a saved profile to edit
+Enable **Advanced User** on that page to manage profiles for each format.
+In **Manage EROFS Profiles** or **Manage SquashFS Profiles**, select a saved profile to edit
 it or choose **New profile**. Profile changes take effect immediately.
 To remove the active default, choose a different default and save Settings
 first.
 
-**Automatic** looks at file types and sizes. It favors Faster access for
+For SquashFS, **Automatic** looks at file types and sizes. It favors Faster access for
 folders dominated by already-compressed media and Balanced otherwise.
 Use **Test compression** to compare the savings from these two presets
 on up to 8 MiB of actual data. The test leaves the selection unchanged.

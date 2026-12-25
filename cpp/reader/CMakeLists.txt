@@ -12,6 +12,7 @@ pkg_check_modules(SQUASH REQUIRED libsquashfs1>=1.3.2)
 include("${CMAKE_CURRENT_LIST_DIR}/erofs.cmake")
 add_executable(kairna-reader "${CMAKE_CURRENT_LIST_DIR}/main.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/erofsreader.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/erofswriter.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/squashreader.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/squashwriter.cpp")
 target_include_directories(kairna-reader SYSTEM PRIVATE ${SQUASH_INCLUDE_DIRS})

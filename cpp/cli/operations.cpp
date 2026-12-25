@@ -512,6 +512,10 @@ J build_command(Input const &in, Config const &cfg) {
   const auto format = in.get("format", outputBackend == ImageBackend::Erofs ? "erofs" :
                                        outputBackend == ImageBackend::SquashFS ? "squashfs" : "dwarfs");
   const bool erofs = format == "erofs";
+  const bool erofsManual = in.has("erofs-level") || in.has("erofs-cluster-kib");
+  if (((!erofs || in.has("publish-preview")) && (erofsManual || in.has("erofs-profile"))) ||
+      (in.has("erofs-profile") && (erofsManual || in.has("compression"))))
+    throw Error(2, "Use either a profile or manual settings when creating EROFS images");
   if (erofs && (in.has("mkdwarfs-arg") || (in.has("publish-preview") && in.has("compression"))))
     throw Error(2, "Invalid EROFS creation options");
   const bool squash = format == "squashfs";
@@ -564,14 +568,24 @@ J build_command(Input const &in, Config const &cfg) {
   std::vector<std::string> args, actual;
   J argv = {writer, tool};
   if (erofs) {
-    const auto codec = in.get("compression", "lz4");
-    if (!erofsCompressionMethods().contains(qs(codec)))
-      throw Error(2, "Unsupported EROFS compression method");
+    ErofsSettings settings;
+    if (in.has("compression") || erofsManual) {
+      if (!in.has("compression")) throw Error(2, "Specify --compression for manual EROFS settings");
+      const QString method = qs(in.get("compression"));
+      const auto level = in.get("erofs-level", std::to_string(ErofsSettings::defaultLevel(method)));
+      settings = parseErofsProfile(method + ":" + qs(level) + ":" + qs(in.get("erofs-cluster-kib", "4")));
+    } else {
+      const auto key = in.get("erofs-profile", cfg.value.at("erofs").value("default_profile", "fast"));
+      settings = erofsPreset(qs(key));
+      if (key.starts_with("saved:"))
+        settings = parseErofsProfile(qs(cfg.value.value("erofs_profiles", J::object()).value(key.substr(6), "")));
+    }
+    if (!settings.valid()) throw Error(2, "Invalid EROFS profile or compression settings");
     const auto root = resolved_path(source);
     const auto relative = dest.lexically_relative(root);
     if (relative.empty() || *relative.begin() != "..")
       throw Error(2, "Save the EROFS image outside its source folder");
-    actual = {root, dest.string(), codec};
+    actual = {root, dest.string(), str(settings.encode())};
   } else if (squash) {
     if (in.has("mkdwarfs-arg"))
       throw Error(2, "DwarFS profiles do not apply to SquashFS");

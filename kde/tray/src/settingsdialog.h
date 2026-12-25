@@ -35,7 +35,10 @@ private:
     void saveSettings();
     void setBusy(bool busy, const QString &message = {});
     void openProfileEditor();
-    void openSquashEditor();
+    void openCompressionEditor(bool erofs);
+    QJsonObject m_erofsProfiles;
+    QComboBox* m_erofsDefault = nullptr;
+    QPushButton* m_manageErofs = nullptr;
     QJsonObject m_squashProfiles;
     QPushButton* m_manageSquash = nullptr;
     void showError(const QString& message);

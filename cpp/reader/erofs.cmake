@@ -9,7 +9,7 @@ set(erofs_obj "${CMAKE_CURRENT_BINARY_DIR}/kairna-erofs")
 file(MAKE_DIRECTORY "${erofs_obj}")
 file(WRITE "${erofs_obj}/config.h" "/* Configuration supplied by the private C target. */\n")
 set(erofs_units config io super namei data zmap decompress dir bitops metabox global
-                cache xattr compress fragments compressor inode exclude compress_hints
+                cache xattr fragments compressor exclude compress_hints
                 xxhash sha256 dedupe uuid_unparse uuid tar block_list rebuild
                 diskbuf dedupe_ext vmdk importer base64 compressor_lz4 compressor_lz4hc
                 compressor_liblzma kite_deflate compressor_deflate compressor_libzstd gzran)
@@ -34,3 +34,29 @@ find_path(KAIRNA_LZ4_HEADERS lz4.h REQUIRED)
 find_library(KAIRNA_ZSTD NAMES zstd REQUIRED)
 target_include_directories(kairna-erofs PRIVATE "${KAIRNA_LZ4_HEADERS}")
 target_link_libraries(kairna-erofs PRIVATE "${KAIRNA_LZ4}" "${KAIRNA_ZSTD}" LibLZMA::LibLZMA ZLIB::ZLIB)
+
+# Instrument only the pinned, single-threaded writer in the build directory.
+# Keep the source archive intact and fail on upstream changes to the hooks.
+function(kairna_erofs_observe unit anchor callback)
+    set(input "${erofs_src}/lib/${unit}.c")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input}")
+    file(READ "${input}" body)
+    string(FIND "${body}" "${anchor}" first)
+    string(FIND "${body}" "${anchor}" last REVERSE)
+    if(first EQUAL -1 OR NOT first EQUAL last)
+        message(FATAL_ERROR "Check erofs-utils progress hook in ${unit}.c")
+    endif()
+    string(REPLACE "${anchor}" "${callback}\n\t${anchor}" patched "${body}")
+    set(out "${erofs_obj}/${unit}.c")
+    file(CONFIGURE OUTPUT "${out}" CONTENT "@patched@" @ONLY)
+    target_sources(kairna-erofs PRIVATE "${out}")
+endfunction()
+target_include_directories(kairna-erofs PRIVATE "${erofs_src}/lib")
+kairna_erofs_observe(inode [=[erofs_info("file %s dumped]=] [=[
+    if (!ret && S_ISREG(inode->i_mode)) {
+        extern void kairna_erofs_completed(unsigned long long, unsigned long long, unsigned long long);
+        kairna_erofs_completed(inode->dev, inode->i_ino[1], inode->i_size);
+    }]=])
+kairna_erofs_observe(compress "ctx->remaining -= rx;" [=[
+    extern void kairna_erofs_input(unsigned long long);
+    kairna_erofs_input(rx);]=])

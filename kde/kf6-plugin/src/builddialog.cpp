@@ -275,17 +275,55 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     auto *erofsPanel = new QWidget(&dialog);
     auto *erofsForm = new QFormLayout(erofsPanel);
     erofsForm->setContentsMargins(0, 0, 0, 0);
+    auto *erofsProfile = new QComboBox(erofsPanel);
+    erofsProfile->setObjectName(QStringLiteral("erofsProfile"));
+    erofsProfile->addItem(i18n("Faster access (LZ4)"), QStringLiteral("fast"));
+    erofsProfile->addItem(i18n("Balanced (Zstandard)"), QStringLiteral("balanced"));
+    erofsProfile->addItem(i18n("Smaller image (Zstandard)"), QStringLiteral("small"));
+    erofsProfile->addItem(i18n("Custom…"), QStringLiteral("custom"));
+    erofsForm->addRow(i18n("Compression:"), erofsProfile);
     auto *erofsCodec = new QComboBox(erofsPanel);
     erofsCodec->setObjectName(QStringLiteral("erofsCompression"));
     for (const auto &method : erofsCompressionMethods()) {
         QString label = method.toUpper();
-        if (method == QLatin1String("lz4")) label = i18n("LZ4 (default)");
+        if (method == QLatin1String("lz4")) label = QStringLiteral("LZ4");
         if (method == QLatin1String("lz4hc")) label = i18n("LZ4 high compression");
         if (method == QLatin1String("zstd")) label = QStringLiteral("Zstandard");
         if (method == QLatin1String("none")) label = i18n("No compression");
         erofsCodec->addItem(label, method);
     }
-    erofsForm->addRow(i18n("Compression:"), erofsCodec);
+    erofsForm->addRow(i18n("Method:"), erofsCodec);
+    auto *erofsLevel = new QComboBox(erofsPanel);
+    erofsLevel->setObjectName(QStringLiteral("erofsLevel"));
+    erofsForm->addRow(i18n("Level:"), erofsLevel);
+    auto *cluster = new QComboBox(erofsPanel);
+    cluster->setObjectName(QStringLiteral("erofsClusterKiB"));
+    for (int size : {4, 8, 16, 32, 64}) cluster->addItem(i18n("%1 KiB", size), size);
+    erofsForm->addRow(i18n("Cluster size:"), cluster);
+    auto *erofsHint = new QLabel(erofsPanel);
+    erofsHint->setWordWrap(true);
+    erofsForm->addRow(erofsHint);
+    auto showErofs = [&] {
+        const auto key = erofsProfile->currentData().toString();
+        const bool custom = key == QLatin1String("custom");
+        const auto method = erofsCodec->currentData().toString();
+        const int max = ErofsSettings::maxLevel(method);
+        erofsLevel->clear();
+        for (int n = 0; n <= max; ++n) erofsLevel->addItem(QString::number(n), n);
+        erofsLevel->setCurrentIndex(ErofsSettings::defaultLevel(method));
+        erofsForm->setRowVisible(erofsCodec, custom);
+        erofsForm->setRowVisible(erofsLevel, custom && max);
+        erofsForm->setRowVisible(cluster, custom && method != QLatin1String("none"));
+        if (method == QLatin1String("none")) cluster->setCurrentIndex(0);
+        erofsHint->setText(custom ? i18n("Larger clusters can improve compression but make small reads more expensive.")
+                                 : i18n("Save the image outside the source folder."));
+        erofsHint->setVisible(!custom || method != QLatin1String("none"));
+        QTimer::singleShot(0, &dialog, [&dialog] { dialog.adjustSize(); });
+    };
+    QObject::connect(erofsCodec, &QComboBox::currentIndexChanged, &dialog, showErofs);
+    QObject::connect(erofsProfile, &QComboBox::currentIndexChanged, &dialog, showErofs);
+    showErofs();
+    erofsPanel->setEnabled(false);
     erofsPanel->hide();
     root->addWidget(erofsPanel);
     auto *codecPanel = new QWidget(&dialog);
@@ -341,7 +379,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     codecLayout->addRow(QString(), saveProfile);
     codecLayout->addRow(QString(), removeProfile);
     description->setTextFormat(Qt::PlainText);
-    bool squashLoaded = false;
+    bool profilesLoaded = false;
     bool profileBusy = false;
     QString automatic;
     QString automaticReason;
@@ -569,7 +607,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
                 && !name.contains(QLatin1Char('/'))));
     };
     updateCreate = [&] {
-        const bool available = erofs() || (squash() ? squashLoaded && !profileBusy &&
+        const bool available = erofs() ? profilesLoaded : (squash() ? profilesLoaded && !profileBusy &&
             (preset->currentData() != QStringLiteral("auto") || !automatic.isEmpty()) : ready && !loading);
         createButton->setEnabled(available && validOutput());
     };
@@ -616,7 +654,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     QObject::connect(saveProfile, &QPushButton::clicked, &dialog, [&] { changeProfile(false); });
     QObject::connect(removeProfile, &QPushButton::clicked, &dialog, [&] { changeProfile(true); });
     bool requested = false;
-    auto loadSquash = [&] {
+    auto loadProfiles = [&] {
         if (requested) return;
         requested = true;
         BackendQuery::json(&dialog, {QStringLiteral("config"), QStringLiteral("show")}, [&](const BackendReply &reply) {
@@ -628,7 +666,19 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
             const int index = preset->findData(key);
             if (!reply.ok || index < 0)
                 squashStatus->setText(i18n("Saved settings unavailable. Using Balanced."));
-            squashLoaded = true;
+            const auto saved = config.value(QStringLiteral("erofs_profiles")).toObject();
+            for (auto it = saved.begin(); it != saved.end(); ++it) {
+                if (!parseErofsProfile(it.value().toString()).valid()) continue;
+                erofsProfile->addItem(i18n("Saved: %1", it.key()), QStringLiteral("saved:%1").arg(it.key()));
+                erofsProfile->setItemData(erofsProfile->count() - 1, it.value().toString(), Qt::UserRole + 1);
+            }
+            const auto erofsDefault = config.value(QStringLiteral("erofs")).toObject()
+                .value(QStringLiteral("default_profile")).toString(QStringLiteral("fast"));
+            const int erofsIndex = erofsProfile->findData(erofsDefault);
+            erofsProfile->setCurrentIndex(qMax(0, erofsIndex));
+            if (!reply.ok || erofsIndex < 0) erofsHint->setText(i18n("Saved settings unavailable. Using Faster access."));
+            erofsPanel->setEnabled(true);
+            profilesLoaded = true;
             preset->setCurrentIndex(index < 0 ? preset->findData(QStringLiteral("balanced")) : index);
             codecPanel->setEnabled(true);
             showProfile();
@@ -677,7 +727,16 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
             ? imageName : QDir(outputDirectory).filePath(imageName);
         if (erofs()) {
             result.format = QStringLiteral("erofs");
-            result.formatArgs = {QStringLiteral("--compression"), erofsCodec->currentData().toString()};
+            const auto key = erofsProfile->currentData().toString();
+            auto settings = erofsPreset(key);
+            if (key == QLatin1String("custom"))
+                settings = {erofsCodec->currentData().toString(), erofsLevel->currentData().toInt(), cluster->currentData().toInt()};
+            else if (key.startsWith(QLatin1String("saved:")))
+                settings = parseErofsProfile(erofsProfile->currentData(Qt::UserRole + 1).toString());
+            if (!settings.valid()) { result.accepted = false; return; }
+            result.formatArgs = {QStringLiteral("--compression"), settings.codec,
+                                 QStringLiteral("--erofs-level"), QString::number(settings.level),
+                                 QStringLiteral("--erofs-cluster-kib"), QString::number(settings.clusterKiB)};
         } else if (squash()) {
             result.format = QStringLiteral("squashfs");
             const auto key = preset->currentData().toString();
@@ -804,7 +863,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
         sampleButton->setEnabled(squash() || ready);
         sampleButton->setToolTip(squash() ? i18n("Compare Balanced and Faster access on up to 8 MiB without changing your settings.")
                                           : i18n("Compare two compression speeds on up to 8 MiB without changing your settings."));
-        if (squash()) loadSquash();
+        if (squash() || erofs()) loadProfiles();
         codecPanel->setVisible(squash());
         squashStatus->setVisible(squash());
         retryButton->hide();
