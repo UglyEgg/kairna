@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 #include "erofsreader.h"
+#include "extraction.h"
 #include "erofsbridge.h"
 #include "readersession.h"
 #include <QString>
@@ -132,6 +133,44 @@ public:
   explicit ErofsReader(char const *path) : fs(kairna_erofs_open(path), kairna_erofs_close) {
     if (!fs) throw std::runtime_error("Expected a readable, self-contained EROFS image");
   }
+  void extract(char const *destination, std::span<char *> paths) const {
+    extraction::extract(*this, destination, paths,
+      [&](const std::string &path) -> std::optional<extraction::Entry> {
+        validate(path);
+        kairna_erofs_entry entry{};
+        const int rc = kairna_erofs_stat(fs.get(), path.c_str(), &entry);
+        if (rc == -ENOENT) return {};
+        if (rc) throw std::runtime_error("Cannot read EROFS entry: " + path);
+        extraction::Entry result{entry.mode, {static_cast<time_t>(entry.mtime),
+            static_cast<long>(entry.nsec)}, {}, std::string(entry.target, entry.length)};
+        if (entry.links > 1) result.hardLink = entry.nid;
+        return result;
+      },
+      [&](const std::string &path, auto &enqueue) {
+        // No exceptions may cross the libEROFS callback boundary.
+        struct Context {
+          const std::string &parent;
+          decltype(enqueue) push;
+          std::exception_ptr error;
+        } context{path, enqueue, {}};
+        const int rc = kairna_erofs_list(fs.get(), path.c_str(),
+          [](void *opaque, const char *raw, size_t length, uint32_t, uint64_t) noexcept {
+            auto &ctx = *static_cast<Context *>(opaque);
+            try {
+              std::string name(raw, length);
+              validateName(name);
+              ctx.push(ctx.parent == "/" ? "/" + name : ctx.parent + "/" + name);
+              return 0;
+            } catch (...) {
+              ctx.error = std::current_exception();
+              return 1;
+            }
+          }, &context);
+        if (context.error) std::rethrow_exception(context.error);
+        if (rc) throw std::runtime_error("Cannot enumerate EROFS directory: " + path);
+      });
+  }
+
   // Keep a bounded summary per active directory. No file data is read.
   struct Walk {
     kairna_erofs *fs;
@@ -244,6 +283,13 @@ void erofsStatus(char const *path, ErofsReport report) {
   }
   if (original != identity(path)) throw std::runtime_error("EROFS image changed");
   std::cout << result.dump() << std::endl;
+}
+
+void extractErofs(char const *path, char const *destination, std::span<char *> paths) {
+  const auto original = identity(path);
+  ErofsReader reader(path);
+  reader.extract(destination, paths);
+  if (original != identity(path)) throw std::runtime_error("EROFS image changed during extraction");
 }
 
 int erofsSession(char const *path, bool preview) {

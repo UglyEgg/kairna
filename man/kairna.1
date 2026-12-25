@@ -181,7 +181,7 @@ are literal, absolute image paths; directory selections include their descendant
 and empty directories. Overlapping selections are collapsed. Symlinks are
 preserved without following them. Missing paths and dot components are rejected.
 Selected extraction cannot be combined with --arg.
-SquashFS restores modification times and hard links among extracted
+SquashFS and EROFS restore modification times and hard links among extracted
 regular files. Newly created parent directories retain their creation-time
 timestamps. File permissions remain private to the extracting user.
 .SS checksum export

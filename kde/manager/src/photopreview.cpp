@@ -143,7 +143,7 @@ public:
         m_next = buttons->addButton(i18n("Next"), QDialogButtonBox::ActionRole);
         auto *extractButton = buttons->addButton(m_isText ? i18n("Extract File…") : i18n("Extract Photo…"), QDialogButtonBox::ActionRole);
         if (imageCapabilities(m_image).requiresReaderSession) m_direct = true;
-        extractButton->setVisible(!imageCapabilities(m_image).utilityOnly());
+        extractButton->setVisible(imageCapabilities(m_image).canExtract());
         connect(extractButton, &QPushButton::clicked, this, [this, parent, extract = std::move(extract)] {
             const auto index = m_requested;
             const auto path = m_photos.at(index);

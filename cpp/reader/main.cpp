@@ -441,6 +441,11 @@ int main(int argc, char **argv) {
          command != "extract-selected" && command != "ls" && command != "find"))
       throw std::invalid_argument("invalid reader protocol arguments");
     if ((command == "extract" || command == "extract-selected") &&
+        imageCapabilities(QString::fromLocal8Bit(argv[2])).format == ImageFormat::Erofs) {
+      image::extractErofs(argv[2], argv[3], std::span(argv + 4, argc - 4));
+      return 0;
+    }
+    if ((command == "extract" || command == "extract-selected") &&
         readerBackend(argv[2]) == ImageBackend::SquashFS) {
       image::extractSquash(argv[2], argv[3], std::span(argv + 4, argc - 4));
       return 0;

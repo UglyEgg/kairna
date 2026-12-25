@@ -496,9 +496,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     connect(m_fileBrowser, &ImageBrowserWidget::defaultOpenRequested, this, &DwarfsManagerWindow::openImageFile);
     connect(m_fileBrowser, &ImageBrowserWidget::fileActivated, this, [this](const QString &path) {
         if (!isPreviewPhoto(path) && !isPreviewText(path)) {
-            if (imageCapabilities(currentImage()).utilityOnly())
-                statusBar()->showMessage(i18n("Preview is unavailable for this file."), 5000);
-            else if (!m_standalone) openImageFile(path);
+            if (!m_standalone && !imageCapabilities(currentImage()).utilityOnly()) openImageFile(path);
             else statusBar()->showMessage(i18n("Preview is unavailable for this file. Use Extract Selected to save it."), 5000);
             return;
         }
@@ -1158,7 +1156,7 @@ void DwarfsManagerWindow::showStatus(const QString &path,
     const bool haveMountpoint = m_currentStatus.mounted && !details.mountpoint.isEmpty();
     m_mountpoint->setFullText(haveMountpoint ? QDir::toNativeSeparators(details.mountpoint) : QString());
     m_mountFrame->setVisible(haveMountpoint);
-    m_state->setText(imageCapabilities(path).utilityOnly() ? i18n("EROFS · Browse only") : details.mounted ? i18n("Mounted") : i18n("Not Mounted"));
+    m_state->setText(imageCapabilities(path).utilityOnly() ? i18n("EROFS · Read-only") : details.mounted ? i18n("Mounted") : i18n("Not Mounted"));
     m_stateIcon->setPixmap(QIcon::fromTheme(details.mounted ? QStringLiteral("kairna-volume")
                                                            : documentIcon(path)).pixmap(22, 22));
     if (m_operationBusy) statusBar()->showMessage(m_operationMessage);
@@ -1221,10 +1219,10 @@ void DwarfsManagerWindow::updateActions()
     m_mountAction->setIcon(QIcon::fromTheme(mounted ? QStringLiteral("media-eject") : QStringLiteral("media-mount")));
     m_browseAction->setEnabled(!m_standalone && idle && full && (mounted || ready));
     m_browseAction->setText(mounted ? i18n("Open Mounted Folder") : i18n("Browse Image in Dolphin"));
-    m_extractAction->setEnabled(full && idle && ready);
+    m_extractAction->setEnabled(imageCapabilities(image).canExtract() && idle && ready);
     m_fileBrowser->setEnabled(idle && ready);
     m_findAction->setEnabled(idle && ready);
-    m_extractSelectedAction->setEnabled(full && idle && ready && m_imageViews->currentIndex() == 1
+    m_extractSelectedAction->setEnabled(imageCapabilities(image).canExtract() && idle && ready && m_imageViews->currentIndex() == 1
         && m_fileBrowser->imagePath() == image && m_fileBrowser->isReady() && !m_fileBrowser->selectedPaths().isEmpty());
     m_compareAction->setEnabled(idle && ready && imageCapabilities(image).comparison);
     m_verifyAction->setEnabled(idle && source && imageCapabilities(image).integrityCheck());
@@ -1385,7 +1383,7 @@ void DwarfsManagerWindow::startExtraction(const QStringList &paths, const QStrin
 {
     const bool comparison = !comparisonSource.isEmpty();
     const QString image = comparison ? comparisonSource : currentImage();
-    if (imageCapabilities(image).utilityOnly()) return;
+    if (!imageCapabilities(image).canExtract()) return;
     if ((!comparison && m_busy) || m_operationBusy || m_resolvingDestination || image.isEmpty()) return;
     if (comparison && (paths.isEmpty() || !expected)) {
         showInlineError(i18n("The image changed. Compare the images again."));

@@ -19,7 +19,8 @@ To browse a self-contained `.erofs` image, open it in Kairna or drop it
 onto the window. Use **Find in Image** to search by name and **Preview**
 to view supported photos and text. Overview and Dolphin’s Properties dialog show image details. Size Map
 shows logical file sizes, counting each hard-linked name separately and
-excluding symlink targets. EROFS support is currently browse-only.
+excluding symlink targets. Use **Extract All** or select items in **Files** and
+choose **Extract Selected**. EROFS mounting and creation are unavailable.
 Images that need separate data devices are unsupported.
 
 To create a SquashFS image, right-click a folder in Dolphin and choose

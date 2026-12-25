@@ -98,3 +98,20 @@ struct kairna_erofs_info kairna_erofs_metadata(struct kairna_erofs *fs)
         .chunks = erofs_sb_has_chunked_file(sb)
     };
 }
+
+int kairna_erofs_stat(struct kairna_erofs *fs, const char *path, struct kairna_erofs_entry *entry)
+{
+    struct erofs_inode inode = { .sbi = &fs->sb };
+    int rc = erofs_ilookup(path, &inode);
+    if (rc) return rc;
+    *entry = (struct kairna_erofs_entry){
+        .nid = inode.nid, .mtime = inode.i_mtime, .nsec = inode.i_mtime_nsec,
+        .mode = inode.i_mode, .links = inode.i_nlink
+    };
+    if (!S_ISLNK(inode.i_mode)) return 0;
+    if (!inode.i_size || inode.i_size > sizeof(entry->target)) return -EINVAL;
+    entry->length = inode.i_size;
+    struct erofs_vfile file;
+    rc = erofs_iopen(&file, &inode);
+    return rc ? rc : erofs_pread(&file, entry->target, entry->length, 0);
+}

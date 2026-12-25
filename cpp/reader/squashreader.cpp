@@ -5,6 +5,7 @@
 #include <cstring>
 #include <climits>
 #include "squashreader.h"
+#include "extraction.h"
 #include "readersession.h"
 
 #include <sqfs/compressor.h>
@@ -75,26 +76,6 @@ public:
     return static_cast<size_t>(n);
   }
 };
-
-[[noreturn]] void failWrite(char const *what) {
-  throw std::system_error(errno, std::generic_category(), what);
-}
-
-struct Descriptor {
-  int fd;
-  explicit Descriptor(int value) : fd(value) {
-    if (fd < 0) failWrite("Cannot open extraction destination");
-  }
-  Descriptor(Descriptor const &) = delete;
-  Descriptor &operator=(Descriptor const &) = delete;
-  ~Descriptor() { if (fd >= 0) ::close(fd); }
-};
-
-bool localLink(std::string const &target) {
-  const std::filesystem::path link(target);
-  return !target.empty() && !link.is_absolute() && !target.contains('\0') &&
-         std::find(link.begin(), link.end(), "..") == link.end();
-}
 
 class SquashReader final : public IndexedReader, public Search {
   sqfs_super_t super{};
@@ -304,7 +285,7 @@ public:
     if (!node) return -ENOENT;
     if (!size || !S_ISLNK(node->base.mode)) return -EINVAL;
     std::string target(reinterpret_cast<char const *>(node->extra), node->payload_bytes_used);
-    if (!localLink(target)) return -EACCES;
+    if (!extraction::localLink(target)) return -EACCES;
     if (target.size() >= size) return -ENAMETOOLONG;
     std::memcpy(buffer, target.c_str(), target.size() + 1);
     return 0;
@@ -336,119 +317,24 @@ public:
     return 0;
   }
 
-  // The CLI owns an empty, private staging directory. Walk every output
-  // component relative to its descriptor, never through an extracted link.
   void extract(char const *destination, std::span<char *> requested) const {
-    constexpr int flags = O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC;
-    Descriptor root(::open(destination, flags));
-    if (!std::filesystem::is_empty(destination))
-      throw std::invalid_argument("Expected an empty extraction directory");
-
-    std::set<std::string> selected;
-    if (requested.empty()) selected.insert("/");
-    for (auto arg : requested) {
-      std::string path(arg);
-      if (!lookup(path)) throw std::invalid_argument("Selected item not found: " + path);
-      selected.insert(path);
-    }
-    // Apply directory times after their children have been created. Only
-    // keep link targets from this extraction, never from the source tree.
-    struct Task { std::string path; bool finish; };
-    std::vector<Task> pending;
-    std::map<uint32_t, std::string> links;
-    size_t linkBytes = 0;
-    size_t queued = 0;
-    auto enqueue = [&](std::string path, bool finish = false) {
-      queued += path.size();
-      if (queued > (16U << 20) || pending.size() >= 131072)
-        throw std::length_error("SquashFS extraction queue too large");
-      pending.push_back({std::move(path), finish});
-    };
-    for (auto const &path : selected) {
-      auto parent = std::filesystem::path(path).parent_path();
-      while (parent != "/" && !selected.contains(parent.string()))
-        parent = parent.parent_path();
-      if (path == "/" || !selected.contains(parent.string())) enqueue(path);
-    }
-
-    std::array<char, 128 * 1024> buffer;
-    while (!pending.empty()) {
-      auto [path, finish] = std::move(pending.back());
-      pending.pop_back();
-      queued -= path.size();
-      auto inode = lookup(path);
-      if (!inode) throw std::runtime_error("SquashFS entry disappeared");
-      const auto mode = inode->base.mode;
-      const auto relative = std::filesystem::path(path).relative_path();
-      Descriptor parent(::dup(root.fd));
-      for (auto const &part : relative.parent_path()) {
-        if (::mkdirat(parent.fd, part.c_str(), 0700) && errno != EEXIST)
-          failWrite("Cannot create output directory");
-        Descriptor next(::openat(parent.fd, part.c_str(), flags));
-        std::swap(parent.fd, next.fd);
-      }
-      auto name = relative.filename().string();
-      const timespec times[] = {{0, UTIME_OMIT}, {static_cast<time_t>(inode->base.mod_time), 0}};
-      if (finish) {
-        Descriptor dir(path == "/" ? ::dup(root.fd) : ::openat(parent.fd, name.c_str(), flags));
-        if (::futimens(dir.fd, times)) failWrite("Cannot restore directory time");
-        continue;
-      }
-      if (S_ISDIR(mode)) {
-        enqueue(path, true);
-        if (path != "/" && ::mkdirat(parent.fd, name.c_str(), 0700))
-          failWrite("Cannot create output directory");
+    extraction::extract(*this, destination, requested,
+      [&](const std::string &path) -> std::optional<extraction::Entry> {
+        auto inode = lookup(path);
+        if (!inode) return {};
+        extraction::Entry e{inode->base.mode, {static_cast<time_t>(inode->base.mod_time), 0}, {}, {}};
+        if (inode->base.type == SQFS_INODE_EXT_FILE && inode->data.file_ext.nlink > 1)
+          e.hardLink = inode->base.inode_number;
+        if (S_ISLNK(e.mode))
+          e.target.assign(reinterpret_cast<char const *>(inode->extra), inode->payload_bytes_used);
+        return e;
+      },
+      [&](const std::string &path, auto &enqueue) {
+        auto inode = lookup(path);
+        if (!inode) throw std::runtime_error("Missing SquashFS directory");
         check(sqfs_dir_reader_open_dir(dirs.get(), inode.get(), 0));
         while (auto child = nextPath(path)) enqueue(std::move(*child));
-      } else if (S_ISREG(mode)) {
-        if (inode->base.type == SQFS_INODE_EXT_FILE && inode->data.file_ext.nlink > 1) {
-          auto [it, first] = links.try_emplace(inode->base.inode_number, path);
-          if (!first) {
-            const auto previous = std::filesystem::path(it->second).relative_path();
-            Descriptor source(::dup(root.fd));
-            for (const auto &part : previous.parent_path()) {
-              Descriptor next(::openat(source.fd, part.c_str(), flags));
-              std::swap(source.fd, next.fd);
-            }
-            if (::linkat(source.fd, previous.filename().c_str(), parent.fd, name.c_str(), 0))
-              failWrite("Cannot restore hard link");
-            continue;
-          }
-          linkBytes += path.size();
-          if (links.size() > 131072 || linkBytes > (16U << 20))
-            throw std::length_error("SquashFS hard-link table too large");
-        }
-        auto input = open(path, UINT64_MAX);
-        if (!input) throw std::runtime_error("Cannot open SquashFS member");
-        Descriptor out(::openat(parent.fd, name.c_str(),
-            O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0600));
-        for (uint64_t offset = 0; offset < input->size();) {
-          const size_t count = input->read(offset, buffer);
-          if (!count) throw std::runtime_error("Unexpected end of SquashFS file");
-          size_t done = 0;
-          while (done < count) {
-            auto n = ::write(out.fd, buffer.data() + done, count - done);
-            if (n < 0 && errno == EINTR) continue;
-            if (n < 0) failWrite("Cannot write SquashFS file");
-            if (!n) throw std::runtime_error("Short output write");
-            done += static_cast<size_t>(n);
-          }
-          offset += count;
-        }
-        if (::futimens(out.fd, times)) failWrite("Cannot restore file time");
-        if (::fchmod(out.fd, 0600 | (mode & 0100))) failWrite("Cannot apply file mode");
-        if (::close(std::exchange(out.fd, -1))) failWrite("Cannot finish output file");
-      } else if (S_ISLNK(mode)) {
-        std::string target(reinterpret_cast<char const *>(inode->extra), inode->payload_bytes_used);
-        if (!localLink(target))
-          throw std::runtime_error("Cannot extract a link with an absolute or parent path: " + path);
-        if (::symlinkat(target.c_str(), parent.fd, name.c_str())) failWrite("Cannot create link");
-        if (::utimensat(parent.fd, name.c_str(), times, AT_SYMLINK_NOFOLLOW))
-          failWrite("Cannot restore symbolic link time");
-      } else {
-        throw std::runtime_error("Cannot extract special file: " + path);
-      }
-    }
+      });
   }
 
   Json children(std::string const &path, size_t budget) const override {

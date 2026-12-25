@@ -470,7 +470,7 @@ void ImageBrowserWidget::setImage(const QString &path)
     cancel();
     m_ready = false;
     m_reader.close();
-    m_extract->setVisible(!imageCapabilities(path).utilityOnly());
+    m_extract->setVisible(imageCapabilities(path).canExtract());
     m_direct = imageCapabilities(path).requiresReaderSession || ReaderSession::enabled();
     m_image = path;
     m_identity = identity();

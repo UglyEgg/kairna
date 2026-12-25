@@ -278,7 +278,9 @@ J read_command(Input const &in, Config const &) {
     return details;
   }
   const auto backend = imageBackend(qs(image.string()));
-  if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
+  if (backend == ImageBackend::Unavailable &&
+      !(in.command == "extract" && imageCapabilities(qs(image.string())).canExtract()))
+    throw Error(2, "Unsupported image format");
   if (in.command == "cat") {
     auto inner = in.positions[1];
     fs::path dest = output_path(in.positions[2]);
@@ -351,8 +353,8 @@ J read_command(Input const &in, Config const &) {
     }
     fs::path extract_dest = staging->path().toStdString();
     auto args = extractionArguments(in.many("arg"));
-    if (!args.empty() && backend == ImageBackend::SquashFS)
-      throw Error(2, "DwarFS extraction options cannot be used with SquashFS");
+    if (!args.empty() && backend != ImageBackend::DwarFS)
+      throw Error(2, "DwarFS extraction options require a DwarFS image");
     Run r;
     auto paths = in.many("path");
     if (!paths.empty()) {
