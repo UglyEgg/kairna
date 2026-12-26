@@ -175,8 +175,8 @@ AboutDialog::AboutDialog(QWidget *parent)
 
     auto *artButton = new QToolButton(aboutContent);
     artButton->setAutoRaise(true);
-    artButton->setAccessibleName(i18n("Kairna artwork"));
-    artButton->setToolTip(i18n("Show the DwarFS banner"));
+    artButton->setToolTip(i18n("Show the original DwarFS banner"));
+    artButton->setAccessibleName(artButton->toolTip());
     artButton->setCursor(Qt::PointingHandCursor);
     artButton->setFixedSize(184, 184);
     artButton->setIcon(QIcon(QStringLiteral(":/kairna-tray/resources/kairna-app.svg")));
@@ -199,7 +199,7 @@ AboutDialog::AboutDialog(QWidget *parent)
 
     identity->addWidget(wrappedLabel(i18n("<b>Filesystem image manager for KDE Plasma</b>"), aboutContent));
     identity->addWidget(wrappedLabel(
-        i18n("Create, browse, mount, and extract compressed filesystem images with Kairna and Dolphin."),
+        i18n("Create, browse, mount and extract DwarFS, SquashFS and EROFS images with Kairna and Dolphin."),
         aboutContent));
     auto *linkRow = new QHBoxLayout();
     linkRow->setContentsMargins(0, 4, 0, 0);
@@ -269,8 +269,8 @@ AboutDialog::AboutDialog(QWidget *parent)
 
     root->addWidget(separator(aboutContent));
     root->addWidget(wrappedLabel(
-        i18n("Kairna is an independent project and is not affiliated with or endorsed by the DwarFS project. "
-             "DwarFS was created by Marcus Holland-Moritz."),
+        i18n("Kairna is an independent project. It is not affiliated with or endorsed by KDE "
+             "or the DwarFS, SquashFS or EROFS projects."),
         aboutContent));
     auto *copyright = new QLabel(QStringLiteral("© 2026 Richard Majewski"), aboutContent);
     copyright->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -312,6 +312,20 @@ AboutDialog::AboutDialog(QWidget *parent)
         i18n("Created by <a href=\"%1\">Marcus Holland-Moritz and contributors</a>. "
              "Kairna builds and ships checksum-pinned DwarFS 0.15.10 libraries.",
              QStringLiteral("https://github.com/mhx/dwarfs")),
+        foundationBox));
+    foundationLayout->addWidget(separator(foundationBox));
+    foundationLayout->addWidget(creditRow(
+        QStringLiteral("folder-compress"),
+        i18n("SquashFS"),
+        i18n("Powered by libsquashfs from <a href=\"%1\">squashfs-tools-ng</a>.",
+             QStringLiteral("https://github.com/AgentD/squashfs-tools-ng")),
+        foundationBox));
+    foundationLayout->addWidget(separator(foundationBox));
+    foundationLayout->addWidget(creditRow(
+        QStringLiteral("folder-compress"),
+        i18n("EROFS"),
+        i18n("Uses the reader and writer from <a href=\"%1\">erofs-utils</a>.",
+             QStringLiteral("https://github.com/erofs/erofs-utils")),
         foundationBox));
     foundationLayout->addWidget(separator(foundationBox));
     foundationLayout->addWidget(creditRow(

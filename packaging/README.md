@@ -68,9 +68,9 @@ archive; their source and license are included in the package.
 The complete release set requires the qualified Arch package and its extra
 source archive alongside both Fedora architectures, Debian and Ubuntu.
 
-## Standalone Utility packages
+## Standalone Kairna packages
 
-The x86-64 Flatpak and AppImage run Kairna on Wayland. Utility can
+The x86-64 Flatpak and AppImage run Kairna on Wayland. Kairna can
 create images, browse and search without mounting, check integrity, and extract
 all or selected files. Use a native package for mounting, Dolphin menus,
 Properties, thumbnails, and the Plasma tray. The standalone packages have their
@@ -125,7 +125,7 @@ bash packaging/test-package.sh neon
 ```
 
 The output is `build-out/neon/kairna_VERSION-1_neon24.04_amd64.deb`.
-It contains the native Dolphin plugins, tray, Utility and pinned DwarFS engine.
+It contains the native Dolphin plugins, tray and bundled filesystem libraries.
 When fmt from the base system is too old, the build links a checksummed fmt
 12.1.0 statically and includes its corresponding source and license.
 Container installation checks and desktop acceptance are separate gates.

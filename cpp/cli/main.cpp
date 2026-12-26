@@ -17,8 +17,8 @@ int main(int argc, char **argv) {
     auto in = parse(raw);
     if (in.meta == MetaCommand::Version) {
       std::cout << "kairna " CTL_VERSION
-                   "\nUnofficial KDE integration for DwarFS, SquashFS and EROFS.\nNot "
-                   "affiliated with or endorsed by the DwarFS project.\n";
+                   "\nIndependent KDE Plasma integration for DwarFS, SquashFS and EROFS.\nNot "
+                   "affiliated with or endorsed by KDE or the upstream filesystem projects.\n";
       return 0;
     }
     if (in.meta == MetaCommand::Help) {

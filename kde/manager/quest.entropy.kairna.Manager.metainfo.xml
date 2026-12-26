@@ -24,7 +24,7 @@
   <url type="help">https://kairna.entropy.quest/guide/</url>
   <url type="vcs-browser">https://github.com/UglyEgg/kairna</url>
   <releases>
-    <release version="1.5.0" type="development" date="2026-12-23"/>
+    <release version="2.0.0" type="development" date="2026-12-26"/>
   </releases>
   <content_rating type="oars-1.1"/>
 </component>

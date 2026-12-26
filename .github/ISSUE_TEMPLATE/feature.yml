@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement to the everyday DwarFS workflow
+description: Suggest an improvement to working with filesystem images in Kairna
 title: "[Feature] "
 body:
   - type: textarea

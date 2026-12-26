@@ -19,7 +19,7 @@
   <url type="homepage">https://kairna.entropy.quest/</url>
   <url type="bugtracker">https://github.com/UglyEgg/kairna/issues</url>
   <releases>
-    <release version="1.5.0" type="development" date="2026-12-23"/>
+    <release version="2.0.0" type="development" date="2026-12-26"/>
   </releases>
   <content_rating type="oars-1.1"/>
 </component>

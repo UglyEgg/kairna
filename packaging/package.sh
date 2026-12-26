@@ -25,7 +25,7 @@ Conflicts: dwarfs-dolphin, dwarfsctl, dwarfsctl-integration
 Requires: fuse3, coreutils, shared-mime-info, desktop-file-utils, qt6-qtwayland, dbus-daemon
 Recommends: dolphin
 %description
-C++ backend, pinned DwarFS engine, Dolphin actions, KIO browsing, tray and thumbnails.
+Manage DwarFS, SquashFS and EROFS images with Dolphin, KIO and the Plasma tray.
 %prep
 %build
 %install
@@ -41,10 +41,10 @@ chown -R root:root %{buildroot}
 %config(noreplace) /etc/kairna/config.toml
 /etc/xdg/autostart/kairna-tray.desktop
 %changelog
-* Fri Dec 04 2026 Richard Majewski <uglyegg@entropy.quest> - $version-1
-- Improve Dolphin recovery, native thumbnails and portal folder selection.
+* Sat Dec 26 2026 Richard Majewski <uglyegg@entropy.quest> - $version-1
+- Introduce Kairna with DwarFS, SquashFS and EROFS support.
 * Sat Nov 14 2026 UglyEgg <uglyegg@users.noreply.github.com> - 0.13.0-1
-- First public release.
+- First public DwarFSctl release.
 SPEC
   rpmbuild -bb --define "_topdir $work" --define '_build_id_links none' --define 'debug_package %{nil}' "$work/SPECS/package.spec"
   find "$work/RPMS" -name '*.rpm' -exec cp '{}' "$out/" \;
@@ -91,7 +91,7 @@ Depends: $deps, fuse3, $checksum_tools, shared-mime-info, desktop-file-utils, qt
 Conflicts: dwarfs-dolphin, dwarfsctl, dwarfsctl-integration
 Recommends: dolphin
 Description: Kairna filesystem image manager for KDE Plasma
- C++ backend, pinned DwarFS engine, Dolphin actions, KIO browsing, tray and thumbnails.
+ Manage DwarFS, SquashFS and EROFS images with Dolphin, KIO and the Plasma tray.
 CTRL
   echo /etc/kairna/config.toml > "$work/payload/DEBIAN/conffiles"
   dpkg-deb --root-owner-group --build "$work/payload" "$out/kairna_${version}-1_${ID}${VERSION_ID}_${arch}.deb"

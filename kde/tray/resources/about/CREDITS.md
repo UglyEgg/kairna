@@ -12,6 +12,10 @@ the Kairna icons and generated the homepage, repository and license artwork.
 [Marcus Holland-Moritz and contributors](https://github.com/mhx/dwarfs).
 Kairna builds and ships checksum-pinned DwarFS 0.15.10 libraries.
 
+**SquashFS** support uses libsquashfs from [squashfs-tools-ng](https://github.com/AgentD/squashfs-tools-ng).
+
+**EROFS** support uses selected components from [erofs-utils](https://github.com/erofs/erofs-utils).
+
 **Qt 6, KDE Frameworks 6, Plasma, and Dolphin** provide the native desktop
 platform.
 

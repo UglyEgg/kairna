@@ -1,63 +1,17 @@
 # Changelog
 
-Kairna continues the DwarFSctl project. The entries below describe the inherited development and release history.
+## Kairna 2.0.0 (unreleased)
 
-## Unreleased
+Kairna succeeds DwarFSctl. Existing DwarFS images work without conversion.
 
-- Reject malformed checksum records and escape special filenames in DwarFS checksum lists.
-- Report dry runs as plans without marking an output image as verified.
-- Choose Automatic compression for EROFS and recognize EROFS images by their amber document icon in Dolphin.
-- Verify EROFS images, export file checksums and compare contents across
-  EROFS, SquashFS and DwarFS.
-- Create self-contained EROFS images in Kairna and Dolphin. Choose how to
-  compress the image and preview its size before saving. Track files, input
-  and output sizes and the provisional compression ratio during creation.
+- Create, browse, search and extract DwarFS, SquashFS and self-contained EROFS images. Preview photos and text directly inside an image.
+- Mount all three formats read-only from Dolphin. Open them through `kairna:` without mounting, or keep using existing `dwarfs:` bookmarks.
+- Choose how images open from the desktop, compare contents across formats and explore folder sizes in Size Map.
+- Save compression profiles and defaults for each format, measure image size before saving and follow creation progress.
+- Check readability and export file checksums. DwarFS checksum lists now escape special filenames and reject malformed records.
+- Use the native package for Plasma integration or the standalone edition for direct image access. The KDE Linux companion is retired. KDE neon uses its native package.
 
-- Browse self-contained EROFS images in Kairna, search by filename and
-  preview photos and text without mounting.
-- Inspect EROFS image properties in Dolphin and Kairna and explore folder sizes in Size Map.
-- Extract a complete EROFS image or selected files and folders without mounting.
-- Manage profiles for DwarFS, SquashFS and EROFS in Settings → Image Creation.
-- Mount EROFS images read-only, open them from Dolphin and see them in Places.
-- Browse DwarFS, SquashFS and EROFS through `kairna:` in Dolphin. Existing `dwarfs:`
-  bookmarks remain supported.
-- Retire the inherited KDE Linux companion. KDE neon continues to use the
-  native Debian package.
-
-- Choose whether to browse or mount both image formats when opening them
-  from the desktop. Existing explicit file associations take precedence.
-- Preserve modification times and regular-file hard links during SquashFS
-  extraction. Export SHA-512/256 checksums for DwarFS and SquashFS.
-
-- Save named SquashFS profiles, choose a separate default for each format,
-  and compare compression on a small sample. Automatic uses file types and
-  sizes to choose between Balanced and Faster access.
-
-- Choose Balanced, Faster access or Smaller image when creating SquashFS
-  images in Dolphin or Kairna. Custom settings and the CLI let you adjust
-  the codec, compression level and block size.
-
-- Compare DwarFS and SquashFS images in any pairing. Verify Contents checks
-  matching regular files byte for byte.
-- Check SquashFS structure and read all regular files to find unreadable data.
-
-- Show SquashFS statistics in Overview, Size Map and Dolphin Properties.
-- Browse unmounted SquashFS images in Dolphin, drag files out of Kairna
-  and open them in their default applications on native KDE installations.
-- Display format-specific thumbnails for DwarFS and SquashFS images.
-
-- Browse SquashFS with the CLI using ls, find, peek, usage and cat.
-- Export SHA-256 and SHA-512 checksums for SquashFS files.
-- Create SquashFS images with Zstandard, gzip, XZ, LZ4 or legacy LZMA,
-  using the bundled writer, with live progress, cancellation and optional
-  measurement before saving.
-- Mount SquashFS images read-only and access them through Dolphin’s Places.
-  Mount, unmount or extract a SquashFS image from its Dolphin menu.
-- Browse SquashFS folders, find files by name and preview photos and text
-  without mounting the image.
-- Extract whole SquashFS images or selected files and folders into a new folder.
-
-## 1.5.0 (unreleased)
+## DwarFSctl 1.5.0
 
 - Utility keeps images open between requests so you can browse folders, search
   and move between photo or text previews with less waiting.
