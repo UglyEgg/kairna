@@ -6,11 +6,12 @@ cd -- "$(dirname -- "$0")"
 : "${podir:?set podir to the absolute output directory}"
 : "${XGETTEXT:=xgettext}"
 
-# Utility and the tray share a domain and compile code from the Dolphin plugin.
+# Desktop components share one catalog, including code loaded by Dolphin.
 mapfile -d '' sources < <(
-    find kde/manager/src kde/tray/src kde/common kde/kf6-plugin/src \
+    find kde/manager/src kde/tray/src kde/common kde/kf6-plugin/src kde/kio-worker/src \
         -type f \( -name '*.cpp' -o -name '*.h' \) -print0 | LC_ALL=C sort -z
 )
+sources+=(kde/open-image/main.cpp)
 # KDE's extraction runner may include options in XGETTEXT.
 options=()
 if $XGETTEXT --help | grep -F -- ' --no-git' >/dev/null; then

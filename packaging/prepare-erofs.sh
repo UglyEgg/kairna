@@ -21,4 +21,6 @@ if [[ $# -gt 1 ]]; then
     notices="$stage/usr/share/licenses/kairna/erofs-utils"
     install -Dm644 "$build/$name/COPYING" "$notices/COPYING"
     install -m644 "$build/$name"/LICENSES/{MIT,GPL-2.0} "$notices/"
+    # Preserve the embedded copyright, BSD terms and public-domain attribution.
+    install -m644 "$build/$name"/lib/{xxhash,sha256}.c "$notices/"
 fi

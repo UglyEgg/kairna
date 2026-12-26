@@ -96,11 +96,7 @@ target_compile_definitions(kairna-manager PRIVATE
 
 install(TARGETS kairna-manager RUNTIME DESTINATION ${KDE_INSTALL_BINDIR})
 
-# KDE release tooling provides one gettext catalog for the desktop apps.
-if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../po" AND NOT KF_SKIP_PO_PROCESSING)
-    find_package(Gettext REQUIRED)
-    ki18n_install("${CMAKE_CURRENT_SOURCE_DIR}/../../po")
-endif()
+include(../common/translations.cmake)
 install(FILES quest.entropy.kairna.Manager.desktop
     DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES quest.entropy.kairna.Manager.metainfo.xml

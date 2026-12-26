@@ -168,12 +168,11 @@ target_compile_definitions(
     PRIVATE KAIRNA_DOLPHIN_METADATA_FILE=\"${CMAKE_CURRENT_BINARY_DIR}/dwarfspropertiesplugin.json\"
 )
 
-# i18n: install translations if provided (gettext via KI18n).
-if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/po")
-  if (COMMAND ki18n_install)
-    ki18n_install(po)
-  endif()
-endif()
+# Dolphin owns the application domain. Resolve our plugin strings explicitly.
+foreach(plugin IN ITEMS dwarfsfileitemactionplugin dwarfspropertiesplugin)
+    target_compile_definitions(${plugin} PRIVATE TRANSLATION_DOMAIN="kairna")
+endforeach()
+include(../common/translations.cmake)
 
 # --- Tests -------------------------------------------------------------------
 # The envelope-text helpers shared by the checksum and integrity dialogs are

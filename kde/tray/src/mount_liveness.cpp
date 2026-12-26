@@ -219,6 +219,23 @@ void finishProbe(const QString &key, pid_t deferred = 0)
     if (deferred > 0) probes.children.emplace(deferred, key);
     else probes.admitted.erase(key);
 }
+
+// Child side only. Each message fits in PIPE_BUF. Never wait for a reader
+// or let the parent mistake an incomplete reply for a valid probe result.
+void sendProbeData(int fd, const void *data, size_t length)
+{
+    ssize_t written;
+    do {
+        written = ::write(fd, data, length);
+    } while (written < 0 && errno == EINTR);
+    if (written != static_cast<ssize_t>(length)) ::_exit(1);
+}
+
+bool probeSucceeded(int status)
+{
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
 // The caller exclusively owns pid until it transfers it to the deferred set.
 // Monotonic time bounds both the request and post-SIGKILL collection.
 bool awaitProbe(pid_t pid, int &status, bool &deferred)
@@ -259,7 +276,11 @@ QString boundedCanonicalFilePath(const QString &path, int *error)
         // without opening file contents; procfs reports the resolved kernel path.
         ::close(pipes[0]);
         const int fd = ::open(encoded.constData(), O_PATH | O_CLOEXEC);
-        if (fd < 0) { const int failure = errno; (void)::write(pipes[1], &failure, sizeof(failure)); ::_exit(1); }
+        if (fd < 0) {
+            const int failure = errno;
+            sendProbeData(pipes[1], &failure, sizeof(failure));
+            ::_exit(0); // Successfully reported the lookup error.
+        }
         char link[64] = "/proc/self/fd/";
         char digits[16]; int n = 0, value = fd;
         do { digits[n++] = char('0' + value % 10); value /= 10; } while (value);
@@ -269,8 +290,8 @@ QString boundedCanonicalFilePath(const QString &path, int *error)
         char resolved[PATH_MAX];
         const auto size = ::readlink(link, resolved, sizeof(resolved));
         const int failure = size > 0 && size < PATH_MAX ? 0 : errno;
-        (void)::write(pipes[1], &failure, sizeof(failure));
-        if (size > 0 && size < PATH_MAX) (void)::write(pipes[1], resolved, size);
+        sendProbeData(pipes[1], &failure, sizeof(failure));
+        if (size > 0 && size < PATH_MAX) sendProbeData(pipes[1], resolved, size);
         ::_exit(0);
     }
     ::close(pipes[1]);
@@ -279,7 +300,8 @@ QString boundedCanonicalFilePath(const QString &path, int *error)
     const bool finished = awaitProbe(pid, status, deferred);
     char resolved[PATH_MAX];
     int failure = EAGAIN;
-    const bool received = finished && ::read(pipes[0], &failure, sizeof(failure)) == sizeof(failure);
+    const bool received = finished && probeSucceeded(status)
+        && ::read(pipes[0], &failure, sizeof(failure)) == sizeof(failure);
     const auto size = received && failure == 0 ? ::read(pipes[0], resolved, sizeof(resolved)) : -1;
     if (error) *error = size > 0 ? 0 : failure == 0 ? EAGAIN : failure;
     ::close(pipes[0]);
@@ -310,7 +332,7 @@ QByteArray boundedRegularFileRead(const QString &path, int maximumBytes)
             used += count;
             if (used > maximumBytes) ::_exit(1);
         }
-        if (used) (void)::write(pipes[1], bytes, used);
+        if (used) sendProbeData(pipes[1], bytes, used);
         ::_exit(0);
     }
     ::close(pipes[1]);
@@ -318,7 +340,7 @@ QByteArray boundedRegularFileRead(const QString &path, int maximumBytes)
     int status = 0; bool deferred = false;
     const bool finished = awaitProbe(pid, status, deferred);
     char bytes[4096];
-    const auto size = finished ? ::read(pipes[0], bytes, maximumBytes) : -1;
+    const auto size = finished && probeSucceeded(status) ? ::read(pipes[0], bytes, maximumBytes) : -1;
     ::close(pipes[0]); finishProbe(key, deferred ? pid : 0);
     return size > 0 ? QByteArray(bytes, size) : QByteArray{};
 }
@@ -338,8 +360,8 @@ bool boundedFileStat(const QString &path, struct stat *result, int *error)
         struct stat value {};
         const int rc = ::stat(encoded.constData(), &value);
         const int statError = rc == 0 ? 0 : errno;
-        (void)::write(pipes[1], &statError, sizeof(statError));
-        if (rc == 0) (void)::write(pipes[1], &value, sizeof(value));
+        sendProbeData(pipes[1], &statError, sizeof(statError));
+        if (rc == 0) sendProbeData(pipes[1], &value, sizeof(value));
         ::_exit(0);
     }
     ::close(pipes[1]);
@@ -347,9 +369,10 @@ bool boundedFileStat(const QString &path, struct stat *result, int *error)
     int status = 0; bool deferred = false;
     const bool finished = awaitProbe(pid, status, deferred);
     int statError = EAGAIN;
-    const bool received = finished && ::read(pipes[0], &statError, sizeof(statError)) == sizeof(statError);
+    const bool received = finished && probeSucceeded(status)
+        && ::read(pipes[0], &statError, sizeof(statError)) == sizeof(statError);
     const auto size = received && statError == 0 ? ::read(pipes[0], result, sizeof(*result)) : -1;
-    if (error) *error = received ? statError : EAGAIN;
+    if (error) *error = size == sizeof(*result) ? 0 : (received && statError ? statError : EAGAIN);
     ::close(pipes[0]);
     finishProbe(key, deferred ? pid : 0);
     return size == sizeof(*result);

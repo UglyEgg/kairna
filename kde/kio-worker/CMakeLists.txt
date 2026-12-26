@@ -82,12 +82,7 @@ target_link_libraries(dwarfs PRIVATE
 #
 # A third suite that drives real images belongs here only behind the
 # KAIRNA_INTEGRATION=1 gate, so it cannot pass silently where tools are absent.
-# i18n: install translations if provided (gettext via KI18n), mirroring the plugin.
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/po")
-    if(COMMAND ki18n_install)
-        ki18n_install(po)
-    endif()
-endif()
+include(../common/translations.cmake)
 
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)

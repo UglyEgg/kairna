@@ -1,9 +1,9 @@
 Kairna is maintained by Richard Majewski <uglyegg@entropy.quest>.
 Application source: https://github.com/UglyEgg/kairna
 
-The EROFS reader uses selected sources from erofs-utils 1.9.4
-(https://github.com/erofs/erofs-utils/tree/v1.9.4), under the MIT and
-BSD-2-Clause license options. The archive in /usr/share/kairna/sources/
+The EROFS reader and writer use selected sources from erofs-utils 1.9.4
+(https://github.com/erofs/erofs-utils/tree/v1.9.4), under MIT,
+BSD-2-Clause and Unlicense terms. The archive in /usr/share/kairna/sources/
 contains the original copyright and license notices, including those for
 unused components. See /usr/share/licenses/kairna/erofs-utils/ and
 cpp/reader/erofs.cmake for the license texts and build selection.
@@ -23,7 +23,8 @@ complete GPL version 3 text is in /usr/share/common-licenses/GPL-3 and
 
 The Kairna AppStream metadata is dedicated under CC0-1.0.
 The two local patches to the MIT-licensed DwarFS extractor are distributed
-under the MIT license. Their source and the pinned upstream source archive
+under the MIT license. The build metrics and checksum patches are distributed
+under GPL-3.0-or-later. Their source and the pinned upstream source archive
 are installed under /usr/share/kairna/sources/.
 
 The bundled DwarFS code and header dependencies retain their own licenses

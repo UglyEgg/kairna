@@ -2,7 +2,9 @@
 
 The EROFS reader and writer use selected sources from erofs-utils 1.9.4
 (https://github.com/erofs/erofs-utils/tree/v1.9.4), under the MIT,
-BSD-2-Clause and Unlicense terms. The writer excludes the optional blob
+BSD-2-Clause and Unlicense terms. We select MIT for the dual-licensed
+library sources and BSD-2-Clause for Yann Collet’s xxHash implementation.
+The SHA-256 implementation is marked Unlicense and credits Tom St Denis. The writer excludes the optional blob
 store and its hash map. The archive in /usr/share/kairna/sources/
 contains the original copyright and license notices, including those for
 unused components. See /usr/share/licenses/kairna/erofs-utils/ and
@@ -51,11 +53,11 @@ terms, including LGPL-licensed libfuse. Its sources, patch and build recipe
 are included so the runtime can be rebuilt and relinked.
 
 The two local extractor patches retain the MIT terms of the upstream files
-they modify. The Kairna AppStream metadata is dedicated under CC0-1.0.
+they modify. The build metrics and checksum patches use GPL-3.0-or-later. The Kairna AppStream metadata is dedicated under CC0-1.0.
 
 Richard Majewski directed the Kairna visual identity. OpenAI Codex assisted
 with image generation and SVG artwork for the application and document icons.
 The homepage, repository and license shortcuts use images generated in Codex.
 
 DwarFS is a separate project by Marcus Holland-Moritz and contributors. This
-unofficial KDE integration is not affiliated with or endorsed by DwarFS.
+independent application is not affiliated with KDE or the filesystem projects.

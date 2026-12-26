@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <KLocalizedString>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDesktopServices>
@@ -24,10 +25,10 @@
 class OpenImageWindow : public QDialog {
 public:
     explicit OpenImageWindow(const QString &image, const QString &backend = kairna_kde::kairnaExe()) {
-        setWindowTitle(tr("Open filesystem image"));
+        setWindowTitle(i18n("Open filesystem image"));
         setMinimumWidth(440);
         auto *layout = new QVBoxLayout(this);
-        status = new QLabel(tr("Mounting %1…").arg(QFileInfo(image).fileName()), this);
+        status = new QLabel(i18n("Mounting %1…", QFileInfo(image).fileName()), this);
         status->setObjectName(QStringLiteral("mountStatus"));
         status->setTextFormat(Qt::PlainText);
         status->setWordWrap(true);
@@ -43,10 +44,10 @@ public:
         timer.setSingleShot(true);
         connect(&timer, &QTimer::timeout, this, [this] {
             process.kill();
-            fail(tr("Mounting did not finish in time. Check the tray for the image's current state."));
+            fail(i18n("Mounting did not finish in time. Check the tray for the image's current state."));
         });
         connect(&process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-            if (error == QProcess::FailedToStart) fail(tr("Cannot start the Kairna backend: %1").arg(process.errorString()));
+            if (error == QProcess::FailedToStart) fail(i18n("Cannot start the Kairna backend: %1", process.errorString()));
         });
         connect(&process, &QProcess::finished, this, [this](int code, QProcess::ExitStatus exitStatus) {
             if (!busy) return;
@@ -56,18 +57,18 @@ public:
             const auto envelope = QJsonDocument::fromJson(raw, &parseError).object();
             if (exitStatus != QProcess::NormalExit || code != 0 || parseError.error != QJsonParseError::NoError || !envelope.value(QStringLiteral("ok")).toBool()) {
                 auto message = envelope.value(QStringLiteral("error")).toObject().value(QStringLiteral("message")).toString();
-                if (message.isEmpty()) message = tr("The image could not be mounted.");
+                if (message.isEmpty()) message = i18n("The image could not be mounted.");
                 fail(message, QString::fromUtf8(raw.left(32768)) + QString::fromUtf8(process.readAllStandardError().left(32768)));
                 return;
             }
             mountpoint = envelope.value(QStringLiteral("details")).toObject().value(QStringLiteral("mountpoint")).toString();
             if (mountpoint.isEmpty() || !QFileInfo(mountpoint).isDir()) {
-                fail(tr("The backend did not return an accessible mount folder."));
+                fail(i18n("The backend did not return an accessible mount folder."));
                 return;
             }
             progress->setRange(0, 100);
             progress->setValue(100);
-            status->setText(tr("Opening mounted volume…"));
+            status->setText(i18n("Opening mounted volume…"));
             openFolder();
         });
         show();
@@ -95,7 +96,7 @@ private:
                 accept();
                 return;
             }
-            QMessageBox::critical(this, tr("Open mounted image"), tr("The image is mounted at %1, but the file manager could not be opened.").arg(mountpoint));
+            QMessageBox::critical(this, i18n("Open mounted image"), i18n("The image is mounted at %1, but the file manager could not be opened.", mountpoint));
             reject();
         };
         if (watcher->isFinished()) finish();
@@ -106,9 +107,9 @@ private:
         busy = false;
         timer.stop();
         progress->hide();
-        status->setText(tr("Mount failed"));
+        status->setText(i18n("Mount failed"));
         closeButton->setEnabled(true);
-        QMessageBox box(QMessageBox::Critical, tr("Cannot mount image"), message, QMessageBox::Ok, this);
+        QMessageBox box(QMessageBox::Critical, i18n("Cannot mount image"), message, QMessageBox::Ok, this);
         box.setTextFormat(Qt::PlainText);
         box.setDetailedText(details);
         box.exec();
@@ -125,8 +126,9 @@ private:
 #ifndef KAIRNA_OPEN_TEST
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
+    KLocalizedString::setApplicationDomain("kairna");
     if (app.arguments().size() != 2 || !isBrowsableImage(app.arguments().at(1))) {
-        QMessageBox::critical(nullptr, QObject::tr("Open filesystem image"), QObject::tr("Select one local DwarFS, SquashFS or EROFS image to open."));
+        QMessageBox::critical(nullptr, i18n("Open filesystem image"), i18n("Select one local DwarFS, SquashFS or EROFS image to open."));
         return 2;
     }
     const auto image = QFileInfo(app.arguments().at(1)).absoluteFilePath();
@@ -144,7 +146,7 @@ int main(int argc, char **argv) {
         // A failed preference read must never implicitly mount an image.
         const auto manager = QCoreApplication::applicationDirPath() + QStringLiteral("/kairna-manager");
         if (!QProcess::startDetached(manager, {image})) {
-            QMessageBox::critical(nullptr, QObject::tr("Open filesystem image"), QObject::tr("Could not start Kairna."));
+            QMessageBox::critical(nullptr, i18n("Open filesystem image"), i18n("Could not start Kairna."));
             app.exit(1);
         } else {
             app.quit();

@@ -2,7 +2,7 @@
 
 ## Supported version
 
-Security fixes are provided for the latest published kairna release.
+Security fixes are provided for the latest stable Kairna release. Reports about development builds are also welcome.
 
 ## Reporting a vulnerability
 

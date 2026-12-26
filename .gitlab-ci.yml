@@ -32,4 +32,12 @@ neon-qt6:
       stage_root=$(mktemp -d)
       trap 'rm -rf -- "$stage_root"' EXIT
       bash packaging/build-all.sh build/neon "$stage_root/payload"
-      appstreamcli validate --strict --no-net "$stage_root"/payload/usr/share/metainfo/*.metainfo.xml
+      # AppStream's TLD list omits .quest (https://www.iana.org/domains/root/db/quest.html).
+      for edition in Manager Utility; do
+        id="quest.entropy.kairna.$edition"
+        file="$stage_root/payload/usr/share/metainfo/$id.metainfo.xml"
+        if [ "$edition" = Utility ]; then file="packaging/portable/$id.metainfo.xml"; fi
+        actual=$(python3 -c 'import xml.etree.ElementTree as E,sys; print(E.parse(sys.argv[1]).findtext("id"))' "$file")
+        test "$actual" = "$id"
+        appstreamcli validate --strict --no-net --override=cid-maybe-not-rdns=pedantic "$file"
+      done

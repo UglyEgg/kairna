@@ -94,11 +94,7 @@ target_include_directories(kairna-tray PRIVATE
 
 install(TARGETS kairna-tray RUNTIME DESTINATION bin)
 
-# KDE release tooling provides one gettext catalog for the desktop apps.
-if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../po" AND NOT KF_SKIP_PO_PROCESSING)
-    find_package(Gettext REQUIRED)
-    ki18n_install("${CMAKE_CURRENT_SOURCE_DIR}/../../po")
-endif()
+include(../common/translations.cmake)
 
 # Tray StatusNotifier icons. Install as theme icons so Plasma can render them
 # at the correct panel size (no app-side rasterization).

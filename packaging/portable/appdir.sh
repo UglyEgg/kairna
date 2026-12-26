@@ -11,6 +11,10 @@ test ! -e "$appdir"
 id=quest.entropy.kairna.Utility
 portable="$repo/packaging/portable"
 mkdir -p "$appdir"
+for catalog in "$stage"/usr/share/locale/*/LC_MESSAGES/kairna.mo; do
+    [[ -f "$catalog" ]] || continue
+    install -Dm644 "$catalog" "$appdir/${catalog#"$stage/"}"
+done
 for executable in bin/kairna bin/kairna-manager libexec/kairna-engine; do
     install -Dm755 "$stage/usr/$executable" "$appdir/usr/$executable"
 done
@@ -27,15 +31,10 @@ for size in 16 22; do
     install -Dm644 "$repo/kde/tray/resources/kairna-app-$size.svg" "$dest/apps/$id.svg"
 done
 ln -s "$id.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/kairna.svg"
+# Include header dependencies and every backend's notices alongside its sources.
+mkdir -p "$appdir/usr/share/licenses"
+cp -a "$stage/usr/share/licenses/kairna" "$appdir/usr/share/licenses/"
 cp -a "$stage/usr/share/kairna" "$appdir/usr/share/"
-install -Dm644 "$repo/LICENSE" "$appdir/usr/share/licenses/kairna/LICENSE"
-install -Dm644 "$repo/THIRD_PARTY_NOTICES.md" "$appdir/usr/share/licenses/kairna/THIRD_PARTY_NOTICES.md"
-if [[ -d "$stage/usr/share/licenses/kairna/dwarfs" ]]; then
-    cp -a "$stage/usr/share/licenses/kairna/dwarfs" "$appdir/usr/share/licenses/kairna/"
-fi
-
-cp -a "$stage/usr/share/licenses/kairna/libsquashfs" "$appdir/usr/share/licenses/kairna/"
-cp -a "$stage/usr/share/licenses/kairna/erofs-utils" "$appdir/usr/share/licenses/kairna/"
 export APPIMAGE_EXTRACT_AND_RUN=1 QMAKE=${QMAKE:-qmake6}
 export PATH="$tools:$PATH"
 qt_plugins=$("$QMAKE" -query QT_INSTALL_PLUGINS)

@@ -36,22 +36,22 @@ dependency that is absent from Arch's official repositories.
 
 `just guard` runs the fast architecture checks. `just docs` validates repository
 links and renders the manual. The full distribution build remains the release
-gate because it exercises the bundled DwarFS engine and KDE components together.
+gate because it exercises the bundled image backends and KDE components together.
 
 ## Architecture
 
 - `cpp/cli/` implements the public CLI, configuration, locking and JSON output.
-- `cpp/reader/` builds the private engine from checksum-pinned DwarFS source.
+- `cpp/reader/` implements the image backends with pinned DwarFS, libsquashfs and erofs-utils sources.
 - `kde/kf6-plugin/` provides Dolphin actions and the Properties extension.
 - `kde/tray/` owns mount state, settings and the session D-Bus service.
-- `kde/manager/` provides the additive standalone image-management workspace;
-  it reuses the Dolphin and tray components and does not own mount state.
-- `kde/kio-worker/` exposes read-only `dwarfs:` locations.
+- `kde/manager/` provides the image manager.
+  It reuses the Dolphin and tray components and does not own mount state.
+- `kde/kio-worker/` handles read-only `kairna:` locations and existing `dwarfs:` bookmarks.
 - `kde/thumbnailer/` and `kde/mime/` provide file previews and identification.
 - `packaging/` contains container builds and native package assembly.
 
 All image operations pass through `kairna`. KDE components do not parse the
-configuration file, reproduce DwarFS option tables or invoke a shell. Mount and
+configuration file, duplicate format option tables or invoke a shell. Mount and
 unmount requests use the tray's Mounts1 service; the tray is the only process
 that changes mount state.
 
@@ -89,8 +89,14 @@ are not release-signing keys.
 
 ## Source and licensing
 
-DwarFS 0.15.10 is downloaded from its upstream release using the checksum in the
-build scripts. Packages ship the exact source archive and applicable licenses.
+The build checks source archives against SHA-256 pins. For DwarFS, see
+`packaging/build-reader.sh`. For libsquashfs and erofs-utils, see
+`packaging/build-squash-reader.sh` and `packaging/prepare-erofs.sh`.
+The EROFS source selection is in `cpp/reader/erofs.cmake`. Check the license
+of each additional translation unit before enabling it. Keep the package
+license fields, [notices](THIRD_PARTY_NOTICES.md) and Debian copyright
+information in sync with the files actually distributed.
+
 Before changing the pin, review upstream's format and codec compatibility,
 licenses and supported options. Run the [reference image tests](tests/reader/run.sh)
 and compare the packaged candidate with the preceding Kairna release. Check
@@ -102,6 +108,22 @@ reported during profile validation.
 Keep SPDX headers and third-party notices intact. New dependencies must be
 compatible with GPL-3.0-or-later redistribution on every supported distribution.
 
+## Working together
+
+Richard Majewski maintains Kairna and coordinates releases. Anyone can
+propose changes, review a patch, report a bug or contribute a translation.
+Use English for project discussions and code. For changes affecting a file
+format or a public interface, open an issue first and describe the user
+need, compatibility impact and alternatives. Record the decision and its
+rationale in the issue or pull request. Resolve disagreements through
+discussion and reproducible examples. The maintainer makes the final
+release decision.
+
+Use the [security reporting process](SECURITY.md) for sensitive reports.
+Contribute only material you can license under the applicable file terms.
+Include source, authorship and license details for imported work. Describe
+substantial AI assistance in your submission and review the result yourself.
+
 ## Submitting changes
 
 Keep commits focused and describe the behavior a reviewer should observe. Include
@@ -112,10 +134,11 @@ not product documentation.
 
 ## Desktop translations
 
-Kairna and the tray use the same KDE translation domain. Run
+The manager, tray, desktop opener, Dolphin plugins and KIO worker share
+the `kairna` translation domain. Run
 `podir=/absolute/output/path ./Messages.sh` with GNU gettext to extract
 `kairna.pot`. Put a translated catalog at `po/<language>/kairna.po`.
-With gettext installed, building and installing either desktop component
+With gettext installed, building and installing a translated component
 compiles and installs the catalog into the system locale directory. The source
 archive includes the catalogs when supplied by the translation workflow.
 
