@@ -54,7 +54,8 @@ private Q_SLOTS:
 
 private:
     void readOutput(QProcess::ProcessChannel channel);
-    bool captureOutput(QByteArray &target, const QByteArray &bytes);
+    bool captureOutput(QProcess::ProcessChannel channel, const QByteArray &bytes);
+    void flushPendingDiagnostic();
     bool m_responseExceeded = false;
     void initializeProcess(const QString &resource);
     void completeAfterCleanup();
@@ -74,6 +75,9 @@ private:
     QTimer m_timeout;
     QByteArray m_stdout;
     QByteArray m_stderr;
+    void retainDiagnostic(QByteArrayView bytes);
+    qsizetype m_responseBytes = 0;
+    bool m_longDiagnostic = false;
     QByteArray m_progressBuffer;
 };
 

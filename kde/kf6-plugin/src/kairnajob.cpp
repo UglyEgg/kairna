@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "kairnajob.h"
+#include <utility>
 
 #include <QDebug>
 #include <QCoreApplication>
@@ -439,6 +440,8 @@ void KairnaJob::initializeProcess(const QString &resource)
         readOutput(QProcess::StandardError);
         if (!guard) return;
 
+        flushPendingDiagnostic();
+
         if (error() != 0) {
             // errorOccurred already set an error and emitted result.
             return;
@@ -457,35 +460,64 @@ void KairnaJob::readOutput(QProcess::ProcessChannel channel)
     while (m_proc->bytesAvailable() > 0) {
         const auto chunk = m_proc->read(64 * 1024);
         if (chunk.isEmpty()) break;
-        auto &target = channel == QProcess::StandardOutput ? m_stdout : m_stderr;
-        if (!captureOutput(target, chunk) || m_stopping || channel != QProcess::StandardError) continue;
-        m_progressBuffer += chunk;
-        int newline;
-        while ((newline = m_progressBuffer.indexOf('\n')) >= 0) {
-            const auto obj = QJsonDocument::fromJson(m_progressBuffer.left(newline)).object();
-            m_progressBuffer.remove(0, newline + 1);
+        if (!captureOutput(channel, chunk) || channel != QProcess::StandardError) continue;
+        QByteArrayView rest(chunk);
+        while (!rest.empty()) {
+            const auto newline = rest.indexOf('\n');
+            const auto part = rest.first(newline < 0 ? rest.size() : newline + 1);
+            rest = rest.sliced(part.size());
+            if (m_longDiagnostic || m_progressBuffer.size() + part.size() > 65536) {
+                retainDiagnostic(m_progressBuffer);
+                m_progressBuffer.clear();
+                retainDiagnostic(part);
+                m_longDiagnostic = newline < 0;
+                continue;
+            }
+            m_progressBuffer.append(part);
+            if (newline < 0) break;
+            const auto line = std::exchange(m_progressBuffer, QByteArray{});
+            const auto obj = QJsonDocument::fromJson(line).object();
             if (obj.value(QStringLiteral("event")).toString() == QLatin1String("build_progress")) {
+                if (m_stopping) continue;
                 const QPointer<KairnaJob> guard(this);
                 Q_EMIT buildPhase(obj.value(QStringLiteral("phase")).toString());
                 if (!guard) return;
             } else if (obj.value(QStringLiteral("event")).toString() == QLatin1String("build_metrics")) {
+                if (m_stopping) continue;
                 const QPointer<KairnaJob> guard(this);
                 Q_EMIT buildMetrics(obj);
                 if (!guard) return;
+            } else {
+                retainDiagnostic(line);
             }
         }
-        if (m_progressBuffer.size() > 65536) m_progressBuffer.clear();
     }
     m_proc->setReadChannel(previous);
 }
 
-bool KairnaJob::captureOutput(QByteArray &target, const QByteArray &bytes)
+void KairnaJob::retainDiagnostic(QByteArrayView bytes)
+{
+    // One extra byte lets attachStdIoToEnvelope flag truncated diagnostics.
+    constexpr qsizetype limit = 256 * 1024 + 1;
+    if (m_stderr.size() < limit)
+        m_stderr.append(bytes.first(qMin(bytes.size(), limit - m_stderr.size())));
+}
+
+void KairnaJob::flushPendingDiagnostic()
+{
+    // A final stderr fragment without a newline is not a complete progress record.
+    retainDiagnostic(m_progressBuffer);
+    m_progressBuffer.clear();
+}
+
+bool KairnaJob::captureOutput(QProcess::ProcessChannel channel, const QByteArray &bytes)
 {
     if (m_responseExceeded) return false;
     if (m_req.responseLimit > 0) {
-        const auto remaining = qMax(qsizetype(0), m_req.responseLimit - m_stdout.size() - m_stderr.size());
+        const auto remaining = qMax(qsizetype(0), m_req.responseLimit - m_responseBytes);
         if (bytes.size() > remaining) {
-            target += bytes.first(remaining);
+            if (channel == QProcess::StandardOutput) m_stdout += bytes.first(remaining);
+            else retainDiagnostic(QByteArrayView(bytes).first(remaining));
             m_responseExceeded = true;
             m_progressBuffer.clear();
             m_envelope.details.insert(QStringLiteral("response_truncated"), true);
@@ -502,8 +534,10 @@ bool KairnaJob::captureOutput(QByteArray &target, const QByteArray &bytes)
             finishWhenStopped();
             return false;
         }
+        // Count progress records against explicit wire limits even when discarded.
+        m_responseBytes += bytes.size();
     }
-    target += bytes;
+    if (channel == QProcess::StandardOutput) m_stdout += bytes;
     return true;
 }
 
@@ -571,6 +605,8 @@ void KairnaJob::completeAfterCleanup()
     if (m_resultEmitted) return;
     readOutput(QProcess::StandardOutput);
     readOutput(QProcess::StandardError);
+    // A crash or timeout can bypass the normal finished handler.
+    flushPendingDiagnostic();
     if (m_cancelRequested && !m_terminalPending) {
         // Buffered output alone cannot prove exit success. A complete envelope
         // and an observed normal exit do provide a stronger terminal result.

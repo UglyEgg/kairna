@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "traydbus.h"
+#include <KJob>
+#include <QDBusVirtualObject>
 #include <KAbstractFileItemActionPlugin>
 #include <KFileItem>
 #include <KFileItemListProperties>
@@ -17,6 +20,21 @@
 #include <QTimer>
 #include <QtTest>
 
+class MountRecorder final : public QDBusVirtualObject {
+public:
+    QStringList requests;
+    QString introspect(const QString &) const override { return {}; }
+    bool handleMessage(const QDBusMessage &message, const QDBusConnection &bus) override
+    {
+        if (message.interface() != QLatin1String(dwarfsplugin::kMountsDbusInterface)) return false;
+        if (message.member() == QLatin1String("Mount"))
+            requests.append(message.arguments().value(0).toString());
+        else if (message.member() != QLatin1String("ListMounts"))
+            return false;
+        return bus.send(message.createReply(QStringLiteral(R"({"ok":true,"details":{"mounts":[]}})")));
+    }
+};
+
 class ActionRecoveryTest final : public QObject {
     Q_OBJECT
 private Q_SLOTS:
@@ -26,6 +44,17 @@ private Q_SLOTS:
 private:
     void checkRecovery(bool stalled)
     {
+        QCOMPARE(qEnvironmentVariableIntValue("KAIRNA_TEST_BUS"), 1);
+        MountRecorder recorder;
+        auto bus = QDBusConnection::sessionBus();
+        const auto service = QString::fromLatin1(dwarfsplugin::kTrayDbusService);
+        const auto path = QString::fromLatin1(dwarfsplugin::kMountsDbusPath);
+        QVERIFY(bus.registerVirtualObject(path, &recorder));
+        QVERIFY(bus.registerService(service));
+        const auto unregister = qScopeGuard([&] {
+            bus.unregisterService(service);
+            bus.unregisterObject(path);
+        });
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         const auto executable = directory.filePath(QStringLiteral("backend"));
@@ -120,12 +149,20 @@ else:
         auto *cancel = preparation->findChild<QPushButton *>();
         QVERIFY(cancel);
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(directory.filePath(QStringLiteral("preparing"))), 1000);
+        QPointer<KJob> settings = preparation->findChild<KJob *>();
+        QVERIFY(settings);
         cancel->click();
         QTRY_VERIFY_WITH_TIMEOUT(preparation.isNull(), 1000);
         QFile resume(directory.filePath(QStringLiteral("resume")));
         QVERIFY(resume.open(QIODevice::WriteOnly));
         resume.close();
-        QTest::qWait(900);
+        QTRY_VERIFY_WITH_TIMEOUT(settings.isNull(), 3000);
+        QVERIFY(recorder.requests.isEmpty());
+        // A subsequent uncancelled request must reach the same observer exactly once.
+        mount->trigger();
+        QTRY_COMPARE_WITH_TIMEOUT(recorder.requests.size(), 1, 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(!parent.findChild<KJob *>(), 3000);
+        QCOMPARE(recorder.requests, QStringList{image.fileName()});
         QCOMPARE(dialogs, 0); // Cancellation must not dispatch a mount or show an error.
         QVERIFY(ready.remove());
         const auto reopened = plugin->actions(selection, &parent);
@@ -137,8 +174,11 @@ else:
         QCOMPARE(calls.readAll().count('\n'), 3);
         // Hosts may clear a still-open menu before a pending query completes.
         const auto cleared = plugin->actions(selection, &parent);
+        QPointer<KJob> query = cleared.first()->menu()->findChild<KJob *>();
+        QVERIFY(query);
         cleared.first()->menu()->clear();
-        QTest::qWait(300);
+        QTRY_VERIFY_WITH_TIMEOUT(query.isNull(), 8000);
+        QCOMPARE(recorder.requests.size(), 1);
         QCOMPARE(dialogs, 0);
     }
 };

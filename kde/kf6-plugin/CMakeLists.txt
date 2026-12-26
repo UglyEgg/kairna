@@ -347,13 +347,14 @@ endif()
 
 if(BUILD_TESTING)
     add_executable(tst_actionrecovery tests/tst_actionrecovery.cpp)
-    target_link_libraries(tst_actionrecovery PRIVATE Qt6::Widgets Qt6::Test KF6::KIOWidgets KF6::CoreAddons)
+    target_include_directories(tst_actionrecovery PRIVATE src)
+    target_link_libraries(tst_actionrecovery PRIVATE Qt6::DBus Qt6::Widgets Qt6::Test KF6::KIOWidgets KF6::CoreAddons)
     target_compile_definitions(tst_actionrecovery PRIVATE KAIRNA_ACTION_PLUGIN="$<TARGET_FILE:dwarfsfileitemactionplugin>")
     add_dependencies(tst_actionrecovery dwarfsfileitemactionplugin)
-    add_test(NAME tst_actionrecovery COMMAND tst_actionrecovery actionsRecoverAfterTemporaryBackendFailure)
-    add_test(NAME tst_actionrecovery_timeout COMMAND tst_actionrecovery actionsRecoverAfterBackendTimeout)
+    add_test(NAME tst_actionrecovery COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:tst_actionrecovery> actionsRecoverAfterTemporaryBackendFailure)
+    add_test(NAME tst_actionrecovery_timeout COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:tst_actionrecovery> actionsRecoverAfterBackendTimeout)
     set_tests_properties(tst_actionrecovery tst_actionrecovery_timeout PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/kairna-absent-test-bus;XDG_DATA_HOME=${TEST_XDG_DATA_HOME}"
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;KAIRNA_TEST_BUS=1;XDG_DATA_HOME=${TEST_XDG_DATA_HOME}"
         TIMEOUT 20)
 endif()
 

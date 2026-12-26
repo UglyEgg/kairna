@@ -13,6 +13,75 @@ class JobTest final : public QObject {
     Q_OBJECT
 private Q_SLOTS:
     void initTestCase() { KLocalizedString::setApplicationDomain("kairna"); }
+    void progressDoesNotDisplaceDiagnostics()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QFile script(directory.filePath(QStringLiteral("backend")));
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write(R"PY(#!/usr/bin/python3
+import sys
+line = '{"event":"build_metrics","bytes":123,"padding":"' + 'x'*1024 + '"}\n'
+for _ in range(4096):
+    sys.stderr.write(line)
+sys.stderr.write("final diagnostic")
+print('{"ok":true,"details":{"completed":true}}')
+)PY");
+        script.close();
+        QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        const auto original = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", script.fileName().toUtf8());
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
+        KairnaJob job({QString(), {}, 10000, false});
+        job.setAutoDelete(false);
+        int samples = 0;
+        connect(&job, &KairnaJob::buildMetrics, this, [&] { ++samples; });
+        QSignalSpy result(&job, &KJob::result);
+        job.start();
+        QTRY_COMPARE_WITH_TIMEOUT(result.count(), 1, 12000);
+        QCOMPARE(job.error(), 0);
+        QCOMPARE(samples, 4096);
+        QVERIFY(job.envelope().details.value(QStringLiteral("completed")).toBool());
+        QCOMPARE(job.envelope().details.value(QStringLiteral("_stderr")).toString(), QStringLiteral("final diagnostic"));
+    }
+    void discardedProgressCountsAgainstResponseLimit()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QByteArray progress = R"({"event":"build_metrics","bytes":1})";
+        const QByteArray response = R"({"ok":true,"details":{}})";
+        QFile script(directory.filePath(QStringLiteral("backend")));
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        // Wait for consumption before writing stdout, independent of pipe ordering.
+        script.write("#!/bin/sh\nprintf '%s\\n' '" + progress + "' >&2\n"
+                     "while [ ! -e \"$0.ready\" ]; do sleep 0.01; done\n"
+                     "printf '%s' '" + response + "'\n");
+        script.close();
+        QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        const auto original = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", script.fileName().toUtf8());
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
+        for (bool overflow : {false, true}) {
+            QFile ready(script.fileName() + QStringLiteral(".ready"));
+            KairnaJob::Request request{QString(), {}, 5000, false};
+            request.responseLimit = progress.size() + 1 + response.size() - int(overflow);
+            KairnaJob job(request);
+            job.setAutoDelete(false);
+            connect(&job, &KairnaJob::buildMetrics, this, [&] {
+                QVERIFY(ready.open(QIODevice::WriteOnly));
+                ready.close();
+            });
+            QSignalSpy result(&job, &KJob::result);
+            job.start();
+            QTRY_COMPARE_WITH_TIMEOUT(result.count(), 1, 7000);
+            QVERIFY(ready.remove());
+            QCOMPARE(job.error() == 0, !overflow);
+            QCOMPARE(job.envelope().ok, !overflow);
+            QCOMPARE(job.envelope().details.value(QStringLiteral("response_truncated")).toBool(), overflow);
+            if (overflow) QCOMPARE(job.envelope().error.kind, QStringLiteral("protocol"));
+        }
+    }
+
     void responseFormatsAndLimits_data()
     {
         QTest::addColumn<QByteArray>("stdoutBytes");
@@ -321,19 +390,20 @@ while True: signal.pause()
         const QString executable = directory.filePath(QStringLiteral("slow-backend"));
         QFile file(executable);
         QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("#!/bin/sh\nsleep 30\n");
+        file.write("#!/bin/sh\nprintf 'before timeout' >&2\nexec sleep 30\n");
         file.close();
         QVERIFY(file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
         const auto original = qgetenv("KAIRNA_BIN");
         qputenv("KAIRNA_BIN", executable.toUtf8());
-        KairnaJob job({QString(), {QStringLiteral("build")}, 100, false});
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
+        KairnaJob job({QString(), {QStringLiteral("build")}, 1000, false});
         job.setAutoDelete(false);
         QSignalSpy result(&job, &KJob::result);
         job.start();
         QTRY_COMPARE_WITH_TIMEOUT(result.count(), 1, 5000);
         QVERIFY(job.error() >= KJob::UserDefinedError);
         QCOMPARE(job.envelope().error.kind, QStringLiteral("timeout"));
-        qputenv("KAIRNA_BIN", original);
+        QCOMPARE(job.envelope().details.value(QStringLiteral("_stderr")).toString(), QStringLiteral("before timeout"));
     }
     void terminalResultWaitsForOwnedWorkers_data()
     {
@@ -587,7 +657,7 @@ os.write(2,b'{"event":"build_progress","phase":"complete"}\n')
         QVERIFY(script.open(QIODevice::WriteOnly));
         // Exercise QProcess::CrashExit without interpreter imports or a core
         // dump competing with the short deadline for this job.
-        script.write("#!/bin/sh\nkill -KILL $$\n");
+        script.write("#!/bin/sh\nprintf 'before crash' >&2\nkill -KILL $$\n");
         script.close();
         QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
         const auto original = qgetenv("KAIRNA_BIN");
@@ -602,6 +672,7 @@ os.write(2,b'{"event":"build_progress","phase":"complete"}\n')
         QVERIFY(job.error() != KJob::KilledJobError);
         QCOMPARE(job.envelope().error.kind, QStringLiteral("process"));
         QVERIFY(!job.envelope().error.message.contains(QStringLiteral("Failed to start")));
+        QCOMPARE(job.envelope().details.value(QStringLiteral("_stderr")).toString(), QStringLiteral("before crash"));
         QTest::qWait(550);
         QCOMPARE(result.count(), 1);
         QCOMPARE(job.envelope().error.kind, QStringLiteral("process"));
