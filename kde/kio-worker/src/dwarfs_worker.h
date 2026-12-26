@@ -3,7 +3,7 @@
 //
 // KIO worker: kairna:/path/to/image.dwarfs/inner/path
 //
-// Makes a DwarFS or SquashFS image browsable in Dolphin and every other KIO consumer without
+// Makes a DwarFS, SquashFS or EROFS image browsable in Dolphin and every other KIO consumer without
 // mounting it. Mount control stays with the tray's Mounts1 D-Bus service; this
 // worker never mounts anything and never becomes a second authority for mount
 // state (docs/DBUS_API.md).

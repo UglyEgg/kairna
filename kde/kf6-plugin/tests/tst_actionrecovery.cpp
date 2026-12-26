@@ -20,7 +20,11 @@
 class ActionRecoveryTest final : public QObject {
     Q_OBJECT
 private Q_SLOTS:
-    void actionsRecoverAfterTemporaryBackendFailure()
+    void actionsRecoverAfterTemporaryBackendFailure() { checkRecovery(false); }
+    void actionsRecoverAfterBackendTimeout() { checkRecovery(true); }
+
+private:
+    void checkRecovery(bool stalled)
     {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
@@ -33,16 +37,28 @@ from pathlib import Path
 root=Path(sys.argv[0]).parent
 if sys.argv[1:]==['tools','schema']:
     with (root/'calls').open('a') as calls: calls.write('schema\n')
-    if not (root/'ready').exists(): sys.exit(9)
+    if not (root/'ready').exists():
+        if (root/'stall').exists():
+            (root/'started').touch()
+            time.sleep(30)
+        sys.exit(9)
     print(json.dumps(dict(ok=True, details=dict(tools=[]))))
 elif sys.argv[1:]==['config','show','--section','ui']:
-    time.sleep(.8)
+    (root/'preparing').touch()
+    for _ in range(500):
+        if (root/'resume').exists(): break
+        time.sleep(.02)
+    else: sys.exit(10)
     print(json.dumps(dict(ok=True, details=dict(command_timeout_ms=300000,build_timeout_ms=0,open_after_mount=True))))
 else:
     print(json.dumps(dict(ok=True, details={})))
 )PY");
         backend.close();
         QVERIFY(backend.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        if (stalled) {
+            QFile marker(directory.filePath(QStringLiteral("stall")));
+            QVERIFY(marker.open(QIODevice::WriteOnly));
+        }
         const auto original = qgetenv("KAIRNA_BIN");
         qputenv("KAIRNA_BIN", executable.toUtf8());
         const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
@@ -79,7 +95,13 @@ else:
         auto *status = menu->actions().at(menu->actions().size() - 2);
         auto *retry = menu->actions().last();
         QVERIFY(!mount->isEnabled());
-        QTRY_VERIFY_WITH_TIMEOUT(retry->isVisible(), 3000);
+        // BackendQuery allows five seconds before reporting a timeout.
+        // Keep the synchronous menu budget independent of that deadline.
+        QTRY_VERIFY_WITH_TIMEOUT(retry->isVisible(), 8000);
+        if (stalled) {
+            QVERIFY(QFile::exists(directory.filePath(QStringLiteral("started"))));
+            QVERIFY(elapsed.elapsed() >= 4500);
+        }
         QVERIFY(status->isVisible());
         QCOMPARE(status->text(), QStringLiteral("Kairna actions unavailable"));
         QCOMPARE(dialogs, 0);
@@ -89,20 +111,26 @@ else:
         QVERIFY(!mount->isEnabled());
         QTRY_VERIFY_WITH_TIMEOUT(mount->isEnabled(), 3000);
         QVERIFY(!status->isVisible()); QVERIFY(!retry->isVisible());
+        QCOMPARE(dialogs, 0);
+        if (stalled) return;
         // Invoked actions show delayed, cancellable settings preparation.
         mount->trigger();
         QPointer<QProgressDialog> preparation;
         QTRY_VERIFY_WITH_TIMEOUT((preparation = parent.findChild<QProgressDialog *>()) && preparation->isVisible(), 3000);
         auto *cancel = preparation->findChild<QPushButton *>();
         QVERIFY(cancel);
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(directory.filePath(QStringLiteral("preparing"))), 1000);
         cancel->click();
         QTRY_VERIFY_WITH_TIMEOUT(preparation.isNull(), 1000);
+        QFile resume(directory.filePath(QStringLiteral("resume")));
+        QVERIFY(resume.open(QIODevice::WriteOnly));
+        resume.close();
         QTest::qWait(900);
         QCOMPARE(dialogs, 0); // Cancellation must not dispatch a mount or show an error.
         QVERIFY(ready.remove());
         const auto reopened = plugin->actions(selection, &parent);
         auto *newMenu = reopened.first()->menu();
-        QTRY_VERIFY_WITH_TIMEOUT(newMenu->actions().last()->isVisible(), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(newMenu->actions().last()->isVisible(), 8000);
         QVERIFY(!newMenu->findChild<QAction *>(QStringLiteral("mountImageAction"))->isEnabled());
         QFile calls(directory.filePath(QStringLiteral("calls")));
         QVERIFY(calls.open(QIODevice::ReadOnly));

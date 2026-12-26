@@ -265,6 +265,8 @@ public:
       st->st_nlink = 2;
     } else if (S_ISREG(mode)) {
       st->st_mode = S_IFREG | 0444;
+      if (node->base.type == SQFS_INODE_EXT_FILE)
+        st->st_nlink = node->data.file_ext.nlink;
       const auto size = length(node.get());
       if (size > INT64_MAX) return -EOVERFLOW;
       st->st_size = static_cast<off_t>(size);

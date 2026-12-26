@@ -26,6 +26,11 @@ using Names = std::vector<std::string>;
 
 template<class ReaderType> fuse_operations mountOperations() {
   fuse_operations ops{};
+  ops.init = [](fuse_conn_info *, fuse_config *config) {
+    // Preserve image inode numbers across distinct paths to the same file.
+    config->use_ino = 1;
+    return fuse_get_context()->private_data;
+  };
   ops.getattr = [](const char *path, struct stat *st, fuse_file_info *) {
     return request([&] { return mountedReader<ReaderType>().attributes(path, st); });
   };

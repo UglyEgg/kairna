@@ -1,7 +1,7 @@
 {
   "KPlugin": {
     "Name": "Kairna Properties",
-    "Description": "Properties for DwarFS and SquashFS images",
+    "Description": "Properties for DwarFS, SquashFS and EROFS images",
     "Version": "@KAIRNA_DOLPHIN_VERSION@",
     "License": "GPL-3.0-or-later",
     "EnabledByDefault": true,

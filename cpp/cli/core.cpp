@@ -216,7 +216,7 @@ Run execute(std::string const &program, std::vector<std::string> const &args,
   drainError();
   cancellation_point();
   if (structuredOverflow)
-    throw Error(9, "DwarFS engine response exceeded the supported size",
+    throw Error(9, "Image engine response exceeded the supported size",
                 {{"reason", "engine_output_limit"}, {"limit_bytes", structuredLimit}});
   Run result{proc.exitStatus() == QProcess::NormalExit ? proc.exitCode() : 9,
              capturedOutput, capturedError, J::object()};
@@ -244,11 +244,15 @@ Run engine(std::string const &op, std::vector<std::string> const &args,
   return execute(engine_path(), full, output);
 }
 void require_success(Run const &r) {
-  if (r.code)
-    throw Error(r.code == 4 || r.err.contains("no filesystem found") ? 4 : 9,
-                "Image operation failed (" + std::to_string(r.code) +
-                    "): " + diagnosticText(r.err),
-                {{"tool", r.payload}});
+  if (!r.code)
+    return;
+  const auto message = r.err.trimmed().isEmpty()
+      ? r.payload.value("termination", "the image tool returned no diagnostic")
+      : diagnosticText(r.err);
+  throw Error(r.code == 4 || r.err.contains("no filesystem found") ? 4 : 9,
+              "Image operation failed (" + std::to_string(r.code) +
+                  "): " + message,
+              {{"tool", r.payload}});
 }
 Temp::Temp(fs::path const &dir, fs::path const &destination) {
   const auto &target = destination.empty() ? dir : destination;

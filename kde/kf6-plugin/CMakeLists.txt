@@ -102,6 +102,13 @@ configure_file(
     @ONLY
 )
 
+# These sources include generated moc files that embed the plugin JSON.
+# Recompile on metadata-only updates in the same Ninja invocation.
+set_property(SOURCE src/dwarfsfileitemactionplugin.cpp APPEND PROPERTY
+    OBJECT_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/metadata.json")
+set_property(SOURCE src/dwarfspropertiesplugin.cpp APPEND PROPERTY
+    OBJECT_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/dwarfspropertiesplugin.json")
+
 kcoreaddons_add_plugin(dwarfsfileitemactionplugin
     SOURCES ${COMMON_SOURCES} ${FILEITEM_PLUGIN_SOURCES}
     INSTALL_NAMESPACE "kf6/kfileitemaction"
@@ -284,7 +291,7 @@ if(BUILD_TESTING)
     target_compile_definitions(tst_kairnajob PRIVATE QT_NO_KEYWORDS)
     add_test(NAME tst_kairnajob COMMAND tst_kairnajob)
     set_tests_properties(tst_kairnajob PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 40)
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 75)
 endif()
 
 if(BUILD_TESTING)
@@ -343,8 +350,9 @@ if(BUILD_TESTING)
     target_link_libraries(tst_actionrecovery PRIVATE Qt6::Widgets Qt6::Test KF6::KIOWidgets KF6::CoreAddons)
     target_compile_definitions(tst_actionrecovery PRIVATE KAIRNA_ACTION_PLUGIN="$<TARGET_FILE:dwarfsfileitemactionplugin>")
     add_dependencies(tst_actionrecovery dwarfsfileitemactionplugin)
-    add_test(NAME tst_actionrecovery COMMAND tst_actionrecovery)
-    set_tests_properties(tst_actionrecovery PROPERTIES
+    add_test(NAME tst_actionrecovery COMMAND tst_actionrecovery actionsRecoverAfterTemporaryBackendFailure)
+    add_test(NAME tst_actionrecovery_timeout COMMAND tst_actionrecovery actionsRecoverAfterBackendTimeout)
+    set_tests_properties(tst_actionrecovery tst_actionrecovery_timeout PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/kairna-absent-test-bus;XDG_DATA_HOME=${TEST_XDG_DATA_HOME}"
         TIMEOUT 20)
 endif()

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# KIO worker for DwarFS and SquashFS: makes an image browsable as a first-class
+# KIO worker for DwarFS, SquashFS and EROFS: makes an image browsable as a first-class
 # location (kairna:/path/to/image.dwarfs/inner/path) without mounting it.
 #
 # All image access goes through the C++ kairna backend and its pinned engine.

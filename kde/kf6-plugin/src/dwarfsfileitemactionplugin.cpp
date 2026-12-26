@@ -117,7 +117,7 @@ static QString localPathFromSingleUrl(const KFileItemListProperties &props)
     if (urls.size() != 1) {
         return {};
     }
-    const QUrl url = urls.first();
+    const QUrl &url = urls.first();
     if (!url.isLocalFile()) {
         return {};
     }
@@ -504,7 +504,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     rootAction->setMenu(menu);
     rootAction->setIconVisibleInMenu(true);
 
-    const QString imagePath = path;
+    const QString &imagePath = path;
     const QString imageName = QFileInfo(imagePath).fileName();
 
     // Menu construction must stay instant. MountsCache is updated by the tray's

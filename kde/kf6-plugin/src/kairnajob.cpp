@@ -92,7 +92,7 @@ QString readResource(const QStringList &args)
         else return {};
     }
     if (command + 1 >= args.size()) return {};
-    const auto op = args.at(command);
+    const auto &op = args.at(command);
     if (op != QLatin1String("status") && op != QLatin1String("usage") && op != QLatin1String("ls")
         && op != QLatin1String("cat") && op != QLatin1String("peek")) return {};
     return op + QLatin1Char('\n') + QDir::cleanPath(QDir::current().absoluteFilePath(args.at(command + 1)));
@@ -368,22 +368,25 @@ KairnaJob::KairnaJob(Request req, QObject *parent)
 
     m_timeout.setSingleShot(true);
 
-    connect(&m_timeout, &QTimer::timeout, this, [this]() {
-        if (!m_resultEmitted && !m_stopping) {
-            qCWarning(DWARFS_DOLPHIN_LOG) << "kairna timed out" << m_req.args;
-            setError(KJob::UserDefinedError);
-            m_errorString = i18n("Timed out");
-            setErrorText(i18n("Operation exceeded configured timeout"));
-            // Provide structured error info for the Status dialog.
-            m_envelope.ok = false;
-            m_envelope.has_error = true;
-            m_envelope.error.kind = QStringLiteral("timeout");
-            m_envelope.error.message = i18n("kairna did not finish before the timeout");
-            attachStdIoToEnvelope(&m_envelope, m_stdout, m_stderr);
-            m_hasEnvelope = true;
-            finishWhenStopped();
-        }
-    });
+    connect(&m_timeout, &QTimer::timeout, this, &KairnaJob::handleTimeout);
+}
+
+void KairnaJob::handleTimeout()
+{
+    if (!m_resultEmitted && !m_stopping) {
+        qCWarning(DWARFS_DOLPHIN_LOG) << "kairna timed out" << m_req.args;
+        setError(KJob::UserDefinedError);
+        m_errorString = i18n("Timed out");
+        setErrorText(i18n("Operation exceeded configured timeout"));
+        // Provide structured error info for the Status dialog.
+        m_envelope.ok = false;
+        m_envelope.has_error = true;
+        m_envelope.error.kind = QStringLiteral("timeout");
+        m_envelope.error.message = i18n("kairna did not finish before the timeout");
+        attachStdIoToEnvelope(&m_envelope, m_stdout, m_stderr);
+        m_hasEnvelope = true;
+        finishWhenStopped();
+    }
 }
 
 void KairnaJob::initializeProcess(const QString &resource)

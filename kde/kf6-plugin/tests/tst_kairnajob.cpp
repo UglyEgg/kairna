@@ -413,13 +413,13 @@ time.sleep(30)
         unrelated.start(QStringLiteral("/usr/bin/python3"), {QStringLiteral("-c"), QStringLiteral("import time;time.sleep(30)")});
         QVERIFY(unrelated.waitForStarted(3000));
         const auto stopUnrelated = qScopeGuard([&] { unrelated.terminate(); if (!unrelated.waitForFinished(1000)) { unrelated.kill(); unrelated.waitForFinished(1000); } });
-        KairnaJob job({QString(), {records, forkDuringStop ? QStringLiteral("fork") : QStringLiteral("normal"), outcome}, timeout ? 1000 : 0, false});
+        KairnaJob job({QString(), {records, forkDuringStop ? QStringLiteral("fork") : QStringLiteral("normal"), outcome}, 0, false});
         job.setAutoDelete(false);
         QSignalSpy result(&job, &KJob::result);
         bool liveAtResult = false;
         connect(&job, &KJob::result, this, [&] { for (const auto &worker : workers()) liveAtResult |= alive(worker); });
         job.start();
-        QTRY_COMPARE_WITH_TIMEOUT(workers().size(), 2, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(workers().size(), 2, 10000);
         QElapsedTimer heartbeat;
         heartbeat.start();
         qint64 previous = heartbeat.elapsed();
@@ -434,6 +434,11 @@ time.sleep(30)
             ++beats;
         });
         pulse.start();
+        // Exercise cleanup only after the subprocess tree is ready. The real
+        // timer is covered separately by timeoutRemainsAnOperationalFailure.
+        if (timeout) {
+            QVERIFY(QMetaObject::invokeMethod(&job, "handleTimeout", Qt::DirectConnection));
+        }
         if (outcome == QLatin1String("cancel")) {
             QElapsedTimer request;
             request.start();

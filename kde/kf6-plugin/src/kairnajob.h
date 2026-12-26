@@ -49,6 +49,9 @@ Q_SIGNALS:
     void buildPhase(const QString &phase);
     void buildMetrics(const QJsonObject &sample);
 
+private Q_SLOTS:
+    void handleTimeout();
+
 private:
     void readOutput(QProcess::ProcessChannel channel);
     bool captureOutput(QByteArray &target, const QByteArray &bytes);
