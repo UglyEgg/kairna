@@ -19,6 +19,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets DBus Svg)
 find_package(KF6StatusNotifierItem REQUIRED)
 find_package(KF6CoreAddons REQUIRED)
 find_package(KF6XmlGui REQUIRED)
+find_package(KF6GuiAddons REQUIRED)
 find_package(KF6I18n REQUIRED)
 find_package(KF6KIO REQUIRED)
 find_package(KF6Bookmarks REQUIRED)
@@ -78,7 +79,7 @@ target_link_libraries(kairna-tray PRIVATE
   Qt6::DBus
   Qt6::Svg
   KF6::StatusNotifierItem
-  KF6::XmlGui
+  KF6::GuiAddons KF6::XmlGui
   KF6::CoreAddons
   KF6::I18n
   KF6::IconThemes
@@ -169,7 +170,7 @@ if(BUILD_TESTING)
         KAIRNA_TEST_CHANGELOG="${CMAKE_CURRENT_SOURCE_DIR}/../../CHANGELOG.md"
     )
     target_link_libraries(tst_about_dialog PRIVATE
-        KF6::XmlGui
+        KF6::GuiAddons KF6::XmlGui
         Qt6::Widgets Qt6::Test KF6::I18n KF6::WidgetsAddons
     )
     add_test(NAME tst_about_dialog COMMAND tst_about_dialog)

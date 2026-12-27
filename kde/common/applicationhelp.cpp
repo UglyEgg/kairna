@@ -6,21 +6,26 @@
 
 #include <KAboutApplicationDialog>
 #include <KAboutData>
+#include <KColorUtils>
 #include <KHelpMenu>
 #include <KLocalizedString>
 
 #include <QApplication>
 #include <QDialogButtonBox>
+#include <QEvent>
 #include <QFile>
 #include <QFileInfo>
 #include <QComboBox>
 #include <QLabel>
 #include <QMenu>
 #include <QPointer>
+#include <QScrollArea>
+#include <QTabWidget>
 #include <QSet>
 #include <QPushButton>
 #include <QTextBrowser>
 #include <QVBoxLayout>
+#include <utility>
 
 namespace {
 KAboutData metadata(bool standalone)
@@ -87,6 +92,49 @@ QString handbook(bool standalone, QComboBox *topics)
     return html;
 }
 
+// Qt resolves rich-text links from the application palette, even when
+// the containing dialog overrides QPalette::Link. Keep the original HTML
+// so a change of color scheme can also restore the theme's own link color.
+class AboutLinks final : public QObject {
+public:
+    explicit AboutLinks(QWidget *dialog) : QObject(dialog)
+    {
+        for (auto *label : dialog->findChildren<QLabel *>()) {
+            if (label->text().contains(QStringLiteral("<a href=")))
+                m_labels.append({label, label->text()});
+        }
+        refresh();
+        dialog->installEventFilter(this);
+    }
+
+private:
+    void refresh()
+    {
+        const auto palette = QApplication::palette();
+        const auto background = palette.window().color();
+        const auto link = palette.link().color();
+        QString style;
+        for (int step = 1; step <= 10 && KColorUtils::contrastRatio(link, background) < 4.5; ++step) {
+            const auto color = KColorUtils::mix(link, palette.windowText().color(), step / 10.0);
+            if (KColorUtils::contrastRatio(color, background) >= 4.5 || step == 10) {
+                style = QStringLiteral("<style>a { color: %1; }</style>").arg(color.name());
+                break;
+            }
+        }
+        for (const auto &[label, html] : std::as_const(m_labels)) {
+            if (label) label->setText(style + html);
+        }
+    }
+
+    bool eventFilter(QObject *, QEvent *event) override
+    {
+        if (event->type() == QEvent::ApplicationPaletteChange) refresh();
+        return false;
+    }
+
+    QList<std::pair<QPointer<QLabel>, QString>> m_labels;
+};
+
 QDialog *reader(QWidget *owner, bool standalone, bool changes)
 {
     auto *dialog = new QDialog(owner);
@@ -111,6 +159,8 @@ QDialog *reader(QWidget *owner, bool standalone, bool changes)
         topics->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
         topics->setMinimumContentsLength(14);
         layout->insertWidget(0, topics);
+        QWidget::setTabOrder(topics, text);
+        topics->setFocus();
         QObject::connect(topics, &QComboBox::activated, text, [text, topics](int index) {
             text->scrollToAnchor(topics->itemData(index).toString());
         });
@@ -124,6 +174,9 @@ QDialog *reader(QWidget *owner, bool standalone, bool changes)
         version->hide();
         layout->addWidget(version);
         auto *check = buttons->addButton(i18n("Version Information"), QDialogButtonBox::ActionRole);
+        QWidget::setTabOrder(text, version);
+        QWidget::setTabOrder(version, check);
+        QWidget::setTabOrder(check, buttons->button(QDialogButtonBox::Close));
         QObject::connect(check, &QPushButton::clicked, dialog, [dialog, version, check, standalone] {
             check->setEnabled(false);
             version->setText(i18n("Checking…"));
@@ -145,7 +198,7 @@ QDialog *reader(QWidget *owner, bool standalone, bool changes)
     layout->addWidget(buttons);
     QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
     dialog->resize(620, 490);
-    text->setFocus();
+    if (changes) text->setFocus();
     return dialog;
 }
 }
@@ -161,6 +214,17 @@ void KairnaHelp::showAbout(QWidget *owner)
     if (!about) {
         about = new KAboutApplicationDialog(KAboutData::applicationData(), owner);
         about->setAttribute(Qt::WA_DeleteOnClose);
+        for (auto *tabs : about->findChildren<QTabWidget *>()) {
+            for (int i = 0; i < tabs->count(); ++i) {
+                auto *page = tabs->widget(i);
+                auto areas = page->findChildren<QScrollArea *>();
+                if (auto *area = qobject_cast<QScrollArea *>(page)) areas.prepend(area);
+                for (auto *area : areas) {
+                    if (area->accessibleName().isEmpty()) area->setAccessibleName(tabs->tabText(i));
+                }
+            }
+        }
+        new AboutLinks(about);
     }
     about->show();
     about->raise();
@@ -170,6 +234,7 @@ void KairnaHelp::showAbout(QWidget *owner)
 QMenu *KairnaHelp::menu(QWidget *owner, bool standalone)
 {
     auto *help = new KHelpMenu(owner, metadata(standalone));
+    QObject::connect(help, &KHelpMenu::showAboutApplication, owner, [owner] { showAbout(owner); });
     auto *menu = help->menu();
     for (const auto id : {KHelpMenu::menuWhatsThis, KHelpMenu::menuDonate}) {
         if (auto *action = help->action(id)) action->setVisible(false);

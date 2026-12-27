@@ -22,6 +22,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../common)
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets DBus Concurrent)
 find_package(KF6CoreAddons REQUIRED)
 find_package(KF6XmlGui REQUIRED)
+find_package(KF6GuiAddons REQUIRED)
 find_package(KF6I18n REQUIRED)
 find_package(KF6KIO REQUIRED)
 find_package(KF6JobWidgets REQUIRED)
@@ -89,7 +90,7 @@ target_compile_definitions(kairna-manager-ui PRIVATE QT_NO_KEYWORDS
     KAIRNA_DBUS_API_MAJOR=1)
 target_link_libraries(kairna-manager-ui PUBLIC
     Qt6::Core Qt6::Widgets Qt6::DBus Qt6::Concurrent
-    KF6::XmlGui KF6::CoreAddons KF6::I18n KF6::JobWidgets KF6::Notifications
+    KF6::GuiAddons KF6::XmlGui KF6::CoreAddons KF6::I18n KF6::JobWidgets KF6::Notifications
     KF6::KIOCore KF6::KIOWidgets KF6::KIOFileWidgets KF6::WidgetsAddons
 )
 
