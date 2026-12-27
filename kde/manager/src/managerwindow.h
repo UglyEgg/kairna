@@ -66,6 +66,7 @@ private Q_SLOTS:
 
 private:
     QString currentImage() const;
+    void closeEvent(QCloseEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     void createFromFolder(const QString &source);

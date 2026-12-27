@@ -66,7 +66,13 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QTabWidget>
-#include <QToolBar>
+#include <KActionCollection>
+#include <KAuthorized>
+#include <KConfigGroup>
+#include <KSharedConfig>
+#include <QCloseEvent>
+#include <KShortcutsDialog>
+#include <KToolBar>
 #include <QToolButton>
 #include <QThread>
 #include <QTimer>
@@ -219,15 +225,16 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
         m_clearRecentAction->setToolTip(i18n("Clear recent history. Open images stay in the list."));
     }
 
-    auto *fileMenu = menuBar()->addMenu(i18n("File"));
+    auto *fileMenu = menuBar()->addMenu(i18n("&File"));
     fileMenu->addAction(createAction);
     fileMenu->addAction(openAction);
     fileMenu->addSeparator();
     auto *quitAction = new QAction(QIcon::fromTheme(QStringLiteral("application-exit")), i18n("Quit"), this);
+    quitAction->setObjectName(QStringLiteral("quitAction"));
     quitAction->setShortcut(QKeySequence::Quit);
     connect(quitAction, &QAction::triggered, this, &QWidget::close);
     fileMenu->addAction(quitAction);
-    auto *imageMenu = menuBar()->addMenu(i18n("Image"));
+    auto *imageMenu = menuBar()->addMenu(i18n("&Image"));
     imageMenu->addAction(m_mountAction);
     imageMenu->addAction(m_browseAction);
     m_findAction = imageMenu->addAction(QIcon::fromTheme(QStringLiteral("edit-find")), i18n("Find in Image…"));
@@ -249,18 +256,31 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     imageMenu->addAction(m_locateAction);
     imageMenu->addAction(m_forgetAction);
     imageMenu->addAction(m_clearRecentAction);
-    if (!m_standalone) {
-        auto *settingsMenu = menuBar()->addMenu(i18n("Settings"));
-        settingsMenu->addAction(settingsAction);
-    }
-    menuBar()->addMenu(KairnaHelp::menu(this, m_standalone));
+    auto *settingsMenu = menuBar()->addMenu(i18n("&Settings"));
+    if (!m_standalone) settingsMenu->addAction(settingsAction);
+    auto *helpMenu = KairnaHelp::menu(this, m_standalone);
+    menuBar()->addMenu(helpMenu);
 
-    auto *toolbar = addToolBar(i18n("Image actions"));
-    toolbar->setObjectName(QStringLiteral("mainToolBar"));
-    toolbar->setMovable(false);
-    toolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    const int toolbarIconSize = qMax(style()->pixelMetric(QStyle::PM_ToolBarIconSize), fontMetrics().height());
-    toolbar->setIconSize(QSize(toolbarIconSize, toolbarIconSize));
+    auto *actions = new KActionCollection(this);
+    for (auto *menu : {fileMenu, imageMenu, settingsMenu, helpMenu}) {
+        for (auto *action : menu->actions()) {
+            if (!action->isVisible() || action->isSeparator() || action->objectName().isEmpty()) continue;
+            actions->addAction(action->objectName(), action);
+            actions->setDefaultShortcuts(action, action->shortcuts());
+        }
+    }
+    actions->readSettings();
+    if (KAuthorized::authorizeAction(QStringLiteral("options_configure_keybinding"))) {
+        auto *configure = settingsMenu->addAction(QIcon::fromTheme(QStringLiteral("configure-shortcuts")),
+                                                  i18n("Configure Keyboard Shortcuts…"));
+        connect(configure, &QAction::triggered, this, [this, actions] {
+            KShortcutsDialog::showDialog(actions, KShortcutsEditor::LetterShortcutsDisallowed, this);
+        });
+    }
+
+    auto *toolbar = new KToolBar(QStringLiteral("mainToolBar"), this);
+    toolbar->setWindowTitle(i18n("Image Actions"));
+    addToolBar(toolbar);
     toolbar->addAction(createAction);
     toolbar->addAction(openAction);
     toolbar->addSeparator();
@@ -272,12 +292,16 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     auto *toolbarSpacer = new QWidget(toolbar);
     toolbarSpacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     toolbar->addWidget(toolbarSpacer);
-    auto *settingsButton = new QToolButton(toolbar);
-    settingsButton->setObjectName(QStringLiteral("settingsButton"));
-    settingsButton->setDefaultAction(settingsAction);
-    settingsButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    settingsButton->setAutoRaise(true);
-    toolbar->addWidget(settingsButton)->setVisible(!m_standalone);
+    if (!m_standalone) toolbar->addAction(settingsAction);
+    const auto toolbarConfig = KSharedConfig::openConfig()->group(QStringLiteral("Image Toolbar"));
+    toolbar->applySettings(toolbarConfig);
+    if (KAuthorized::authorizeAction(QStringLiteral("options_show_toolbar"))) {
+        auto *toggle = toolbar->toggleViewAction();
+        toggle->setText(i18n("Show Image Toolbar"));
+        settingsMenu->addAction(toggle);
+        toolbar->setVisible(toolbarConfig.readEntry("Visible", true));
+    }
+    settingsMenu->menuAction()->setVisible(!settingsMenu->isEmpty());
 
     auto *splitter = new QSplitter(this);
     splitter->setObjectName(QStringLiteral("managerSplitter"));
@@ -293,6 +317,8 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     imagesHeading->setFont(headingFont);
     sidebarLayout->addWidget(imagesHeading);
     m_images = new QListWidget(sidebar);
+    imagesHeading->setBuddy(m_images);
+    m_images->setAccessibleName(i18n("Images"));
     m_images->setObjectName(QStringLiteral("imageList"));
     m_images->setSelectionMode(QAbstractItemView::SingleSelection);
     m_images->setAlternatingRowColors(false);
@@ -1488,6 +1514,18 @@ static QString droppedPath(const QDropEvent *event)
     if (!url.isLocalFile() || !url.host().isEmpty() || url.hasQuery() || url.hasFragment()) return {};
     const auto path = url.toLocalFile();
     return QDir::isAbsolutePath(path) && !path.contains(QChar::Null) ? path : QString{};
+}
+
+void DwarfsManagerWindow::closeEvent(QCloseEvent *event)
+{
+    QMainWindow::closeEvent(event);
+    if (!event->isAccepted()) return;
+    auto *toolbar = findChild<KToolBar *>(QStringLiteral("mainToolBar"));
+    if (!toolbar) return;
+    auto config = KSharedConfig::openConfig()->group(QStringLiteral("Image Toolbar"));
+    toolbar->saveSettings(config);
+    if (KAuthorized::authorizeAction(QStringLiteral("options_show_toolbar")))
+        config.writeEntry("Visible", !toolbar->isHidden());
 }
 
 void DwarfsManagerWindow::dragEnterEvent(QDragEnterEvent *event)
