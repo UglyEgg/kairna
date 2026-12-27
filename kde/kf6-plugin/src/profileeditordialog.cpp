@@ -266,8 +266,6 @@ void ProfileEditorDialog::showInfoBanner(const QString &title, const QString &bo
 
 void ProfileEditorDialog::buildUi()
 {
-    using OptionDef = MkdwarfsOptionDef;
-
     auto *root = new QVBoxLayout(this);
 
     m_banner = new BannerWidget(this);

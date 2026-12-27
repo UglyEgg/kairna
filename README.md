@@ -29,7 +29,7 @@ for Fedora, Debian, Ubuntu, KDE neon and Arch Linux.
 For checksum lists, use the native package or AppImage. Each standalone
 edition keeps separate recent images.
 
-Press **F1** to open the offline handbook. **Help → What’s New in Kairna**
+By default, **F1** opens the offline handbook. **Help → What’s New in Kairna**
 shows the release history. Use **Help → About Kairna → Components** to
 check library versions. For the command-line version, choose **Version
 Information** in the handbook.
@@ -75,7 +75,7 @@ Kairna reads JPEG and PNG photos, plus BMP, GIF and WebP when their Qt
 decoders are installed. Animated images show a single frame. Text previews
 display UTF-8 files such as notes, logs and configuration files up to 256 KiB.
 
-Press **Ctrl+F** to search filenames throughout the image. Filter by files
+Choose **Image → Find in Image** (default **Ctrl+F**) to search filenames throughout the image. Filter by files
 or folders and use **Next** and **Previous** to browse results in pages
 of up to 500 matches. Select a result to reveal it in its folder or extract it.
 

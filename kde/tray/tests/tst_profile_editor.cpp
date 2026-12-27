@@ -43,6 +43,12 @@ else: stage=args[2]
 with (root/'calls').open('a') as output: output.write(stage+'\n')
 failure=root/'unavailable'
 if failure.exists() and failure.read_text()==stage:
+    if stage in ("ui", "schema", "get"):
+        (root/'waiting').touch()
+        deadline=time.monotonic()+10
+        while not (root/'release').exists():
+            if time.monotonic() >= deadline: sys.exit(10)
+            time.sleep(.01)
     print(json.dumps(dict(ok=False,error=dict(code=9,kind='Internal',message='Profile unavailable'))));sys.exit(9)
 schema=dict(categories=[dict(name='Basics',options=[dict(opt='--compress-level',label='Compression level',kind='Int',default=7,min_int=0,max_int=9,simple_control='compression-priority'),dict(opt='--future-setting',label='Future',kind='FutureKind')])])
 initial=['--compress-level=3','--future-setting=opaque']
@@ -92,16 +98,18 @@ private Q_SLOTS:
         const auto original = qgetenv("KAIRNA_BIN");
         qputenv("KAIRNA_BIN", executable.toUtf8());
         const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
-        QElapsedTimer construction;
-        construction.start();
         dwarfsplugin::ProfileEditorDialog dialog(nullptr, QStringLiteral("fixture"));
-        QVERIFY(construction.elapsed() < 150);
         dialog.show();
         auto *save = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
         QVERIFY(!save->isEnabled());
         auto *name = dialog.findChild<QLineEdit *>(QStringLiteral("profileName"));
+        // Let the event loop run while the requested backend stage is held.
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(directory.filePath(QStringLiteral("waiting"))), 5000);
+        QVERIFY(!save->isEnabled());
         name->setText(QStringLiteral("draft-name"));
         auto *retry = dialog.findChild<QPushButton *>(QStringLiteral("profileRetry"));
+        QVERIFY(!retry->isVisible() || !retry->isEnabled());
+        textFile(directory.filePath(QStringLiteral("release")), "go");
         QTRY_VERIFY_WITH_TIMEOUT(retry->isVisible() && retry->isEnabled(), 5000);
         QVERIFY(!save->isEnabled());
         QVERIFY(!dialog.result().saved);
