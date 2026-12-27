@@ -20,7 +20,7 @@ apt-get install -y --no-install-recommends \
     "${boost_process[@]}" nlohmann-json3-dev libssl-dev libarchive-dev libxxhash-dev libzstd-dev liblz4-dev liblzma-dev \
     libbrotli-dev libflac++-dev libfmt-dev librange-v3-dev libparallel-hashmap-dev libutfcpp-dev libfuse3-dev \
     libtomlplusplus-dev qt6-base-dev qt6-svg-dev extra-cmake-modules libkf6coreaddons-dev libkf6i18n-dev \
-    libkf6kio-dev libkf6jobwidgets-dev libkf6notifications-dev libkf6statusnotifieritem-dev \
+    libkf6kio-dev libkf6xmlgui-dev libkf6jobwidgets-dev libkf6notifications-dev libkf6statusnotifieritem-dev \
     libkf6iconthemes-dev libkf6widgetsaddons-dev
 
 # The noble base has fmt 9. DwarFS 0.15.10 needs fmt 10 or newer with GCC.

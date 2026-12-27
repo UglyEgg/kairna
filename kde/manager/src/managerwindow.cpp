@@ -29,7 +29,7 @@
 #include "notifications.h"
 #include "settingsdialog.h"
 #include "trayagentjob.h"
-#include "traydbus.h"
+#include "applicationhelp.h"
 #include "visualizationwidgets.h"
 #include "uipresentation.h"
 
@@ -55,7 +55,6 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMap>
-#include <QMessageBox>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSet>
@@ -213,18 +212,6 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     settingsAction->setObjectName(QStringLiteral("settingsAction"));
     connect(settingsAction, &QAction::triggered, this, &DwarfsManagerWindow::showSettings);
 
-    auto *aboutAction = new QAction(QIcon::fromTheme(QStringLiteral("help-about")), i18n("About Kairna"), this);
-    aboutAction->setObjectName(QStringLiteral("aboutAction"));
-    connect(aboutAction, &QAction::triggered, this, [this] {
-        if (m_standalone) {
-            QMessageBox::about(this, i18n("About Kairna"),
-                i18n("Kairna %1\n\nCreate, browse and extract DwarFS, SquashFS and EROFS images.\n"
-                     "Distributed under the GNU General Public License, version 3 or later.",
-                     QCoreApplication::applicationVersion()));
-        } else {
-            dwarfsplugin::showTrayAbout();
-        }
-    });
     if (m_standalone) {
         for (auto *action : {m_mountAction, m_browseAction, m_showSourceAction, settingsAction})
             action->setVisible(false);
@@ -266,8 +253,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
         auto *settingsMenu = menuBar()->addMenu(i18n("Settings"));
         settingsMenu->addAction(settingsAction);
     }
-    auto *helpMenu = menuBar()->addMenu(i18n("Help"));
-    helpMenu->addAction(aboutAction);
+    menuBar()->addMenu(KairnaHelp::menu(this, m_standalone));
 
     auto *toolbar = addToolBar(i18n("Image actions"));
     toolbar->setObjectName(QStringLiteral("mainToolBar"));
@@ -292,12 +278,6 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     settingsButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
     settingsButton->setAutoRaise(true);
     toolbar->addWidget(settingsButton)->setVisible(!m_standalone);
-    auto *aboutButton = new QToolButton(toolbar);
-    aboutButton->setObjectName(QStringLiteral("aboutButton"));
-    aboutButton->setDefaultAction(aboutAction);
-    aboutButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    aboutButton->setAutoRaise(true);
-    toolbar->addWidget(aboutButton);
 
     auto *splitter = new QSplitter(this);
     splitter->setObjectName(QStringLiteral("managerSplitter"));

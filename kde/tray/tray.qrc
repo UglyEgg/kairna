@@ -5,14 +5,4 @@
     <file>resources/kairna-mounted.svg</file>
     <file>resources/kairna-unmounted.svg</file>
   </qresource>
-
-  <!-- Lifted from the Dolphin plugin: canonical About + easter egg UI assets -->
-  <qresource prefix="/kairna">
-    <file alias="repository-icon.png">resources/about/repository-icon.png</file>
-    <file alias="homepage-icon.png">resources/about/homepage-icon.png</file>
-    <file alias="gplv3plus-icon.png">resources/about/gplv3plus-icon.png</file>
-    <file alias="LICENSE.txt">resources/about/LICENSE.txt</file>
-    <file alias="CREDITS.md">resources/about/CREDITS.md</file>
-    <file alias="CHANGELOG.md">../../CHANGELOG.md</file>
-  </qresource>
 </RCC>

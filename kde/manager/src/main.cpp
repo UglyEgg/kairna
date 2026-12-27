@@ -3,6 +3,7 @@
 
 #include "../../../cpp/reader/imageformat.h"
 #include "managerwindow.h"
+#include "applicationhelp.h"
 #include "operation.h"
 
 #include <QApplication>
@@ -47,6 +48,7 @@ int main(int argc, char **argv)
     }
     const QIcon bundledIcon(QStringLiteral(":/kairna/branding/kairna-app.svg"));
     app.setWindowIcon(portable ? bundledIcon : QIcon::fromTheme(QStringLiteral("kairna"), bundledIcon));
+    if (!parser.isSet(operation)) KairnaHelp::registerApplication(portable);
     if (parser.isSet(operation)) {
         const auto args = parser.positionalArguments();
         bool ok = false;

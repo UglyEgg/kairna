@@ -138,23 +138,18 @@ for page in ['Overview', 'Storage', 'Runtime', 'Report']:
     assert f'i18n("{page}")' in advanced
 print('Unified settings and polished diagnostics contract passed')
 
-# Preserve the custom About artwork that remains useful, without bringing back
-# the ornamental divider that competed with the standard dialog layout.
-about = Path('kde/tray/src/aboutdialog.cpp').read_text()
-about_qrc = Path('kde/tray/tray.qrc').read_text()
-assert 'kairna-divider' not in about and 'kairna-divider' not in about_qrc
-assert not Path('kde/tray/resources/about/kairna-divider.png').exists()
-assert ':/kairna-tray/resources/kairna-app.svg' in about and 'resources/kairna-app.svg' in about_qrc
-for resource in ['homepage-icon.png', 'repository-icon.png', 'gplv3plus-icon.png']:
-    assert f':/kairna/{resource}' in about and f'alias="{resource}"' in about_qrc
-    assert Path('kde/tray/resources/about', resource).is_file()
-assert 'DellaRespira-Regular.ttf' not in about and 'DellaRespira-Regular.ttf' not in about_qrc
-assert not Path('kde/tray/resources/about/DellaRespira-Regular.ttf').exists()
-assert 'QPixmap artwork(resourcePath)' in about and 'button->setText(accessibleName)' in about
-assert 'setAccessibleName' in about
-assert 'https://github.com/UglyEgg/kairna' in about
-assert 'setCurrentPage(licenseItem)' in about
-print('About artwork and link controls contract passed')
+# All editions use one local Help surface and the same embedded release notes.
+help_source = Path('kde/common/applicationhelp.cpp').read_text()
+assert 'KAboutApplicationDialog' in help_source and 'KHelpMenu' in help_source
+assert 'KAboutLicense::OrLaterVersions' in help_source
+assert 'https://github.com/UglyEgg/kairna/issues' in help_source
+assert ':/kairna/CHANGELOG.md' in help_source
+assert '../../CHANGELOG.md' in Path('kde/common/help.qrc').read_text()
+for component in ['manager', 'tray']:
+    cmake = Path(f'kde/{component}/CMakeLists.txt').read_text()
+    assert 'KF6::XmlGui' in cmake and '../common/applicationhelp.cpp' in cmake
+    assert '../common/help.qrc' in cmake
+print('Shared application help contract passed')
 
 # Keep the deliberately small artwork set accountable. Adding an icon requires
 # naming its desktop role here; removing a role requires removing its asset.

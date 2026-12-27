@@ -55,7 +55,7 @@
 
 #include "kairna_exec.h"
 
-#include "aboutdialog.h"
+#include "applicationhelp.h"
 #include "backendquery.h"
 #include "mount_executor.h"
 #include "directmountoperation.h"
@@ -77,13 +77,6 @@ struct MountRecord {
     QString mountpoint;
     QString icon;
 };
-
-static void showAboutDialog(QWidget* parent)
-{
-    AboutDialog dlg(parent);
-    dlg.exec();
-}
-
 
 static QString registryPath()
 {
@@ -154,7 +147,7 @@ public slots:
 
     void ShowAbout()
     {
-        showAboutDialog(nullptr);
+        KairnaHelp::showAbout(nullptr);
     }
 };
 
@@ -186,6 +179,7 @@ public:
         : QObject(parent)
         , m_item(new KStatusNotifierItem(this))
         , m_menu(new QMenu())
+        , m_help(KairnaHelp::menu(m_menu, false))
         , m_watch(new KDirWatch(this))
         , m_directOperation(new kairna_tray::DirectMountOperation(this))
     {
@@ -539,8 +533,7 @@ private slots:
             dialog.exec();
         });
 
-        auto* about = m_menu->addAction(i18n("About Kairna"));
-        connect(about, &QAction::triggered, this, [this]() { showAboutDialog(m_menu); });
+        m_menu->addMenu(m_help);
 
         if (m_directOperation->isActive()) {
             auto *current = m_menu->addAction(i18n("Show Current Operation…"));
@@ -714,6 +707,7 @@ private:
     std::function<void(bool)> m_waitingMount;
     KStatusNotifierItem* m_item;
     QMenu* m_menu;
+    QMenu* m_help;
     KDirWatch* m_watch;
     QList<MountRecord> m_mounts;
     QList<kairna_tray::ImagePlace> m_knownPlaces;
@@ -862,6 +856,8 @@ int main(int argc, char** argv)
         QStringLiteral("kairna"),
         QIcon(QStringLiteral(":/kairna-tray/resources/kairna-app.svg"))));
     KLocalizedString::setApplicationDomain("kairna");
+    app.setApplicationVersion(QStringLiteral(KAIRNA_TRAY_VERSION));
+    KairnaHelp::registerApplication(false);
 
     // D-Bus activation support (session bus). If another instance already owns the name,
     // exit quietly.

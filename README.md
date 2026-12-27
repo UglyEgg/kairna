@@ -29,6 +29,11 @@ for Fedora, Debian, Ubuntu, KDE neon and Arch Linux.
 For checksum lists, use the native package or AppImage. Each standalone
 edition keeps separate recent images.
 
+Press **F1** to open the offline handbook. **Help → What’s New in Kairna**
+shows the release history. Use **Help → About Kairna → Components** to
+check library versions. For the command-line version, choose **Version
+Information** in the handbook.
+
 ### Moving from DwarFSctl
 
 Your existing `.dwarfs` images need no conversion. Existing `dwarfs:`

@@ -18,6 +18,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets DBus Svg)
 # Prefer the per-framework package configs.
 find_package(KF6StatusNotifierItem REQUIRED)
 find_package(KF6CoreAddons REQUIRED)
+find_package(KF6XmlGui REQUIRED)
 find_package(KF6I18n REQUIRED)
 find_package(KF6KIO REQUIRED)
 find_package(KF6Bookmarks REQUIRED)
@@ -32,15 +33,15 @@ string(STRIP "${KAIRNA_DOLPHIN_VERSION}" KAIRNA_DOLPHIN_VERSION)
 qt_standard_project_setup()
 
 # Ensure resources are compiled even on older CMake/Qt macro combinations.
-qt_add_resources(TRAY_RESOURCES tray.qrc)
+qt_add_resources(TRAY_RESOURCES tray.qrc ../common/help.qrc)
 
 qt_add_executable(kairna-tray
   src/main.cpp
   src/directmountoperation.cpp
   src/directmountoperation.h
   ../common/operationstatus.cpp
-  src/aboutdialog.cpp
-  src/aboutdialog.h
+  ../common/applicationhelp.cpp
+  ../common/applicationhelp.h
   ../common/kairnarunner.cpp
   ../common/kairnarunner.h
   src/mount_executor.cpp
@@ -77,6 +78,7 @@ target_link_libraries(kairna-tray PRIVATE
   Qt6::DBus
   Qt6::Svg
   KF6::StatusNotifierItem
+  KF6::XmlGui
   KF6::CoreAddons
   KF6::I18n
   KF6::IconThemes
@@ -151,8 +153,8 @@ if(BUILD_TESTING)
 
     add_executable(tst_about_dialog
         tests/tst_about_dialog.cpp
-        src/aboutdialog.cpp
-        src/aboutdialog.h
+        ../common/applicationhelp.cpp
+        ../common/applicationhelp.h
         ../common/kairnarunner.cpp
         ${TRAY_RESOURCES}
     )
@@ -167,6 +169,7 @@ if(BUILD_TESTING)
         KAIRNA_TEST_CHANGELOG="${CMAKE_CURRENT_SOURCE_DIR}/../../CHANGELOG.md"
     )
     target_link_libraries(tst_about_dialog PRIVATE
+        KF6::XmlGui
         Qt6::Widgets Qt6::Test KF6::I18n KF6::WidgetsAddons
     )
     add_test(NAME tst_about_dialog COMMAND tst_about_dialog)

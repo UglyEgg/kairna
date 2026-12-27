@@ -32,6 +32,7 @@
 #include <QScopeGuard>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QTextBrowser>
 #include <QTreeView>
 #include <QFrame>
 #include <QFile>
@@ -385,10 +386,10 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QVERIFY(window.findChild<QAction *>(QStringLiteral("openImageAction")));
         QVERIFY(window.findChild<QAction *>(QStringLiteral("createImageAction")));
         auto *about = window.findChild<QAction *>(QStringLiteral("aboutAction"));
-        auto *aboutButton = window.findChild<QToolButton *>(QStringLiteral("aboutButton"));
-        QVERIFY(about && aboutButton);
-        QCOMPARE(aboutButton->defaultAction(), about);
-        QVERIFY(window.findChild<QToolBar *>(QStringLiteral("mainToolBar"))->isAncestorOf(aboutButton));
+        QVERIFY(about);
+        QVERIFY(!window.findChild<QToolButton *>(QStringLiteral("aboutButton")));
+        QVERIFY(action(window, "handbookAction"));
+        QVERIFY(action(window, "whatsNewAction"));
         QVERIFY(window.findChild<QAction *>(QStringLiteral("forgetImageAction")));
         QVERIFY(window.findChild<QAction *>(QStringLiteral("clearRecentImagesAction")));
         QVERIFY(window.findChild<QToolButton *>(QStringLiteral("forgetImageButton")));
@@ -410,6 +411,25 @@ Path(sys.argv[0]).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))
         QVERIFY(!mount->isEnabled());
         QVERIFY(!browse->isEnabled());
         QVERIFY(!extract->isEnabled());
+    }
+
+    void handbookShortcutAndEmbeddedHistory()
+    {
+        DwarfsManagerWindow window(nullptr, DwarfsManagerWindow::Mode::Standalone);
+        window.show();
+        window.activateWindow();
+        QTRY_VERIFY(window.isActiveWindow());
+        QTest::keyClick(&window, Qt::Key_F1);
+        auto *book = window.findChild<QTextBrowser *>(QStringLiteral("handbookBrowser"));
+        QVERIFY(book && book->isVisible());
+        QVERIFY(book->toPlainText().contains(QStringLiteral("EROFS")));
+        book->window()->close();
+        auto *history = action(window, "whatsNewAction");
+        QVERIFY(history);
+        history->trigger();
+        auto *notes = window.findChild<QTextBrowser *>(QStringLiteral("changeLogBrowser"));
+        QVERIFY(notes && notes->isVisible());
+        QVERIFY(notes->toPlainText().contains(QStringLiteral("Kairna 2.0.0")));
     }
 
     void standaloneKeepsImageActionsWithoutHostIntegration()

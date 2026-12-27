@@ -21,6 +21,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../common)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets DBus Concurrent)
 find_package(KF6CoreAddons REQUIRED)
+find_package(KF6XmlGui REQUIRED)
 find_package(KF6I18n REQUIRED)
 find_package(KF6KIO REQUIRED)
 find_package(KF6JobWidgets REQUIRED)
@@ -34,7 +35,9 @@ set(TRAY_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../tray/src")
 # These are the same source components consumed by Dolphin and the tray. Keep
 # this an internal static target: it shares implementation without creating a
 # public library ABI that the project would have to support independently.
+qt_add_resources(HELP_RESOURCES ../common/help.qrc)
 add_library(kairna-manager-ui STATIC
+    ../common/applicationhelp.cpp
     src/managerwindow.cpp
     src/comparison.cpp
     src/operation.cpp
@@ -71,16 +74,22 @@ add_library(kairna-manager-ui STATIC
     ${TRAY_SRC}/settingsdialog.cpp
 )
 set_target_properties(kairna-manager-ui PROPERTIES AUTOMOC ON)
+# Link the resource object directly into each executable so static linking cannot discard it.
+target_sources(kairna-manager-ui INTERFACE ${HELP_RESOURCES})
 target_include_directories(kairna-manager-ui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../common
     ${PLUGIN_SRC}
     ${TRAY_SRC}
 )
-target_compile_definitions(kairna-manager-ui PRIVATE QT_NO_KEYWORDS)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../tray/VERSION" KAIRNA_TRAY_VERSION LIMIT_COUNT 1)
+target_compile_definitions(kairna-manager-ui PRIVATE QT_NO_KEYWORDS
+    KAIRNA_TRAY_VERSION="${KAIRNA_TRAY_VERSION}"
+    KAIRNA_PLUGIN_VERSION="${KAIRNA_MANAGER_VERSION}"
+    KAIRNA_DBUS_API_MAJOR=1)
 target_link_libraries(kairna-manager-ui PUBLIC
     Qt6::Core Qt6::Widgets Qt6::DBus Qt6::Concurrent
-    KF6::CoreAddons KF6::I18n KF6::JobWidgets KF6::Notifications
+    KF6::XmlGui KF6::CoreAddons KF6::I18n KF6::JobWidgets KF6::Notifications
     KF6::KIOCore KF6::KIOWidgets KF6::KIOFileWidgets KF6::WidgetsAddons
 )
 

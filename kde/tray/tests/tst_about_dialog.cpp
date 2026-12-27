@@ -1,66 +1,75 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "aboutdialog.h"
+#include "applicationhelp.h"
 
+#include <KAboutApplicationDialog>
+#include <KAboutData>
 #include <KLocalizedString>
-#include <KPageWidget>
-#include <KPageWidgetItem>
-#include <KPageWidgetModel>
-
-#include <QFile>
-#include <QScrollBar>
+#include <QComboBox>
+#include <QLabel>
+#include <QMenu>
 #include <QTextBrowser>
-#include <QTextDocument>
 #include <QtTest>
 
 class AboutDialogTest final : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
-    void releaseHistoryIsTheFinalTab()
+    void initTestCase()
     {
         KLocalizedString::setApplicationDomain("kairna");
-        QFile canonical(qEnvironmentVariable("KAIRNA_ABOUT_TEST_CHANGELOG",
-                                             QStringLiteral(KAIRNA_TEST_CHANGELOG)));
-        QFile embedded(QStringLiteral(":/kairna/CHANGELOG.md"));
+        QCoreApplication::setApplicationName(QStringLiteral("kairna-tray"));
+        QCoreApplication::setApplicationVersion(QStringLiteral(KAIRNA_TRAY_VERSION));
+        QGuiApplication::setDesktopFileName(QStringLiteral("kairna-tray"));
+        KairnaHelp::registerApplication(false);
+        QCOMPARE(QGuiApplication::desktopFileName(), QStringLiteral("kairna-tray"));
+        QCOMPARE(KAboutData::applicationData().components().size(), 3);
+    }
+
+    void localHelp_data()
+    {
+        QTest::addColumn<bool>("standalone");
+        QTest::newRow("native") << false;
+        QTest::newRow("standalone") << true;
+    }
+
+    void localHelp()
+    {
+        QFETCH(bool, standalone);
+        QWidget owner;
+        auto *menu = KairnaHelp::menu(&owner, standalone);
+        auto *handbook = owner.findChild<QAction *>(QStringLiteral("handbookAction"));
+        auto *changes = owner.findChild<QAction *>(QStringLiteral("whatsNewAction"));
+        auto *about = owner.findChild<QAction *>(QStringLiteral("aboutAction"));
+        QVERIFY(handbook && changes && about);
+        QVERIFY(menu->actions().contains(changes));
+        QVERIFY(handbook->shortcuts().contains(QKeySequence(Qt::Key_F1)));
+        handbook->trigger();
+        auto *book = owner.findChild<QTextBrowser *>(QStringLiteral("handbookBrowser"));
+        QVERIFY(book && book->isVisible());
+        QVERIFY(book->toPlainText().contains(QStringLiteral("EROFS")));
+        QCOMPARE(book->toPlainText().contains(i18n("Open in Dolphin")), !standalone);
+        auto *topics = owner.findChild<QComboBox *>();
+        QVERIFY(topics && topics->count() >= 6);
+        QVERIFY(owner.findChild<QLabel *>(QStringLiteral("backendVersion"))->isHidden());
+        handbook->trigger();
+        QCOMPARE(owner.findChildren<QTextBrowser *>().size(), 1);
+
+        changes->trigger();
+        QFile canonical(QStringLiteral(KAIRNA_TEST_CHANGELOG));
         QVERIFY(canonical.open(QIODevice::ReadOnly));
+        QFile embedded(QStringLiteral(":/kairna/CHANGELOG.md"));
         QVERIFY(embedded.open(QIODevice::ReadOnly));
-        const QByteArray markdown = canonical.readAll();
+        const auto markdown = canonical.readAll();
         QCOMPARE(embedded.readAll(), markdown);
-
-        AboutDialog dialog;
-        auto *browser = dialog.findChild<QTextBrowser *>(QStringLiteral("changeLogBrowser"));
-        QVERIFY(browser);
-        QVERIFY(browser->isReadOnly());
-        QTextDocument expected;
+        QTextBrowser expected;
         expected.setMarkdown(QString::fromUtf8(markdown));
+        auto *browser = owner.findChild<QTextBrowser *>(QStringLiteral("changeLogBrowser"));
+        QVERIFY(browser && browser->isVisible() && browser->isReadOnly());
         QCOMPARE(browser->toPlainText(), expected.toPlainText());
-
-        auto *pages = dialog.findChild<KPageWidget *>();
-        QVERIFY(pages);
-        auto *model = qobject_cast<KPageWidgetModel *>(pages->model());
-        QVERIFY(model);
-        const auto lastIndex = model->index(model->rowCount() - 1, 0);
-        auto *last = model->item(lastIndex);
-        QVERIFY(last);
-        QCOMPARE(last->name(), i18n("Change Log"));
-        QCOMPARE(last->widget(), browser);
-        dialog.setCurrentPage(last);
-        dialog.show();
-        QTRY_VERIFY(browser->isVisible());
-        QTRY_VERIFY(browser->verticalScrollBar()->maximum() > 0);
-
-        const QString capture = qEnvironmentVariable("KAIRNA_ABOUT_CAPTURE_DIR");
-        if (!capture.isEmpty()) {
-            QVERIFY(dialog.grab().save(capture + QStringLiteral("/about-changelog.png")));
-        }
-        dialog.resize(620, 480);
-        QTest::qWait(100);
-        QVERIFY(browser->parentWidget()->rect().contains(browser->geometry()));
-        if (!capture.isEmpty()) {
-            QVERIFY(dialog.grab().save(capture + QStringLiteral("/about-changelog-narrow.png")));
-        }
+        about->trigger();
+        QTRY_VERIFY(owner.findChild<KAboutApplicationDialog *>() != nullptr);
     }
 };
 

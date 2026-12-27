@@ -3,7 +3,7 @@ RUN pacman -Syu --noconfirm && pacman -S --needed --noconfirm \
     cmake ninja gettext python curl patch licenses boost openssl libarchive xxhash zstd lz4 xz brotli \
     flac fmt range-v3 utf8cpp nlohmann-json tomlplusplus fuse3 qt6-base \
     qt6-tools qt6-svg qt6-wayland extra-cmake-modules kcoreaddons ki18n kio \
-    kjobwidgets knotifications kstatusnotifieritem kiconthemes dbus \
+    kjobwidgets knotifications kstatusnotifieritem kiconthemes kxmlgui dbus \
     desktop-file-utils shared-mime-info && pacman -Scc --noconfirm
 # Arch has no official parallel-hashmap package. Pin the header-only dependency.
 RUN curl -fL --retry 3 https://codeload.github.com/greg7mdp/parallel-hashmap/tar.gz/refs/tags/v2.0.0 -o /tmp/phmap.tar.gz \

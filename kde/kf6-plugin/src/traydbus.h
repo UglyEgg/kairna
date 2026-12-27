@@ -19,12 +19,4 @@ static constexpr const char* kTrayDbusInterface = "quest.entropy.kairna.Tray";
 static constexpr const char* kMountsDbusPath = "/quest/entropy/kairna/Mounts";
 static constexpr const char* kMountsDbusInterface = "quest.entropy.kairna.Mounts1";
 
-inline void showTrayAbout()
-{
-    const auto message = QDBusMessage::createMethodCall(
-        QString::fromLatin1(kTrayDbusService), QString::fromLatin1(kTrayDbusPath),
-        QString::fromLatin1(kTrayDbusInterface), QStringLiteral("ShowAbout"));
-    QDBusConnection::sessionBus().asyncCall(message);
-}
-
 } // namespace dwarfsplugin
