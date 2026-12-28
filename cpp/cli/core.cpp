@@ -302,9 +302,53 @@ void atomic_write(fs::path const &path, std::string const &data) {
     throw Error(9, "cannot save " + path.string() + ": " +
                        str(file.errorString()));
 }
-Lock::Lock(fs::path const &path) {
-  fs::create_directories(path.parent_path());
-  const int error = lock.acquire(path.c_str());
+fs::path user_directory(QStandardPaths::StandardLocation location) {
+  // Ignore relative XDG overrides. Do not interpret a missing or relative
+  // HOME as a request to store settings under the current working directory.
+  const bool config = location == QStandardPaths::GenericConfigLocation;
+  const auto override = qgetenv(config ? "XDG_CONFIG_HOME" : "XDG_CACHE_HOME");
+  if (!override.startsWith('/') && !qgetenv("HOME").startsWith('/'))
+    throw Error(2, config ? "HOME or absolute XDG_CONFIG_HOME is required"
+                          : "HOME or absolute XDG_CACHE_HOME is required");
+  fs::path base(str(QStandardPaths::writableLocation(location)));
+  if (!base.is_absolute() || base == base.root_path())
+    throw Error(2, "invalid user directory");
+  return base;
+}
+
+UserDirectory::UserDirectory(fs::path const &base) {
+  if (!base.is_absolute())
+    throw Error(9, "expected an absolute user directory");
+  // Create the final directory privately even with a group-sharing umask.
+  if (::mkdir(base.c_str(), 0700) != 0 && errno == ENOENT) {
+    fs::create_directories(base.parent_path());
+    if (::mkdir(base.c_str(), 0700) != 0 && errno != EEXIST)
+      throw Error(9, "cannot create user directory: " + base.string());
+  }
+  descriptor = kairna::openUserDirectory(base.c_str());
+  if (descriptor < 0)
+    throw Error(9, "cannot use directory " + base.string() + ": " + std::strerror(-descriptor));
+}
+
+UserDirectory::~UserDirectory() { ::close(descriptor); }
+
+void UserDirectory::enter(char const *name) {
+  const int child = kairna::openUserDirectory(name, descriptor);
+  if (child < 0)
+    throw Error(9, "cannot use directory " + std::string(name) + ": " + std::strerror(-child));
+  ::close(descriptor);
+  descriptor = child;
+}
+
+Lock::Lock(fs::path const &base, fs::path const &relative) {
+  if (relative.is_absolute() || !relative.has_filename() ||
+      relative.filename() == "." || relative.filename() == "..")
+    throw Error(9, "invalid lock name");
+  UserDirectory directory(base);
+  for (const auto &part : relative.parent_path())
+    directory.enter(part.c_str());
+  const auto path = base / relative;
+  const int error = lock.acquireAt(directory.fd(), relative.filename().c_str());
   if (error == EWOULDBLOCK)
     throw Error(5, "operation lock busy: " + path.string());
   if (error)

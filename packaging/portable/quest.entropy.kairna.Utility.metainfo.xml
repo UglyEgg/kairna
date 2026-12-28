@@ -9,7 +9,7 @@
   <project_license>GPL-3.0-or-later</project_license>
   <developer id="quest.entropy"><name>Richard Majewski</name></developer>
   <description>
-    <p>Open a DwarFS, SquashFS or EROFS image, browse or search its contents,
+    <p>Open a DwarFS, SquashFS or self-contained EROFS image, browse or search its contents,
        check its integrity and extract individual files or the entire image.
        Preview photos and text without mounting, or build new images from folders.</p>
     <p>The standalone edition operates on images directly. The native Kairna
@@ -19,7 +19,11 @@
   <url type="homepage">https://kairna.entropy.quest/</url>
   <url type="bugtracker">https://github.com/UglyEgg/kairna/issues</url>
   <releases>
-    <release version="2.0.0" type="development" date="2026-12-26"/>
+    <release version="2.0.0" type="development" date="2026-12-26">
+      <description>
+        <p>Kairna succeeds DwarFSctl. Open existing DwarFS images without conversion, compare images across formats and extract selected files.</p>
+      </description>
+    </release>
   </releases>
   <content_rating type="oars-1.1"/>
 </component>

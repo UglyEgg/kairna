@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "../common/operation_file_lock.h"
+#include <QStandardPaths>
 #include <QString>
 #include <QStringList>
 #include <filesystem>
@@ -42,7 +43,20 @@ struct Config {
   J value, warnings = J::array();
   explicit Config(std::string const &override_path);
 };
+fs::path user_directory(QStandardPaths::StandardLocation location);
 fs::path config_path();
+
+// Holds an owned directory open across operations on its immediate children.
+class UserDirectory {
+public:
+  explicit UserDirectory(fs::path const &base);
+  ~UserDirectory();
+  UserDirectory(UserDirectory const &) = delete;
+  void enter(char const *name);
+  int fd() const { return descriptor; }
+private:
+  int descriptor;
+};
 J profile_command(Input const &, Config const &);
 J config_set_command(Input const &);
 void validate_profile(std::vector<std::string> const &args, bool build = false);
@@ -84,7 +98,7 @@ struct Temp {
   Temp(Temp const &) = delete;
 };
 struct Lock {
-  explicit Lock(fs::path const &path);
+  Lock(fs::path const &base, fs::path const &relative);
   Lock(Lock const &) = delete;
 private:
   kairna::OperationFileLock lock;

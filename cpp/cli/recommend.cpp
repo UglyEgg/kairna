@@ -2,7 +2,8 @@
 #include "core.h"
 #include "compressionsample.h"
 #include <algorithm>
-#include <fstream>
+#include <QScopeGuard>
+#include <QUuid>
 #include <set>
 namespace ctl {
 static uint64_t number(J const &p, char const *key) {
@@ -126,6 +127,46 @@ J estimate(Input const &in) {
   return result;
 }
 
+// A hit means the freshly computed result is identical. Never deserialize
+// cache data or trust a separate path-based size check.
+static bool cache_matches(int dir, const std::string &name, const std::string &expected) {
+  const int fd = ::openat(dir, name.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW);
+  if (fd < 0) {
+    if (errno == ENOENT) return false;
+    throw Error(9, "cannot open recommendation cache");
+  }
+  const auto closeFile = qScopeGuard([fd] { ::close(fd); });
+  struct stat info {};
+  if (::fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_uid != ::geteuid() ||
+      info.st_nlink != 1 || (info.st_mode & 0022))
+    throw Error(9, "invalid recommendation cache file");
+  if (info.st_size != static_cast<off_t>(expected.size())) return false;
+  std::string bytes(expected.size() + 1, 0);
+  const auto count = ::read(fd, bytes.data(), bytes.size());
+  return count == info.st_size && bytes.compare(0, expected.size(), expected) == 0;
+}
+
+static bool update_cache(const fs::path &root, const J &result) {
+  const auto bytes = result.dump();
+  if (bytes.size() >= 65536) return false;
+  UserDirectory dir(user_directory(QStandardPaths::GenericCacheLocation));
+  dir.enter("kairna");
+  dir.enter("recommend");
+  const auto name = hash(resolved_path(root)) + ".json";
+  if (cache_matches(dir.fd(), name, bytes)) return true;
+
+  const auto temp = "." + QUuid::createUuid().toString(QUuid::Id128).toStdString();
+  const int fd = ::openat(dir.fd(), temp.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+  if (fd < 0) throw Error(9, "cannot create recommendation cache");
+  const auto written = ::write(fd, bytes.data(), bytes.size());
+  if (::close(fd) || written != static_cast<ssize_t>(bytes.size()) ||
+      ::renameat(dir.fd(), temp.c_str(), dir.fd(), name.c_str())) {
+    ::unlinkat(dir.fd(), temp.c_str(), 0);
+    throw Error(9, "cannot replace recommendation cache");
+  }
+  return false;
+}
+
 J recommend(Input const &in) {
   auto goal = in.get("goal", "balanced"), cache = in.get("cache", "on");
   if (goal != "smallest" && goal != "balanced" && goal != "fastest-browse" &&
@@ -215,38 +256,13 @@ J recommend(Input const &in) {
               {"cache_hit", false}};
   if (cache == "off")
     return result;
-  fs::path base;
-  auto xdg = std::getenv("XDG_CACHE_HOME");
-  auto home = std::getenv("HOME");
-  if (xdg && fs::path(xdg).is_absolute())
-    base = xdg;
-  else if (home)
-    base = fs::path(home) / ".cache";
-  else
-    return result;
-  auto path =
-      base / "kairna/recommend" / (hash(resolved_path(root)) + ".json");
-  std::error_code ec;
-  auto size = fs::file_size(path, ec);
-  if (!ec && size < 65536) {
-    try {
-      std::ifstream file(path);
-      J old;
-      file >> old;
-      result["cache_hit"] =
-          old.value("schema", "") == result.value("schema", "") &&
-          old.value("goal", "") == goal && old.value("profile", J()) == p &&
-          old.value("recommendation", J()) == rec;
-    } catch (std::exception const &) {
-    }
+  try {
+    const bool hit = update_cache(root, result);
+    result["cache_hit"] = hit;
+  } catch (std::exception const &) {
+    result["recommendation"]["notes"].push_back(
+        "Recommendation cache is unavailable; result is still usable.");
   }
-  if (result["cache_hit"] == false)
-    try {
-      atomic_write(path, result.dump());
-    } catch (std::exception const &) {
-      result["recommendation"]["notes"].push_back(
-          "Recommendation cache could not be written; result is still usable.");
-    }
   return result;
 }
 } // namespace ctl

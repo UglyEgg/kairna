@@ -11,7 +11,7 @@
     <name>Richard Majewski</name>
   </developer>
   <description>
-    <p>Kairna manages DwarFS, SquashFS and EROFS images on KDE Plasma. Inspect an image, compare its original and compressed sizes, and explore which folders take up the most space.</p>
+    <p>Kairna manages DwarFS, SquashFS and self-contained EROFS images on KDE Plasma. Inspect an image, compare its original and compressed sizes, and explore which folders take up the most space.</p>
     <p>Browse an image and extract selected files without mounting it. Mount the image read-only to open it as a volume in Dolphin. The same installation also provides image actions in Dolphin and volume controls in the system tray.</p>
     <p>Create images from folders, choose a compression profile and measure the image size before saving. Compare images across formats or export file checksums.</p>
   </description>
@@ -24,7 +24,11 @@
   <url type="help">https://kairna.entropy.quest/guide/</url>
   <url type="vcs-browser">https://github.com/UglyEgg/kairna</url>
   <releases>
-    <release version="2.0.0" type="development" date="2026-12-26"/>
+    <release version="2.0.0" type="development" date="2026-12-26">
+      <description>
+        <p>Kairna succeeds DwarFSctl. Open existing DwarFS images without conversion, compare images across formats and extract selected files.</p>
+      </description>
+    </release>
   </releases>
   <content_rating type="oars-1.1"/>
 </component>
