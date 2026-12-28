@@ -130,4 +130,10 @@ It contains the native Dolphin plugins, tray and bundled filesystem libraries.
 When fmt from the base system is too old, the build links a checksummed fmt
 12.1.0 statically and includes its corresponding source and license.
 Container installation checks and desktop acceptance are separate gates.
+If the neon archive is unreachable, the disposable build and install containers
+can fetch User Edition binaries from Nanjing University or ISRC. The fallback
+uses the image’s neon signing key and package priorities. Signed indexes must
+be no older than the image’s index and at most 14 days old. Neither mirror
+provides source indexes. The separate source archive check still runs.
+
 Qualify on a clean neon User Edition Plasma session before each release. Testing and Unstable editions require their own qualification.
