@@ -9,12 +9,12 @@ if [[ "$ID" != neon || $EUID -ne 0 ]]; then
     exit 2
 fi
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
+bash "$(dirname -- "$0")/neon-apt.sh"
 boost_process=()
 if apt-cache show libboost-process-dev 2>/dev/null | grep '^Package:' >/dev/null; then
     boost_process+=(libboost-process-dev)
 fi
-apt-get install -y --no-install-recommends \
+apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
     ca-certificates curl xz-utils patch make zlib1g-dev cmake ninja-build g++-14 pkg-config python3 gettext appstream dbus-daemon dpkg-dev fakeroot \
     libboost-chrono-dev libboost-container-dev libboost-context-dev libboost-filesystem-dev libboost-program-options-dev \
     "${boost_process[@]}" nlohmann-json3-dev libssl-dev libarchive-dev libxxhash-dev libzstd-dev liblz4-dev liblzma-dev \

@@ -3,7 +3,7 @@
 ARG BASE=invent-registry.kde.org/neon/docker-images/plasma:user
 FROM ${BASE}
 USER root
-COPY packaging/neon-dependencies.sh /tmp/neon-dependencies.sh
-RUN bash /tmp/neon-dependencies.sh && rm /tmp/neon-dependencies.sh
+COPY packaging/neon-dependencies.sh packaging/neon-apt.sh /tmp/
+RUN bash /tmp/neon-dependencies.sh && rm /tmp/neon-dependencies.sh /tmp/neon-apt.sh
 ENV CC=gcc-14 CXX=g++-14
 WORKDIR /work

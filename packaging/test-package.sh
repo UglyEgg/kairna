@@ -21,13 +21,21 @@ case "$distro" in
   podman run --arch "$FEDORA_ARCH" --rm -v "$sandbox:/work:ro,Z" "registry.fedoraproject.org/fedora:$FEDORA_RELEASE" bash -c \
    "dnf --setopt=zchunk=False --setopt=retries=5 --setopt=timeout=60 install -y python3 /work/build-out/fedora/kairna-$version-1.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm && bash /work/tests/package-smoke.sh" ;;
  debian|ubuntu|neon)
+  refresh="apt-get update"
+  fetch_options=""
   case "$distro" in
     debian) base=debian:trixie-slim; release=13 ;;
     ubuntu) base=ubuntu:26.04; release=26.04 ;;
-    neon) base=invent-registry.kde.org/neon/docker-images/plasma:user; release=24.04 ;;
+    neon)
+      base=invent-registry.kde.org/neon/docker-images/plasma:user
+      release=24.04
+      cp packaging/neon-apt.sh "$sandbox/packaging/"
+      refresh="bash /work/packaging/neon-apt.sh"
+      fetch_options="-o Acquire::Retries=3"
+      ;;
   esac
   podman run --rm --user root -v "$sandbox:/work:ro,Z" "$base" bash -ec \
-   "apt-get update && apt-get install -y --no-install-recommends python3 libglib2.0-bin libkf6iconthemes-bin /work/build-out/$distro/kairna_${version}-1_${distro}${release}_amd64.deb && bash /work/tests/package-smoke.sh" ;;
+   "$refresh && apt-get $fetch_options install -y --no-install-recommends python3 libglib2.0-bin libkf6iconthemes-bin /work/build-out/$distro/kairna_${version}-1_${distro}${release}_amd64.deb && bash /work/tests/package-smoke.sh" ;;
  arch)
   podman run --rm -v "$sandbox:/work:ro,Z" docker.io/library/archlinux:base bash -c \
     "set -e; source /work/packaging/arch/PKGBUILD; pacman -Syu --noconfirm; pacman -S --needed --noconfirm \"\${depends[@]}\" glib2 python; pacman -U --noconfirm /work/build-out/arch/kairna-$version-1-x86_64.pkg.tar.zst; bash /work/tests/package-smoke.sh" ;;

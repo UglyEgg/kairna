@@ -29,7 +29,21 @@ cd -- "$sandbox/kairna-$version"
 build_arch=()
 build_env=()
 if [[ "$distro" == fedora ]]; then build_arch=(--arch "$FEDORA_ARCH"); fi
-if [[ "$distro" == neon ]]; then build_env=(--env CC=gcc-14 --env CXX=g++-14); fi
+if [[ "$distro" == neon ]]; then
+  build_env=(--env CC=gcc-14 --env CXX=g++-14)
+  # Fetch the base separately so a registry outage never retries a build.
+  base=invent-registry.kde.org/neon/docker-images/plasma:user
+  for delay in 0 30 90 180; do
+    sleep "$delay"
+    if timeout -k 10s 5m podman pull "$base"; then
+      break
+    fi
+    if (( delay == 180 )); then
+      echo "Unable to fetch the KDE neon User Edition image" >&2
+      exit 1
+    fi
+  done
+fi
 image="localhost/kairna-desktop-$distro"
 case "$distro" in
   arch|neon)
