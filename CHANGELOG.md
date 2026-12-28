@@ -1,6 +1,6 @@
 # Changelog
 
-## Kairna 2.0.0 (unreleased)
+## Kairna 2.0.0 (2026-12-28)
 
 Kairna succeeds DwarFSctl. Existing DwarFS images work without conversion.
 

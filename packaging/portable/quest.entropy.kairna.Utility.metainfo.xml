@@ -19,7 +19,7 @@
   <url type="homepage">https://kairna.entropy.quest/</url>
   <url type="bugtracker">https://github.com/UglyEgg/kairna/issues</url>
   <releases>
-    <release version="2.0.0" type="development" date="2026-12-26">
+    <release version="2.0.0" type="stable" date="2026-12-28">
       <description>
         <p>Kairna succeeds DwarFSctl. Open existing DwarFS images without conversion, compare images across formats and extract selected files.</p>
       </description>
