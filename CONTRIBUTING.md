@@ -4,24 +4,10 @@ Kairna combines a C++ backend with KDE Plasma integration. Changes should
 keep the desktop interface approachable while preserving the command-line and
 D-Bus contracts used by each component.
 
-## Supported build
+## Development setup
 
-Podman provides the supported, reproducible build environment:
-
-```sh
-./packaging/container-build.sh fedora   # Fedora 45; native x86-64 or ARM64
-./packaging/container-build.sh debian   # Debian 13
-./packaging/container-build.sh ubuntu   # Ubuntu 26.04
-./packaging/container-build.sh arch     # Arch Linux, x86-64
-./packaging/container-build.sh neon     # KDE neon User Edition, Ubuntu 24.04 base
-```
-
-Each command builds the complete application, runs its tests and writes a native
-package under `build-out/<distribution>/`. It does not install anything on the
-host. Run `./packaging/test-package.sh <distribution>` to install that package
-inside a disposable matching container and exercise the installed payload.
-Fedora defaults to the host architecture. CI builds and tests x86-64 and ARM64
-packages. ARM64 is a preview awaiting native Plasma verification.
+Use the [Podman build and installation checks](packaging/README.md) to reproduce
+a distribution build without installing Kairna on the host.
 
 For an already provisioned Fedora, Debian or Ubuntu development environment:
 

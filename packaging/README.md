@@ -1,9 +1,21 @@
 # Packaging
 
-Build a native package in its matching container:
+## Native packages
+
+Use Podman to build in the target distribution and test the result in a
+clean container. Replace `fedora` in both commands with the target below.
+
+| Target | Distribution | Architecture |
+| --- | --- | --- |
+| `fedora` | Fedora 45 | x86-64, ARM64 preview |
+| `debian` | Debian 13 | x86-64 |
+| `ubuntu` | Ubuntu 26.04 | x86-64 |
+| `neon` | KDE neon User Edition, Ubuntu 24.04 base | x86-64 |
+| `arch` | Arch Linux | x86-64 |
 
 ```sh
-./packaging/container-build.sh fedora   # or debian, ubuntu, arch, neon
+./packaging/container-build.sh fedora
+./packaging/test-package.sh fedora
 ```
 
 Artifacts are written to `build-out/<distribution>/`. The build includes the
@@ -20,20 +32,15 @@ The build applies `patches/dwarfs-0.15.10-build-metrics.patch` for live writer
 counters. The package includes these patches beside the original DwarFS source
 archive.
 
-Fedora builds target release 45 and default to the host CPU architecture. The
-Fedora build targets are x86-64 and ARM64, and CI builds and installs both. The
-ARM64 package is a preview awaiting native Plasma verification. `FEDORA_RELEASE` and `FEDORA_ARCH` are explicit automation overrides, not
-an assurance that arbitrary releases or architectures are supported.
-
-Run the installed-package smoke test without changing the host:
-
-```sh
-./packaging/test-package.sh fedora      # or debian, ubuntu, arch, neon
-```
+Fedora builds use the host architecture by default. ARM64 passes container
+checks but still awaits native Plasma verification. `FEDORA_RELEASE` and
+`FEDORA_ARCH` override build defaults without expanding the supported targets.
 
 `./packaging/install.sh --build-only` builds for the host distribution.
 `./packaging/install.sh --system` builds and tests first, then asks the
 distribution package manager to install through PolicyKit.
+
+## Release assembly
 
 After qualifying the native x86-64 packages, standalone bundles and Fedora ARM64 preview
 package, assemble and sign the release set with:
@@ -52,13 +59,12 @@ published release key. It creates `SHA256SUMS` and `SHA256SUMS.asc`. It uses GPG
 `KAIRNA_SIGNING_KEY` to select another secret key explicitly. It never uses
 the SSH keys configured for Git remotes.
 
-See [CONTRIBUTING.md](../CONTRIBUTING.md) for supported targets, the native
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for the native
 development build and release validation boundaries.
 
 ## Arch Linux
 
-Build with `./packaging/container-build.sh arch`, then run
-`./packaging/test-package.sh arch`. The native `.pkg.tar.zst` is written to
+The native `.pkg.tar.zst` is written to
 `build-out/arch/`; install a qualified package with `sudo pacman -U PACKAGE`.
 The PKGBUILD packages the payload tested in the Arch container, including the
 standalone app and desktop integration. It is not an AUR submission recipe.
@@ -117,12 +123,7 @@ The AppImage uses KDE's portal folder picker. Host URL launchers receive the ori
 
 The `neon` target builds against KDE neon User Edition on its
 Ubuntu 24.04 base, using the official `plasma:user` container. This is a separate
-target from Ubuntu 26.04. Build and check a package with:
-
-```sh
-bash packaging/container-build.sh neon
-bash packaging/test-package.sh neon
-```
+target from Ubuntu 26.04.
 
 The output is `build-out/neon/kairna_VERSION-1_neon24.04_amd64.deb`.
 It contains the native Dolphin plugins, tray and bundled filesystem libraries.
