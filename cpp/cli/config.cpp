@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core.h"
 #include "../reader/imageformat.h"
+#include <QStandardPaths>
 #include <algorithm>
 #include <cctype>
 #include <fstream>
@@ -42,7 +43,7 @@ J config_set_command(Input const &in) {
       {"creation.recommendation_goal", "goal"},
   };
   auto path = config_path();
-  Lock lock(path.string() + ".lock");
+  Lock lock(path.parent_path().parent_path(), "kairna/config.toml.lock");
   auto table = read_table(path);
   // Versions through 0.12.19 wrote this internal preference whenever the
   // Settings dialog was saved. Image sidecars are retired, so remove the stale
@@ -168,12 +169,7 @@ J config_set_command(Input const &in) {
   return {{"preferences", written}, {"path", path.string()}};
 }
 fs::path config_path() {
-  if (auto v = std::getenv("XDG_CONFIG_HOME"))
-    if (fs::path(v).is_absolute())
-      return fs::path(v) / "kairna/config.toml";
-  if (auto v = std::getenv("HOME"))
-    return fs::path(v) / ".config/kairna/config.toml";
-  throw Error(2, "HOME or absolute XDG_CONFIG_HOME is required");
+  return user_directory(QStandardPaths::GenericConfigLocation) / "kairna/config.toml";
 }
 static toml::table read_table(fs::path const &p) {
   if (!fs::exists(p))
@@ -315,7 +311,7 @@ J profile_command(Input const &in, Config const &) {
   bool mutation = in.command.ends_with("set") || in.command.ends_with("delete");
   std::unique_ptr<Lock> lock;
   if (mutation)
-    lock = std::make_unique<Lock>(path.string() + ".lock");
+    lock = std::make_unique<Lock>(path.parent_path().parent_path(), "kairna/config.toml.lock");
   auto table = read_table(path);
   auto user = profile_map(to_json(table));
   auto system = fs::exists("/etc/kairna/config.toml")

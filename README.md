@@ -17,8 +17,9 @@ Kairna lets you work with **DwarFS, SquashFS and self-contained EROFS** images.
 Open an image to find a file, preview a photo or extract one folder without
 mounting it. Mount it read-only in Dolphin when other applications need access.
 
-**Kairna 2.0.0 is in development.** It succeeds DwarFSctl. Packages from
-GitHub Actions are development builds. See the [changelog](CHANGELOG.md)
+**Kairna 2.0.0 is in development.** It succeeds DwarFSctl. Signed packages
+will appear on the [releases page](https://github.com/UglyEgg/kairna/releases).
+GitHub Actions packages are development builds. See the [changelog](CHANGELOG.md)
 for what’s changing and the [migration notes](#moving-from-dwarfsctl) before upgrading.
 
 ![Kairna Size Map showing how much space each folder occupies before compression](docs/screenshots/utility-contents.png)

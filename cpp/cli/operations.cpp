@@ -502,7 +502,8 @@ J build_command(Input const &in, Config const &cfg) {
   cancellation_point();
   fs::path source = in.positions[0];
   fs::path dest = output_path(in.get("output"));
-  Lock lock(runtime_mount_root() / "locks" / (hash(dest.string()) + ".lock"));
+  const auto mountRoot = runtime_mount_root();
+  Lock lock(mountRoot.parent_path(), mountRoot.filename() / "locks" / (hash(dest.string()) + ".lock"));
   const bool preview = in.has("preview");
   bool overwrite =
       in.has("force") || in.has("overwrite-output") || in.has("yes");

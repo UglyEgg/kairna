@@ -337,13 +337,17 @@ User settings; defaults to ~/.config/kairna/config.toml.
 .SH ENVIRONMENT
 .TP
 .B HOME, XDG_CONFIG_HOME
-Locate user settings.
+Use an absolute configuration directory or fall back to an absolute HOME.
+Saving settings requires user-owned directories without group or other
+write access. Kairna does not change permissions on existing directories.
 .TP
 .B XDG_RUNTIME_DIR
 Session runtime storage for mounts and locks.
 .TP
 .B XDG_CACHE_HOME
-Recommendation cache root; defaults to ~/.cache.
+Recommendation cache root. Relative values are ignored.
+The default is ~/.cache. If the cache is unavailable, recommendations
+still work without it.
 .TP
 .B PATH
 Find coreutils checksum verifiers and the FUSE unmount utility.

@@ -4,13 +4,14 @@
 
 Kairna succeeds DwarFSctl. Existing DwarFS images work without conversion.
 
-- Press F1 for the built-in handbook. Find release notes and the KDE About dialog in the Help menu.
 - Create, browse, search and extract DwarFS, SquashFS and self-contained EROFS images. Preview photos and text directly inside an image.
 - Mount all three formats read-only from Dolphin. Open them through `kairna:` without mounting, or keep using existing `dwarfs:` bookmarks.
 - Choose how images open from the desktop, compare contents across formats and explore folder sizes in Size Map.
 - Save compression profiles and defaults for each format, measure image size before saving and follow creation progress.
 - Check readability and export file checksums. DwarFS checksum lists now escape special filenames and reject malformed records.
 - Use the native package for Plasma integration or the standalone edition for direct image access. The KDE Linux companion is retired. KDE neon uses its native package.
+- Customize keyboard shortcuts and toolbar visibility in Settings. Open the offline handbook, release history and About dialog from Help.
+- Kairna checks directory permissions before taking operation locks. Compression recommendations still work when the local cache is unavailable.
 
 ## DwarFSctl 1.5.0
 

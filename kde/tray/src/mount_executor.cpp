@@ -107,6 +107,22 @@ QString xdgRuntimeDir()
     return run;
 }
 
+int acquireImageLock(kairna::OperationFileLock &lock, const QByteArray &hash,
+                     std::chrono::milliseconds timeout = {})
+{
+    int dir = kairna::openUserDirectory(QFile::encodeName(xdgRuntimeDir()).constData());
+    if (dir < 0) return -dir;
+    for (const char *name : {"dwarfs", "locks"}) {
+        const int child = kairna::openUserDirectory(name, dir);
+        ::close(dir);
+        if (child < 0) return -child;
+        dir = child;
+    }
+    const int error = lock.acquireAt(dir, (hash + ".lock").constData(), timeout);
+    ::close(dir);
+    return error;
+}
+
 struct RegistryPaths {
     QString dir;
     QString registry;
@@ -387,8 +403,6 @@ struct Identity {
     QString hashHex;
     QString mountRoot;
     QString mountpoint;
-    QString lockDir;
-    QString lockPath;
 };
 
 Identity identityForCanonical(const QString &imagePath, const QString &canonical)
@@ -398,7 +412,6 @@ Identity identityForCanonical(const QString &imagePath, const QString &canonical
     const auto hash = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
 
     const auto mountRoot = xdgRuntimeDir() + QStringLiteral("/dwarfs");
-    const auto lockDir = mountRoot + QStringLiteral("/locks");
 
     QString stem = fi.completeBaseName();
     if (stem.isEmpty())
@@ -417,9 +430,8 @@ Identity identityForCanonical(const QString &imagePath, const QString &canonical
     while (safe.toUtf8().size() > 48) safe.chop(1);
     const auto mountDir = safe + QStringLiteral("-") + QString::fromLatin1(hash);
     const auto mountpoint = QDir(mountRoot).filePath(mountDir);
-    const auto lockPath = QDir(lockDir).filePath(QString::fromLatin1(hash) + QStringLiteral(".lock"));
 
-    return {canonical, QString::fromLatin1(hash), mountRoot, mountpoint, lockDir, lockPath};
+    return {canonical, QString::fromLatin1(hash), mountRoot, mountpoint};
 }
 
 Identity resolveIdentity(const QString &imagePath)
@@ -454,12 +466,9 @@ QJsonArray usableRegistryMounts(bool removeDirectories, bool &cleaned,
         const auto source = record.value(QStringLiteral("image")).toString();
         const auto point = record.value(QStringLiteral("mountpoint")).toString();
         if (source.isEmpty() || point.isEmpty()) continue;
-        const auto directory = xdgRuntimeDir() + QStringLiteral("/dwarfs/locks");
-        if (!QDir().mkpath(directory)) throw RegistryError(QStringLiteral("The mount operation lock directory could not be created."));
         const auto key = QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex();
-        const auto path = QDir(directory).filePath(QString::fromLatin1(key) + QStringLiteral(".lock"));
         kairna::OperationFileLock authority;
-        const int error = authority.acquire(QFile::encodeName(path).constData());
+        const int error = acquireImageLock(authority, key);
         if (error == EWOULDBLOCK) throw RegistryError(QStringLiteral("Another operation is using this image. Refresh the mount state when it finishes."));
         if (error) throw RegistryError(QStringLiteral("The image operation lock could not be opened (%1).").arg(error));
         {
@@ -606,10 +615,8 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
     if (backend == ImageBackend::Unavailable)
         return QJsonDocument(errEnvelope(QStringLiteral("mount"), imagePath, 2,
             QStringLiteral("Cli"), i18n("Unsupported image format."))).toJson(QJsonDocument::Indented);
-    QDir().mkpath(ident.mountRoot);
-    QDir().mkpath(ident.lockDir);
     kairna::OperationFileLock lock;
-    const int lockError = lock.acquire(QFile::encodeName(ident.lockPath).constData(), std::chrono::seconds(5));
+    const int lockError = acquireImageLock(lock, ident.hashHex.toLatin1(), std::chrono::seconds(5));
     if (lockError == EWOULDBLOCK)
         return QJsonDocument(errEnvelope(QStringLiteral("mount"), imagePath, 1,
             QStringLiteral("Busy"), QStringLiteral("Another operation is using this image. Try again when it finishes."))).toJson();
@@ -804,12 +811,9 @@ static QByteArray doUnmountInternal(const QString& command, const QString& image
     const QString canonical = recordedSource ? QString{} : boundedCanonicalFilePath(source);
     if (!recordedSource && !canonical.isEmpty()) source = canonical;
     const QString key = source.isEmpty() ? QDir::cleanPath(mountpoint) : source;
-    const auto lockDirectory = xdgRuntimeDir() + QStringLiteral("/dwarfs/locks");
-    if (!QDir().mkpath(lockDirectory)) throw RegistryError(QStringLiteral("The mount operation lock directory could not be created."));
     const auto hash = QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256).toHex();
-    const auto path = QDir(lockDirectory).filePath(QString::fromLatin1(hash) + QStringLiteral(".lock"));
     kairna::OperationFileLock operationLock;
-    const int lockError = operationLock.acquire(QFile::encodeName(path).constData(), std::chrono::seconds(5));
+    const int lockError = acquireImageLock(operationLock, hash, std::chrono::seconds(5));
     if (lockError == EWOULDBLOCK)
         return QJsonDocument(errEnvelope(command, imagePath, 1, QStringLiteral("Busy"),
             QStringLiteral("Another operation is using this image. Try again when it finishes."))).toJson();

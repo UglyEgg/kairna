@@ -3,6 +3,7 @@
 
 #include <cerrno>
 #include <chrono>
+#include <cstring>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -10,6 +11,29 @@
 #include <unistd.h>
 
 namespace kairna {
+
+// Return an owned descriptor or a negative errno. The user-selected base
+// may be a symlink, but never follow links in application-owned children.
+inline int openUserDirectory(const char *name, int parent = AT_FDCWD)
+{
+    const bool child = parent != AT_FDCWD;
+    if (child) {
+        if (!*name || std::strchr(name, '/') || !std::strcmp(name, ".") || !std::strcmp(name, ".."))
+            return -EINVAL;
+        if (::mkdirat(parent, name, 0700) != 0 && errno != EEXIST)
+            return -errno;
+    } else if (*name != '/') {
+        return -EINVAL;
+    }
+    const int fd = ::openat(parent, name, O_DIRECTORY | O_CLOEXEC | O_PATH | (child ? O_NOFOLLOW : 0));
+    if (fd < 0) return -errno;
+    struct stat info {};
+    if (::fstat(fd, &info) != 0 || info.st_uid != ::geteuid() || (info.st_mode & 0022)) {
+        ::close(fd);
+        return -EACCES;
+    }
+    return fd;
+}
 
 class OperationFileLock {
 public:
@@ -22,8 +46,13 @@ public:
     // second process lock a new inode while a waiter still holds the old one.
     int acquire(const char *path, std::chrono::milliseconds timeout = {})
     {
+        return acquireAt(AT_FDCWD, path, timeout);
+    }
+
+    int acquireAt(int directory, const char *path, std::chrono::milliseconds timeout = {})
+    {
         if (fd >= 0) return EALREADY;
-        fd = ::open(path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
+        fd = ::openat(directory, path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
         if (fd < 0) return errno;
         struct stat info {};
         if (::fstat(fd, &info) != 0) return release(errno);
