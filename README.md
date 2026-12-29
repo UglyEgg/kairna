@@ -99,6 +99,13 @@ Kairna uses `~/.config/kairna/` by default. It leaves the old
 and check `kairna --help` before switching. The KDE Linux companion is
 retired. KDE neon uses its own native package.
 
+## Related projects
+
+[DwarFS Studio](https://retengart.github.io/dwarfs-studio-site/) is an
+independent, open-source Linux app by Retengart for creating, inspecting
+and comparing DwarFS images and restoring selected files. It works across
+desktop environments. [Source code on GitHub](https://github.com/Retengart/dwarfs-studio).
+
 ## Contributing
 
 Start with the [contributor guide](CONTRIBUTING.md) for the architecture,
