@@ -16,6 +16,7 @@
     "application/vnd.efi.iso",
     "application/x-cd-image",
     "application/x-iso9660-image",
+    "application/vnd.snap",
     "application/x-cramfs",
     "application/x-erofs",
     "all/allfiles",

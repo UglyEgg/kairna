@@ -54,6 +54,7 @@
 #include <QIcon>
 #include <QLabel>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
@@ -186,7 +187,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     connect(m_compareAction, &QAction::triggered, this, [this] {
         const auto left = currentImage();
         const auto right = QFileDialog::getOpenFileName(this, i18n("Compare With"), QString(),
-                                                       i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.iso *.udf *.cramfs)"));
+                                                       i18n("Images and packages (%1)", imagePatterns()));
         if (!right.isEmpty() && currentImage() == left) compareImages(left, right);
     });
 
@@ -358,7 +359,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     emptyIcon->setAlignment(Qt::AlignCenter);
     emptyLayout->addWidget(emptyIcon);
     setAcceptDrops(true);
-    m_emptyMessage = new QLabel(i18n("Drop a filesystem image here to inspect it, or a folder to create an image."), empty);
+    m_emptyMessage = new QLabel(i18n("Drop a filesystem image or package here to inspect it, or a folder to create an image."), empty);
     m_emptyMessage->setObjectName(QStringLiteral("emptyMessage"));
     m_emptyMessage->setAlignment(Qt::AlignCenter);
     m_emptyMessage->setWordWrap(true);
@@ -483,6 +484,19 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     form->addRow(i18n("Original size:"), m_originalSize);
     form->addRow(i18n("Space saved:"), m_saved);
     form->addRow(i18n("Format:"), m_format);
+    m_snapPackage = valueLabel(overviewPage);
+    m_snapArchitecture = valueLabel(overviewPage);
+    m_snapConfinement = valueLabel(overviewPage);
+    m_snapPlugs = valueLabel(overviewPage);
+    m_snapSlots = valueLabel(overviewPage);
+    m_snapPackage->setObjectName(QStringLiteral("snapPackage"));
+    form->addRow(i18n("Package:"), m_snapPackage);
+    form->addRow(i18n("Architectures:"), m_snapArchitecture);
+    form->addRow(i18n("Declared confinement:"), m_snapConfinement);
+    form->addRow(i18n("Requested interfaces:"), m_snapPlugs);
+    form->addRow(i18n("Provided interfaces:"), m_snapSlots);
+    for (auto *field : {m_snapPackage, m_snapArchitecture, m_snapConfinement, m_snapPlugs, m_snapSlots})
+        form->setRowVisible(field, false);
     form->addRow(i18n("Created:"), m_created);
     form->addRow(i18n("Created by:"), m_createdBy);
     m_integrity = new kairna_kde::IntegritySummary(overviewPage, m_verifyAction);
@@ -613,7 +627,7 @@ QString DwarfsManagerWindow::currentImage() const
 void DwarfsManagerWindow::chooseImages()
 {
     const QStringList paths = QFileDialog::getOpenFileNames(
-        this, i18n("Open Filesystem Images"), QString(), i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.iso *.udf *.cramfs)"));
+        this, i18n("Open Filesystem Images"), QString(), i18n("Images and packages (%1)", imagePatterns()));
     openImages(paths);
 }
 
@@ -848,7 +862,7 @@ void DwarfsManagerWindow::locateImage()
     if (!m_locateAction->isEnabled() || oldPath.isEmpty()) return;
     const auto oldIdentity = kairna_kde::fileIdentity(oldPath);
     const QString picked = QFileDialog::getOpenFileName(this, i18n("Locate %1", QFileInfo(oldPath).fileName()),
-        QFileInfo(oldPath).absolutePath(), i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.iso *.udf *.cramfs)"));
+        QFileInfo(oldPath).absolutePath(), i18n("Images and packages (%1)", imagePatterns()));
     if (picked.isEmpty() || currentImage() != oldPath || m_operationBusy || m_currentStatus.mounted) return;
     if (kairna_kde::fileIdentity(oldPath) != oldIdentity
         || (QFileInfo(oldPath).isFile() && QFileInfo(oldPath).isReadable())) {
@@ -912,10 +926,12 @@ void DwarfsManagerWindow::selectionChanged()
 {
     const QString path = currentImage();
     const auto &format = imageCapabilities(path);
+    for (auto *field : {m_snapPackage, m_snapArchitecture, m_snapConfinement, m_snapPlugs, m_snapSlots})
+        m_overviewForm->setRowVisible(field, false);
     m_overviewForm->setRowVisible(m_integrity, format.integrityCheck());
     m_integrity->setImage(format.integrityCheck() ? path : QString());
     m_imageIcon->setPixmap(QIcon::fromTheme(documentIcon(path)).pixmap(m_imageIcon->size()));
-    m_overviewForm->setRowVisible(m_createdBy, format.hasCreator);
+    m_overviewForm->setRowVisible(m_createdBy, format.hasCreatorMetadata());
     if (m_readIntentPath != path) {
         m_statusRetry->cancel();
         m_usageRetry->cancel();
@@ -1160,6 +1176,23 @@ void DwarfsManagerWindow::showStatus(const QString &path,
     m_error->hide();
     for (auto *action : m_error->actions()) { m_error->removeAction(action); action->deleteLater(); }
     showCounts(path);
+    const auto snap = envelope.details.value(QStringLiteral("metadata")).toObject()
+                          .value(QStringLiteral("snap")).toObject();
+    auto display = [this](QLabel *label, const QString &value) {
+        label->setText(value);
+        m_overviewForm->setRowVisible(label, !value.isEmpty());
+    };
+    auto names = [&snap](const QString &key) {
+        QStringList values;
+        for (const auto &value : snap.value(key).toArray()) values.append(value.toString());
+        return values.join(QStringLiteral(", "));
+    };
+    display(m_snapPackage, QString(snap.value(QStringLiteral("name")).toString() + QLatin1Char(' ')
+                            + snap.value(QStringLiteral("version")).toString()).trimmed());
+    display(m_snapArchitecture, names(QStringLiteral("architectures")));
+    display(m_snapConfinement, snap.value(QStringLiteral("confinement")).toString());
+    display(m_snapPlugs, names(QStringLiteral("plugs")));
+    display(m_snapSlots, names(QStringLiteral("slots")));
     m_format->setText(details.format_version.isEmpty() ? i18n("Unavailable") : details.format_version);
     const QDateTime created = QDateTime::fromString(details.created_on, Qt::ISODate);
     m_created->setText(details.created_on.isEmpty()
@@ -1169,7 +1202,8 @@ void DwarfsManagerWindow::showStatus(const QString &path,
     const bool haveMountpoint = m_currentStatus.mounted && !details.mountpoint.isEmpty();
     m_mountpoint->setFullText(haveMountpoint ? QDir::toNativeSeparators(details.mountpoint) : QString());
     m_mountFrame->setVisible(haveMountpoint);
-    m_state->setText(details.mounted ? i18n("Mounted") : i18n("Not Mounted"));
+    m_state->setText(!snap.isEmpty() ? i18n("Snap package")
+                                    : details.mounted ? i18n("Mounted") : i18n("Not Mounted"));
     m_stateIcon->setPixmap(QIcon::fromTheme(details.mounted ? QStringLiteral("kairna-volume")
                                                            : documentIcon(path)).pixmap(22, 22));
     if (m_operationBusy) statusBar()->showMessage(m_operationMessage);
@@ -1238,7 +1272,7 @@ void DwarfsManagerWindow::updateActions()
     m_findAction->setEnabled(idle && ready);
     m_extractSelectedAction->setEnabled(imageCapabilities(image).canExtract() && idle && ready && m_imageViews->currentIndex() == 1
         && m_fileBrowser->imagePath() == image && m_fileBrowser->isReady() && !m_fileBrowser->selectedPaths().isEmpty());
-    m_compareAction->setEnabled(idle && ready && imageCapabilities(image).comparison);
+    m_compareAction->setEnabled(idle && ready && imageCapabilities(image).canCompare());
     m_verifyAction->setEnabled(idle && source && imageCapabilities(image).integrityCheck());
     m_checksumAction->setEnabled(!imageCapabilities(image).checksumAlgorithms.isEmpty() && !m_usesFilePortal && idle && source);
     m_locateAction->setEnabled(idle && !m_historyBusy && haveImage && !source && !mounted);

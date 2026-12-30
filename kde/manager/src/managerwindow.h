@@ -116,6 +116,11 @@ private:
     QLabel *m_originalSize = nullptr;
     QLabel *m_saved = nullptr;
     QLabel *m_format = nullptr;
+    QLabel *m_snapPackage = nullptr;
+    QLabel *m_snapArchitecture = nullptr;
+    QLabel *m_snapConfinement = nullptr;
+    QLabel *m_snapPlugs = nullptr;
+    QLabel *m_snapSlots = nullptr;
     QLabel *m_created = nullptr;
     QLabel *m_createdBy = nullptr;
     QFrame *m_mountFrame = nullptr;

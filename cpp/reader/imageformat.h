@@ -7,59 +7,82 @@
 
 // Extensions select a backend, never validate image contents. The reader
 // validates the file. Keep unregistered suffixes distinct from known formats.
-enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs, Optical, CramFS };
+enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs, Optical, CramFS, Snap };
 enum class ImageBackend { Unavailable, DwarFS, SquashFS, Erofs, Optical, CramFS };
 enum class IntegrityMode { None, Embedded, ReadThrough };
 enum class OpenBehavior { Browse, Mount };
+
+// A package may share a reader with a filesystem without sharing its operations.
+enum class ImageAccess { Unsupported, Inspect, MountReadOnly, CreateAndMount };
 
 struct ImageCapabilities {
     ImageFormat format;
     ImageBackend backend;
     QStringList extensions;
     QString icon;
-    OpenBehavior defaultOpen;
-    IntegrityMode integrity;
-    bool comparison;
-    bool compressionProfiles;
-    bool requiresReaderSession;
-    bool hasCreator;
-    QStringList checksumAlgorithms;
+    ImageAccess access;
+    OpenBehavior defaultOpen = OpenBehavior::Browse;
+    IntegrityMode integrity = IntegrityMode::None;
+    QStringList checksumAlgorithms{};
 
-    // Utility sessions can be enabled independently of the full desktop backend.
-    bool canMount() const { return available(); }
+    bool available() const { return access != ImageAccess::Unsupported; }
     bool canExtract() const { return available(); }
-    bool available() const { return backend != ImageBackend::Unavailable; }
+    bool canMount() const { return access == ImageAccess::MountReadOnly || canCreate(); }
+    bool canCreate() const { return access == ImageAccess::CreateAndMount; }
+    bool canCompare() const { return canCreate(); }
+    bool requiresReaderSession() const { return available() && backend != ImageBackend::DwarFS; }
+    bool hasCreatorMetadata() const { return format == ImageFormat::DwarFS; }
     bool integrityCheck() const { return integrity != IntegrityMode::None; }
 };
 
-inline const ImageCapabilities &imageCapabilities(const QString &path)
+inline const auto &imageFormats()
 {
     static const QStringList hashes{QStringLiteral("sha256"), QStringLiteral("sha512"), QStringLiteral("sha512-256")};
     static const ImageCapabilities formats[] = {
         {ImageFormat::DwarFS, ImageBackend::DwarFS, {QStringLiteral(".dwarfs")},
-         QStringLiteral("application-x-dwarfs"), OpenBehavior::Mount, IntegrityMode::Embedded,
-         true, true, false, true, hashes},
+         QStringLiteral("application-x-dwarfs"), ImageAccess::CreateAndMount, OpenBehavior::Mount,
+         IntegrityMode::Embedded, hashes},
         {ImageFormat::SquashFS, ImageBackend::SquashFS,
          {QStringLiteral(".sqsh"), QStringLiteral(".squashfs"), QStringLiteral(".sqfs"), QStringLiteral(".sfs")},
-         QStringLiteral("application-vnd.squashfs"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
-         true, true, true, false, hashes},
-        {ImageFormat::Optical, ImageBackend::Optical, {QStringLiteral(".iso"), QStringLiteral(".udf")},
-         QStringLiteral("drive-harddisk"), OpenBehavior::Browse, IntegrityMode::None,
-         false, false, true, false, {}},
-        {ImageFormat::CramFS, ImageBackend::CramFS, {QStringLiteral(".cramfs")},
-         QStringLiteral("drive-harddisk"), OpenBehavior::Browse, IntegrityMode::None,
-         false, false, true, false, {}},
+         QStringLiteral("application-vnd.squashfs"), ImageAccess::CreateAndMount, OpenBehavior::Browse,
+         IntegrityMode::ReadThrough, hashes},
         {ImageFormat::Erofs, ImageBackend::Erofs, {QStringLiteral(".erofs")},
-         QStringLiteral("application-x-erofs"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
-         true, true, true, false, hashes}
+         QStringLiteral("application-x-erofs"), ImageAccess::CreateAndMount, OpenBehavior::Browse,
+         IntegrityMode::ReadThrough, hashes},
+        {ImageFormat::Optical, ImageBackend::Optical, {QStringLiteral(".iso"), QStringLiteral(".udf")},
+         QStringLiteral("drive-harddisk"), ImageAccess::MountReadOnly},
+        {ImageFormat::CramFS, ImageBackend::CramFS, {QStringLiteral(".cramfs")},
+         QStringLiteral("drive-harddisk"), ImageAccess::MountReadOnly},
+        {ImageFormat::Snap, ImageBackend::SquashFS, {QStringLiteral(".snap")},
+         QStringLiteral("application-vnd.snap"), ImageAccess::Inspect},
     };
-    for (const auto &format : formats)
+    return formats;
+}
+
+inline QString imagePatterns()
+{
+    QStringList patterns;
+    for (const auto &format : imageFormats())
+        for (const auto &suffix : format.extensions)
+            patterns.append(QLatin1Char('*') + suffix);
+    return patterns.join(QLatin1Char(' '));
+}
+
+inline const ImageCapabilities &imageCapabilities(const QString &path)
+{
+    for (const auto &format : imageFormats())
         for (const auto &suffix : format.extensions)
             if (path.endsWith(suffix, Qt::CaseInsensitive)) return format;
     static const ImageCapabilities unknown{ImageFormat::Unknown, ImageBackend::Unavailable, {},
-        QStringLiteral("application-octet-stream"), OpenBehavior::Browse, IntegrityMode::None,
-        false, false, false, false, {}};
+        QStringLiteral("application-octet-stream"), ImageAccess::Unsupported};
     return unknown;
+}
+
+// Unknown output names retain the CLI's historical explicit-format behavior.
+inline bool isInspectionOnlyOutput(const QString &path)
+{
+    const auto &caps = imageCapabilities(path);
+    return caps.available() && !caps.canCreate();
 }
 
 // Historically the CLI accepts extensionless DwarFS files, including
@@ -77,8 +100,7 @@ inline bool isBrowsableImage(const QString &path)
 
 inline bool canBrowseNested(const QString &outer, const QString &member)
 {
-    return imageBackend(outer) == ImageBackend::Optical && isBrowsableImage(member)
-        && imageBackend(member) != ImageBackend::Optical;
+    return imageBackend(outer) == ImageBackend::Optical && imageCapabilities(member).canCreate();
 }
 
 inline bool isUtilityImage(const QString &path)

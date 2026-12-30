@@ -6,6 +6,8 @@
 #include <climits>
 #include "squashreader.h"
 #include "extraction.h"
+#include "imageformat.h"
+#include "snapmetadata.h"
 #include "readersession.h"
 
 #include <sqfs/compressor.h>
@@ -77,6 +79,7 @@ public:
 };
 
 class SquashReader final : public IndexedReader, public Search {
+  Json package;
   sqfs_super_t super{};
   Object<sqfs_file_t> file{nullptr, sqfs_destroy};
   Object<sqfs_compressor_t> codec{nullptr, sqfs_destroy};
@@ -179,6 +182,8 @@ public:
     codec.reset(raw);
     dirs.reset(sqfs_dir_reader_create(&super, codec.get(), file.get(), 0));
     if (!dirs) throw std::runtime_error("Cannot open SquashFS directories");
+    if (imageCapabilities(QString::fromLocal8Bit(path)).format == ImageFormat::Snap)
+      package = snap::metadata(*this);
   }
   void walk(Visitor const &visit, bool) const override {
     if (super.bytes_used > file->get_size(file.get()) || super.bytes_used < sizeof(sqfs_super_t))
@@ -235,11 +240,13 @@ public:
   }
 
   Json metadata() const {
-    return {{"format", "SquashFS"},
+    Json result{{"format", package.is_null() ? "SquashFS" : "Snap (SquashFS)"},
             {"version", {{"major", super.version_major}, {"minor", super.version_minor}}},
             {"block_size", super.block_size}, {"inode_count", super.inode_count},
             {"created_on", QDateTime::fromSecsSinceEpoch(super.modification_time).toUTC()
                                .toString(Qt::ISODate).toStdString()}};
+    if (!package.is_null()) result["snap"] = package;
+    return result;
   }
 
   Json entry(std::string const &path) const {
@@ -335,7 +342,7 @@ public:
         if (!inode) throw std::runtime_error("Missing SquashFS directory");
         check(sqfs_dir_reader_open_dir(dirs.get(), inode.get(), 0));
         while (auto child = nextPath(path)) enqueue(std::move(*child));
-      });
+      }, package.is_null() ? extraction::LinkPolicy::Local : extraction::LinkPolicy::Snap);
   }
 
   Json children(std::string const &path, size_t budget) const override {
@@ -368,6 +375,8 @@ public:
 }
 
 int mountSquash(char const *path, char const *mountpoint) {
+  if (!imageCapabilities(QString::fromLocal8Bit(path)).canMount())
+    throw std::invalid_argument("Mounting this package is unsupported");
   return mounting::mount<SquashReader>(path, mountpoint, "squashfs");
 }
 
@@ -454,7 +463,12 @@ void squashCommand(char **argv, int argc) {
       summary["file_count"] = files;
       summary["directory_count"] = directories;
       std::cout << summary.dump() << '\n';
-    } else if (inspect) std::cout << Json{{"format", "SquashFS"}, {"root", std::move(root)}}.dump() << '\n';
+    } else if (inspect) {
+      auto metadata = reader.metadata();
+      Json result{{"format", metadata.at("format")}, {"root", std::move(root)}};
+      if (metadata.contains("snap")) result["snap"] = metadata.at("snap");
+      std::cout << result.dump() << '\n';
+    }
     else {
       std::sort(rows.begin(), rows.end(), [](Json const &a, Json const &b) { return a.at("path") < b.at("path"); });
       std::cout << Json{{"entries", std::move(rows)}}.dump() << '\n';

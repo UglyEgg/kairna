@@ -41,11 +41,32 @@ inline bool localLink(std::string const &target) {
          std::find(link.begin(), link.end(), "..") == link.end();
 }
 
+enum class LinkPolicy { Local, Snap };
+
+// Snap packages can link across sibling directories. Only leading
+// parent steps can be checked against the known, no-follow output directory.
+// Reject parent steps after any named component (it could itself be a link).
+inline bool allowedLink(std::string const &target, std::filesystem::path parent, LinkPolicy policy) {
+  if (localLink(target)) return true;
+  if (policy != LinkPolicy::Snap || target.empty() || target.front() == '/' ||
+      target.contains('\0')) return false;
+  bool descended = false;
+  for (auto const &part : std::filesystem::path(target)) {
+    if (part == "..") {
+      if (descended || parent.empty()) return false;
+      parent = parent.parent_path();
+    } else if (part != ".") {
+      descended = true;
+    }
+  }
+  return descended;
+}
+
 // The CLI owns an empty, private staging directory. Walk every output
 // component relative to its descriptor, never through an extracted link.
 template<class Lookup, class Children>
 void extract(Reader const &reader, char const *destination, std::span<char *> requested,
-             Lookup lookup, Children children) {
+             Lookup lookup, Children children, LinkPolicy linkPolicy = LinkPolicy::Local) {
   constexpr int flags = O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC;
   Descriptor root(::open(destination, flags));
   if (!std::filesystem::is_empty(destination))
@@ -146,8 +167,8 @@ void extract(Reader const &reader, char const *destination, std::span<char *> re
       if (::close(std::exchange(out.fd, -1))) failWrite("Cannot finish output file");
     } else if (S_ISLNK(mode)) {
       const auto &target = inode->target;
-      if (!localLink(target))
-        throw std::runtime_error("Cannot extract a link with an absolute or parent path: " + path);
+      if (!allowedLink(target, relative.parent_path(), linkPolicy))
+        throw std::runtime_error("Cannot extract an unsafe symbolic link: " + path);
       if (::symlinkat(target.c_str(), parent.fd, name.c_str())) failWrite("Cannot create link");
       if (::utimensat(parent.fd, name.c_str(), times, AT_SYMLINK_NOFOLLOW))
         failWrite("Cannot restore symbolic link time");

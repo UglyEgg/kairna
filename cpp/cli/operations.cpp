@@ -266,8 +266,8 @@ J read_command(Input const &in, Config const &) {
     const auto caps = imageCapabilities(qs(image.string()));
     J algorithms = J::array();
     for (auto const &name : caps.checksumAlgorithms) algorithms.push_back(str(name));
-    tree["capabilities"] = {{"integrity_check", caps.integrityCheck()}, {"comparison", caps.comparison},
-                            {"compression_profiles", caps.compressionProfiles}, {"checksum_algorithms", algorithms}};
+    tree["capabilities"] = {{"integrity_check", caps.integrityCheck()}, {"comparison", caps.canCompare()},
+                            {"compression_profiles", caps.canCreate()}, {"checksum_algorithms", algorithms}};
   };
   const bool iso = imageBackend(qs(image.string())) == ImageBackend::Optical;
   const bool cram = imageBackend(qs(image.string())) == ImageBackend::CramFS;
@@ -283,8 +283,8 @@ J read_command(Input const &in, Config const &) {
   }
   const auto backend = imageBackend(qs(image.string()));
   if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
-  if ((cram || iso) && in.command != "extract" && in.command != "cat" && in.command != "ls")
-    throw Error(2, "Unsupported disc image operation");
+  if (isInspectionOnlyOutput(qs(image.string())) && in.command != "extract" && in.command != "cat" && in.command != "ls")
+    throw Error(2, "Unsupported inspection operation");
   if (backend == ImageBackend::Erofs && in.command != "extract" && in.command != "cat" &&
       in.command != "ls" && in.command != "fsck")
     throw Error(2, "Unsupported EROFS operation");
@@ -515,10 +515,8 @@ J build_command(Input const &in, Config const &cfg) {
       in.has("force") || in.has("overwrite-output") || in.has("yes");
   if (!preview && path_exists(dest) && !overwrite)
     throw Error(2, "output exists; pass --force or --overwrite-output");
-  if (imageCapabilities(qs(dest.string())).format == ImageFormat::Optical)
-    throw Error(2, "Disc image creation is not supported");
-  if (imageCapabilities(qs(dest.string())).format == ImageFormat::CramFS)
-    throw Error(2, "CramFS creation is not supported");
+  if (isInspectionOnlyOutput(qs(dest.string())))
+    throw Error(2, "Cannot create this image format");
   const auto outputBackend = imageBackend(qs(dest.string()));
   if (outputBackend == ImageBackend::Unavailable) throw Error(2, "Unsupported output image format");
   const auto format = in.get("format", outputBackend == ImageBackend::Erofs ? "erofs" :

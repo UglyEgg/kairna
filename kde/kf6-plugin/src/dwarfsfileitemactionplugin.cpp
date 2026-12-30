@@ -373,8 +373,8 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     const auto urls = fileItemInfos.urlList();
     if (urls.size() == 2 && urls.first() != urls.last() && fileItemInfos.isFile()
         && allSelectedAreLocalImages(fileItemInfos)
-        && imageCapabilities(urls.first().toLocalFile()).comparison
-        && imageCapabilities(urls.last().toLocalFile()).comparison) {
+        && imageCapabilities(urls.first().toLocalFile()).canCompare()
+        && imageCapabilities(urls.last().toLocalFile()).canCompare()) {
         auto *compare = new QAction(QIcon::fromTheme(QStringLiteral("edit-select-invert")),
                                     i18n("Compare Filesystem Images…"), parentWidget);
         connect(compare, &QAction::triggered, compare, [urls, parent = QPointer<QWidget>(parentWidget)] {
@@ -546,19 +546,23 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
                                                      QFileInfo(imagePath).absolutePath(), chooseFolder);
     });
 
-    if (imageCapabilities(imagePath).format == ImageFormat::Optical) {
-        auto *inspect = menu->addAction(QIcon::fromTheme(QStringLiteral("document-open")), i18n("Inspect Disc Image…"));
+    const auto &caps = imageCapabilities(imagePath);
+    if (!caps.canCreate()) {
+        QString title;
+        switch (caps.format) {
+        case ImageFormat::Snap: title = i18n("Inspect Snap…"); break;
+        case ImageFormat::CramFS: title = i18n("Inspect CramFS…"); break;
+        default: title = i18n("Inspect Disc Image…"); break;
+        }
+        auto *inspect = menu->addAction(QIcon::fromTheme(QStringLiteral("document-open")), title);
         QObject::connect(inspect, &QAction::triggered, parentWidget, [parentWidget, imagePath] {
             if (!QProcess::startDetached(QStringLiteral("kairna-manager"), {QStringLiteral("--"), imagePath}))
-                QMessageBox::critical(parentWidget, i18n("Inspect Disc Image"), i18n("Could not start Kairna."));
+                QMessageBox::critical(parentWidget, i18n("Inspect Image"), i18n("Could not start Kairna."));
         });
-    }
-    if (imageCapabilities(imagePath).format == ImageFormat::CramFS) {
-        auto *inspect = menu->addAction(QIcon::fromTheme(QStringLiteral("document-open")), i18n("Inspect CramFS…"));
-        QObject::connect(inspect, &QAction::triggered, parentWidget, [parentWidget, imagePath] {
-            if (!QProcess::startDetached(QStringLiteral("kairna-manager"), {QStringLiteral("--"), imagePath}))
-                QMessageBox::critical(parentWidget, i18n("Inspect CramFS"), i18n("Could not start Kairna."));
-        });
+        if (!caps.canMount()) {
+            menu->addAction(extractAction);
+            return {rootAction};
+        }
     }
 
     // Menu construction must stay instant. MountsCache is updated by the tray's

@@ -11,6 +11,7 @@
   <a href="https://github.com/UglyEgg/kairna/actions/workflows/reuse.yml"><img src="https://github.com/UglyEgg/kairna/actions/workflows/reuse.yml/badge.svg?branch=main" alt="REUSE compliance"></a>
   <a href="https://github.com/UglyEgg/kairna/actions/workflows/codeql.yml"><img src="https://github.com/UglyEgg/kairna/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL on main"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="GPL-3.0-or-later"></a>
+  <a href="https://www.opendesktop.org/p/2385774/"><img src="https://img.shields.io/badge/OpenDesktop-Kairna-1d99f3" alt="Get Kairna on OpenDesktop"></a>
 </p>
 
 Kairna lets you work with **DwarFS, SquashFS and self-contained EROFS** images.
