@@ -46,7 +46,8 @@ is a preview pending desktop verification.
   choose **Kairna → Inspect CramFS…** in Dolphin. Browse, search, preview and
   extract files without mounting the image. The reader supports 4 KiB pages
   in either byte order, including sparse files and 512-byte boot padding.
-  Extended block pointers, creation and mounting are unsupported.
+  The native package can also mount these images read-only. Extended block
+  pointers and CramFS creation are unsupported.
 - **Compare.** Choose **Image → Compare With…** to see what changed, even
   across formats. Use **Verify Contents** to check file data as well as metadata.
 - **Create.** Drop a folder onto Kairna or right-click it in Dolphin and

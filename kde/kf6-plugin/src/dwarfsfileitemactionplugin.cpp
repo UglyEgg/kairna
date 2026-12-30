@@ -552,8 +552,6 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
             if (!QProcess::startDetached(QStringLiteral("kairna-manager"), {QStringLiteral("--"), imagePath}))
                 QMessageBox::critical(parentWidget, i18n("Inspect CramFS"), i18n("Could not start Kairna."));
         });
-        menu->addAction(extractAction);
-        return {rootAction};
     }
 
     // Menu construction must stay instant. MountsCache is updated by the tray's
@@ -636,7 +634,8 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
         job->start();
     });
     menu->addAction(extractAction);
-    menu->addSeparator();
+    if (imageCapabilities(imagePath).integrityCheck() || !imageCapabilities(imagePath).checksumAlgorithms.isEmpty())
+        menu->addSeparator();
     if (imageCapabilities(imagePath).integrityCheck()) menu->addAction(checkAction);
     if (!imageCapabilities(imagePath).checksumAlgorithms.isEmpty()) menu->addAction(checksumAction);
 

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
+#define FUSE_USE_VERSION 31
+#include "indexedmount.h"
 #include "cramreader.h"
 #include "extraction.h"
 #include "imagecommands.h"
@@ -16,16 +18,17 @@ constexpr uint32_t page = 4096;
 struct Node {
   uint32_t mode, size, offset;
   std::vector<std::string> children;
+  uint64_t ordinal = 1;
+  uint32_t links = 1;
 };
 
 // Classic CramFS uses absolute end pointers and independently deflated pages.
 // Never interpret a shared data offset as a hard-link identity.
-class CramReader final : public Reader, public Search {
+class CramReader final : public Reader, public Search, public mounting::IndexedMount<Node> {
   mutable QFile file;
   uint64_t limit = 0, pathBytes = 0;
   uint32_t start = 0, flags = 0;
   bool big = false;
-  std::map<std::string, Node> nodes;
   std::set<uint32_t> directories;
 
   QByteArray bytes(uint64_t offset, uint32_t length) const {
@@ -77,6 +80,7 @@ class CramReader final : public Reader, public Search {
       auto [it, ok] = nodes.emplace(full, std::move(child));
       if (!ok)
         throw std::runtime_error("Duplicate CramFS entry");
+      it->second.ordinal = nodes.size();
       dir.children.push_back(full);
       if (S_ISDIR(it->second.mode))
         index(full, it->second, depth + 1);
@@ -114,6 +118,15 @@ class CramReader final : public Reader, public Search {
     }
     return count;
   }
+  std::string linkText(const Node &n) const override {
+    if (!n.size || n.size >= 4096)
+      throw std::runtime_error("Invalid CramFS link length");
+    std::string target(n.size, '\0');
+    if (read(n, 0, target) != n.size || target.find('\0') != std::string::npos)
+      throw std::runtime_error("Invalid CramFS link");
+    return target;
+  }
+
   struct File final : Member {
     const CramReader &reader;
     const Node &node;
@@ -141,7 +154,7 @@ public:
       auto root = inode(p + 64);
       if (size > limit || size < start || !S_ISDIR(root.mode))
         throw std::runtime_error("Invalid CramFS superblock");
-      limit = size;
+      imageBytes = limit = size;
       index("/", nodes.emplace("/", std::move(root)).first->second, 0);
       return;
     }
@@ -229,14 +242,7 @@ public:
             return {};
           auto &n = it->second;
           extraction::Entry result{n.mode, {0, UTIME_OMIT}, {}, {}};
-          if (S_ISLNK(n.mode)) {
-            if (!n.size || n.size >= 4096)
-              throw std::runtime_error("Invalid CramFS link length");
-            result.target.resize(n.size);
-            read(n, 0, result.target);
-            if (result.target.find('\0') != std::string::npos)
-              throw std::runtime_error("Invalid CramFS link");
-          }
+          if (S_ISLNK(n.mode)) result.target = linkText(n);
           return result;
         },
         [&](const std::string &p, auto &enqueue) {
@@ -250,6 +256,8 @@ public:
 int cramCommand(char **argv, int argc) {
   const std::string_view op(argv[1]);
   auto path = argv[2];
+  if (op == "mount-cramfs" && argc == 4)
+    return mounting::mount<CramReader>(path, argv[3], "cramfs");
   auto original = identity(path);
   if (argc == 3 && (op == "cram-status" || op == "cram-usage" || op == "cram-peek")) {
     reportImage<CramReader>(path, op == "cram-usage"  ? ImageReport::Usage

@@ -26,7 +26,7 @@ struct ImageCapabilities {
     QStringList checksumAlgorithms;
 
     // Utility sessions can be enabled independently of the full desktop backend.
-    bool canMount() const { return available() && format != ImageFormat::CramFS; }
+    bool canMount() const { return available(); }
     bool canExtract() const { return available(); }
     bool available() const { return backend != ImageBackend::Unavailable; }
     bool integrityCheck() const { return integrity != IntegrityMode::None; }

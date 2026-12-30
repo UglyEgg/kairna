@@ -75,7 +75,7 @@ QString handbook(bool standalone, QComboBox *topics)
               i18n("Use the file picker to grant access to images and folders. To mount images or add actions to Dolphin, install the native package for your distribution."));
     } else {
         topic(QStringLiteral("access"), i18n("Open in Dolphin"),
-              i18n("Choose Browse Image in Dolphin to look inside without mounting. Choose Mount to make a read-only folder available to other applications. It appears in Dolphin’s Places. Close files using the image before choosing Unmount in Kairna."));
+              i18n("Choose Browse Image in Dolphin to look inside without mounting. Choose Mount to make a read-only folder available to other applications. This also works with CramFS images. It appears in Dolphin’s Places. Close files using the image before choosing Unmount in Kairna."));
     }
     topic(QStringLiteral("create"), i18n("Create an image"),
           i18n("Choose File → Create Image, select one source folder, then save the image outside that folder. To measure the size first, enable the measurement option under More Options and choose Preview. This builds a temporary image and can take as long as creation."));
