@@ -395,7 +395,7 @@ int mountErofs(char const *path, char const *mountpoint) {
 }
 
 void erofsCommand(char **argv, int argc) {
-  listOrCopy<ErofsReader>(argv, argc);
+  readEntries<ErofsReader>(argv, argc);
 }
 
 void extractErofs(char const *path, char const *destination, std::span<char *> paths) {

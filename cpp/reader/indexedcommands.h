@@ -17,19 +17,9 @@ int indexedCommand(char **argv, int argc, const std::string &prefix, const std::
     reportImage<ReaderType>(path, op == prefix + "-usage"  ? ImageReport::Usage
                                  : op == prefix + "-peek" ? ImageReport::Peek
                                                     : ImageReport::Status);
-  } else if (op == "find" && (argc == 4 || argc == 6)) {
-    size_t offset = 0;
-    std::string filter = "all";
-    if (argc == 6) {
-      auto end = argv[4] + std::strlen(argv[4]);
-      auto [ptr, ec] = std::from_chars(argv[4], end, offset);
-      filter = argv[5];
-      if (ec != std::errc{} || ptr != end || (filter != "all" && filter != "file" && filter != "folder"))
-        throw std::invalid_argument("Invalid search options");
-    }
-    std::cout << ReaderType(path).find(argv[3], offset, filter).dump() << std::endl;
-  } else if ((op == "cat" && (argc == 4 || argc == 5)) || (op == "ls" && argc == 5)) {
-    listOrCopy<ReaderType>(argv, argc);
+  } else if ((op == "find" && (argc == 4 || argc == 6)) ||
+             (op == "cat" && (argc == 4 || argc == 5)) || (op == "ls" && argc == 5)) {
+    readEntries<ReaderType>(argv, argc);
   } else if (argc == 3 && (op == "preview-session-v1" || op == "browse-session-v1")) {
     ReaderType reader(path);
     if (op == "preview-session-v1")

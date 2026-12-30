@@ -37,11 +37,22 @@ void reportImage(char const *path, ImageReport report) {
 }
 
 template<class ReaderType>
-void listOrCopy(char **argv, int argc) {
+void readEntries(char **argv, int argc) {
   const auto original = identity(argv[2]);
   ReaderType reader(argv[2]);
   const std::string_view op(argv[1]);
-  if (op == "cat") {
+  if (op == "find" && (argc == 4 || argc == 6)) {
+    size_t offset = 0;
+    std::string filter = "all";
+    if (argc == 6) {
+      auto end = argv[4] + std::strlen(argv[4]);
+      auto [ptr, ec] = std::from_chars(argv[4], end, offset);
+      filter = argv[5];
+      if (ec != std::errc{} || ptr != end || (filter != "all" && filter != "file" && filter != "folder"))
+        throw std::invalid_argument("Invalid search options");
+    }
+    std::cout << reader.find(argv[3], offset, filter).dump() << std::endl;
+  } else if (op == "cat") {
     std::string path(argv[3]);
     uint64_t limit = UINT64_MAX;
     if (argc == 5) {

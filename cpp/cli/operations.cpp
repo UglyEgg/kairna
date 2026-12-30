@@ -284,7 +284,7 @@ J read_command(Input const &in, Config const &) {
   if (backend != ImageBackend::DwarFS && !imageCapabilities(qs(image.string())).integrityCheck() && in.command == "fsck")
     throw Error(2, "Unsupported inspection operation");
   if (backend == ImageBackend::Erofs && in.command != "extract" && in.command != "cat" &&
-      in.command != "ls" && in.command != "fsck")
+      in.command != "ls" && in.command != "find" && in.command != "fsck")
     throw Error(2, "Unsupported EROFS operation");
   if (in.command == "cat") {
     auto inner = in.positions[1];
