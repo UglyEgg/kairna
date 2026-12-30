@@ -14,6 +14,7 @@
        Preview photos and text without mounting, or build new images from folders.</p>
     <p>The standalone edition operates on images directly. The native Kairna
        package provides mounting, Dolphin plugins and Plasma tray controls.</p>
+    <p>Browse ISO 9660, UDF and CramFS images. Inspect Type 2 AppImages and Snap packages without launching or installing them.</p>
   </description>
   <launchable type="desktop-id">quest.entropy.kairna.Utility.desktop</launchable>
   <url type="homepage">https://kairna.entropy.quest/</url>

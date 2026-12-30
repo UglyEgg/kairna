@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 #define FUSE_USE_VERSION 31
-#include "indexedmount.h"
+#include "indexedcommands.h"
 #include "cramreader.h"
 #include "extraction.h"
 #include "imagecommands.h"
@@ -254,28 +254,6 @@ public:
 } // namespace
 
 int cramCommand(char **argv, int argc) {
-  const std::string_view op(argv[1]);
-  auto path = argv[2];
-  if (op == "mount-cramfs" && argc == 4)
-    return mounting::mount<CramReader>(path, argv[3], "cramfs");
-  auto original = identity(path);
-  if (argc == 3 && (op == "cram-status" || op == "cram-usage" || op == "cram-peek")) {
-    reportImage<CramReader>(path, op == "cram-usage"  ? ImageReport::Usage
-                                  : op == "cram-peek" ? ImageReport::Peek
-                                                      : ImageReport::Status);
-  } else if ((op == "cat" && (argc == 4 || argc == 5)) || (op == "ls" && argc == 5)) {
-    listOrCopy<CramReader>(argv, argc);
-  } else if (argc == 3 && (op == "preview-session-v1" || op == "browse-session-v1")) {
-    CramReader reader(path);
-    if (op == "preview-session-v1")
-      return servePreview(reader, path, original);
-    return serveMetadata(reader, [&] { return identity(path) == original; });
-  } else if ((op == "extract" && argc == 4) || (op == "extract-selected" && argc >= 5)) {
-    CramReader(path).extract(argv[3], std::span(argv + 4, argc - 4));
-  } else
-    throw std::invalid_argument("Unsupported CramFS operation");
-  if (identity(path) != original)
-    throw std::runtime_error("CramFS image changed");
-  return 0;
+  return indexedCommand<CramReader>(argv, argc, "cram", "cramfs");
 }
 } // namespace image

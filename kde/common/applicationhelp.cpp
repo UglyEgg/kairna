@@ -66,6 +66,8 @@ QString handbook(bool standalone, QComboBox *topics)
     };
     topic(QStringLiteral("browse"), i18n("Find a file"),
           i18n("Choose File → Open Image and select a DwarFS, SquashFS, self-contained EROFS, CramFS, ISO 9660 or UDF image. Open Files to browse folders. Choose Image → Find in Image to search by name. Select a photo or text file and press Space to preview it."));
+    topic(QStringLiteral("packages"), i18n("Inspect an application package"),
+          i18n("Open a Type 2 AppImage or Snap package in Kairna to browse or extract files without running or installing the application. Snap permissions in Overview are declarations. Kairna does not verify the publisher or grant access. Packages cannot be mounted or created."));
     topic(QStringLiteral("nested"), i18n("Browse an image inside a disc image"),
           i18n("Kairna reads zisofs compressed files automatically. In Files, double-click a DwarFS, SquashFS or EROFS image. Kairna copies just that image to temporary storage (up to 8 GiB). Close the window to remove the copy and return to the disc image."));
     topic(QStringLiteral("size"), i18n("Understand image sizes"),

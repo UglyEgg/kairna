@@ -5,8 +5,9 @@
 #include <cstring>
 #include <climits>
 #include "squashreader.h"
-#include "extraction.h"
 #include "imageformat.h"
+#include <elf.h>
+#include "extraction.h"
 #include "snapmetadata.h"
 #include "readersession.h"
 
@@ -78,10 +79,65 @@ public:
   }
 };
 
+// A Type 2 AppImage is an ELF runtime followed by SquashFS. Never execute
+// the runtime or guess the offset by searching for a magic byte sequence.
+sqfs_u64 appImageOffset(sqfs_file_t *source) {
+  std::array<unsigned char, 64> header{};
+  const auto size = source->get_size(source);
+  if (size < header.size() || source->read_at(source, 0, header.data(), header.size()) ||
+      std::memcmp(header.data(), ELFMAG, SELFMAG) || std::memcmp(header.data() + 8, "AI\x02", 3) ||
+      (header[EI_CLASS] != ELFCLASS32 && header[EI_CLASS] != ELFCLASS64) ||
+      (header[EI_DATA] != ELFDATA2LSB && header[EI_DATA] != ELFDATA2MSB) ||
+      header[EI_VERSION] != EV_CURRENT)
+    throw std::runtime_error("Expected a Type 2 AppImage with an embedded SquashFS filesystem");
+
+  const bool wide = header[EI_CLASS] == ELFCLASS64;
+  auto field = [&](size_t offset, size_t width) {
+    sqfs_u64 value = 0;
+    for (size_t i = 0; i < width; ++i) {
+      const auto index = header[EI_DATA] == ELFDATA2MSB ? i : width - 1 - i;
+      value = (value << 8) | header[offset + index];
+    }
+    return value;
+  };
+  const auto table = wide ? field(40, 8) : field(32, 4);
+  const auto stride = field(wide ? 58 : 46, 2);
+  const auto count = field(wide ? 60 : 48, 2);
+  const auto headerSize = wide ? sizeof(Elf64_Ehdr) : sizeof(Elf32_Ehdr);
+  if (field(wide ? 52 : 40, 2) != headerSize || table < headerSize || table > size ||
+      stride != (wide ? sizeof(Elf64_Shdr) : sizeof(Elf32_Shdr)) ||
+      count == 0 || count > (size - table) / stride)
+    throw std::runtime_error("Invalid or unsupported AppImage ELF section table");
+  return table + stride * count;
+}
+
+// Borrow the already-open descriptor for the lifetime of the reader. The
+// SquashFS library sees only payload-relative offsets, including for previews.
+struct PayloadView final : sqfs_file_t {
+  sqfs_file_t *source;
+  sqfs_u64 start;
+  sqfs_u64 length;
+
+  explicit PayloadView(sqfs_file_t *input)
+      : sqfs_file_t{}, source(input), start(appImageOffset(input)), length(input->get_size(input)) {
+    if (start > length || length - start < sizeof(sqfs_super_t))
+      throw std::runtime_error("Truncated AppImage filesystem");
+    length -= start;
+    get_size = [](const sqfs_file_t *self) { return static_cast<const PayloadView *>(self)->length; };
+    read_at = [](sqfs_file_t *self, sqfs_u64 pos, void *buffer, size_t bytes) -> int {
+      auto &view = *static_cast<PayloadView *>(self);
+      if (pos > view.length || bytes > view.length - pos) return SQFS_ERROR_OUT_OF_BOUNDS;
+      return view.source->read_at(view.source, view.start + pos, buffer, bytes);
+    };
+  }
+};
+
 class SquashReader final : public IndexedReader, public Search {
   Json package;
   sqfs_super_t super{};
-  Object<sqfs_file_t> file{nullptr, sqfs_destroy};
+  Object<sqfs_file_t> source{nullptr, sqfs_destroy};
+  std::optional<PayloadView> payload;
+  sqfs_file_t *file = nullptr;
   Object<sqfs_compressor_t> codec{nullptr, sqfs_destroy};
   Object<sqfs_dir_reader_t> dirs{nullptr, sqfs_destroy};
   mutable Object<sqfs_data_reader_t> data{nullptr, sqfs_destroy};
@@ -171,26 +227,34 @@ class SquashReader final : public IndexedReader, public Search {
 
 public:
   explicit SquashReader(char const *path) {
-    file.reset(sqfs_open_file(path, SQFS_FILE_OPEN_READ_ONLY));
-    if (!file) throw std::runtime_error("Cannot open SquashFS image");
-    check(sqfs_super_read(&super, file.get()));
+    source.reset(sqfs_open_file(path, SQFS_FILE_OPEN_READ_ONLY));
+    if (!source) throw std::runtime_error("Cannot open SquashFS image");
+    file = source.get();
+    if (imageCapabilities(QString::fromLocal8Bit(path)).format == ImageFormat::AppImage)
+      file = &payload.emplace(file);
+    check(sqfs_super_read(&super, file));
+    if (payload) {
+      if (super.bytes_used > payload->length || super.bytes_used < sizeof(sqfs_super_t))
+        throw std::runtime_error("Invalid AppImage filesystem length");
+      payload->length = super.bytes_used;
+    }
     sqfs_compressor_config_t cfg{};
     check(sqfs_compressor_config_init(&cfg, static_cast<SQFS_COMPRESSOR>(super.compression_id),
                                       super.block_size, SQFS_COMP_FLAG_UNCOMPRESS));
     sqfs_compressor_t *raw = nullptr;
     check(sqfs_compressor_create(&cfg, &raw));
     codec.reset(raw);
-    dirs.reset(sqfs_dir_reader_create(&super, codec.get(), file.get(), 0));
+    dirs.reset(sqfs_dir_reader_create(&super, codec.get(), file, 0));
     if (!dirs) throw std::runtime_error("Cannot open SquashFS directories");
     if (imageCapabilities(QString::fromLocal8Bit(path)).format == ImageFormat::Snap)
       package = snap::metadata(*this);
   }
   void walk(Visitor const &visit, bool) const override {
-    if (super.bytes_used > file->get_size(file.get()) || super.bytes_used < sizeof(sqfs_super_t))
+    if (super.bytes_used > file->get_size(file) || super.bytes_used < sizeof(sqfs_super_t))
       throw std::runtime_error("Invalid SquashFS image length");
     Object<sqfs_id_table_t> ids(sqfs_id_table_create(0), sqfs_destroy);
     if (!ids) throw std::runtime_error("Cannot allocate SquashFS ID table");
-    check(sqfs_id_table_read(ids.get(), file.get(), &super, codec.get()));
+    check(sqfs_id_table_read(ids.get(), file, &super, codec.get()));
     std::vector<std::string> pending{"/"};
     size_t queued = 1;
     std::set<uint32_t> directories;
@@ -240,7 +304,7 @@ public:
   }
 
   Json metadata() const {
-    Json result{{"format", package.is_null() ? "SquashFS" : "Snap (SquashFS)"},
+    Json result{{"format", payload ? "AppImage (SquashFS)" : package.is_null() ? "SquashFS" : "Snap (SquashFS)"},
             {"version", {{"major", super.version_major}, {"minor", super.version_minor}}},
             {"block_size", super.block_size}, {"inode_count", super.inode_count},
             {"created_on", QDateTime::fromSecsSinceEpoch(super.modification_time).toUTC()
@@ -342,7 +406,7 @@ public:
         if (!inode) throw std::runtime_error("Missing SquashFS directory");
         check(sqfs_dir_reader_open_dir(dirs.get(), inode.get(), 0));
         while (auto child = nextPath(path)) enqueue(std::move(*child));
-      }, package.is_null() ? extraction::LinkPolicy::Local : extraction::LinkPolicy::Snap);
+      }, payload || !package.is_null() ? extraction::LinkPolicy::Package : extraction::LinkPolicy::Local);
   }
 
   Json children(std::string const &path, size_t budget) const override {
@@ -361,7 +425,7 @@ public:
     const auto bytes = length(inode.get());
     if (bytes > limit) return {};
     if (!data) {
-      Object<sqfs_data_reader_t> reader(sqfs_data_reader_create(file.get(), super.block_size,
+      Object<sqfs_data_reader_t> reader(sqfs_data_reader_create(file, super.block_size,
                                                                codec.get(), 0), sqfs_destroy);
       if (!reader) throw std::runtime_error("Cannot open SquashFS data");
       check(sqfs_data_reader_load_fragment_table(reader.get(), &super));

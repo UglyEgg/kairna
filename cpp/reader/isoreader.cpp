@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 #define FUSE_USE_VERSION 31
-#include "indexedmount.h"
+#include "indexedcommands.h"
 #include "isoreader.h"
 #include "extraction.h"
 #include "imagecommands.h"
@@ -389,28 +389,6 @@ int isoCommand(char **argv, int argc) {
   // The engine is a dedicated process. Decode Joliet names independently of the desktop locale.
   if (!std::setlocale(LC_CTYPE, "C.UTF-8"))
     throw std::runtime_error("UTF-8 locale unavailable");
-  const std::string_view op(argv[1]);
-  auto path = argv[2];
-  if (op == "mount-optical" && argc == 4)
-    return mounting::mount<IsoReader>(path, argv[3], "optical");
-  auto original = identity(path);
-  if (argc == 3 && (op == "iso-status" || op == "iso-usage" || op == "iso-peek")) {
-    reportImage<IsoReader>(path, op == "iso-usage"  ? ImageReport::Usage
-                                 : op == "iso-peek" ? ImageReport::Peek
-                                                    : ImageReport::Status);
-  } else if ((op == "cat" && (argc == 4 || argc == 5)) || (op == "ls" && argc == 5)) {
-    listOrCopy<IsoReader>(argv, argc);
-  } else if (argc == 3 && (op == "preview-session-v1" || op == "browse-session-v1")) {
-    IsoReader reader(path);
-    if (op == "preview-session-v1")
-      return servePreview(reader, path, original);
-    return serveMetadata(reader, [&] { return identity(path) == original; });
-  } else if ((op == "extract" && argc == 4) || (op == "extract-selected" && argc >= 5)) {
-    IsoReader(path).extract(argv[3], std::span(argv + 4, argc - 4));
-  } else
-    throw std::invalid_argument("Unsupported disc image operation");
-  if (identity(path) != original)
-    throw std::runtime_error("Disc image changed");
-  return 0;
+  return indexedCommand<IsoReader>(argv, argc, "iso", "optical");
 }
 } // namespace image

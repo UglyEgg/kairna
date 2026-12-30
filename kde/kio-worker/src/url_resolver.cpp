@@ -66,7 +66,7 @@ ResolvedUrl resolve(const QUrl &url)
     }
 
     if (imageIndex < 0) {
-        out.error = QStringLiteral("expected a .dwarfs, .squashfs, .sqfs, .sqsh, .sfs, .erofs, .cramfs, .iso or .udf file in the path");
+        out.error = QStringLiteral("expected a supported filesystem image or package in the path (%1)").arg(imagePatterns());
         return out;
     }
 

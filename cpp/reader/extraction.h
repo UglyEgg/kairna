@@ -41,14 +41,14 @@ inline bool localLink(std::string const &target) {
          std::find(link.begin(), link.end(), "..") == link.end();
 }
 
-enum class LinkPolicy { Local, Snap };
+enum class LinkPolicy { Local, Package };
 
-// Snap packages can link across sibling directories. Only leading
+// Application packages can link across sibling directories. Only leading
 // parent steps can be checked against the known, no-follow output directory.
 // Reject parent steps after any named component (it could itself be a link).
 inline bool allowedLink(std::string const &target, std::filesystem::path parent, LinkPolicy policy) {
   if (localLink(target)) return true;
-  if (policy != LinkPolicy::Snap || target.empty() || target.front() == '/' ||
+  if (policy != LinkPolicy::Package || target.empty() || target.front() == '/' ||
       target.contains('\0')) return false;
   bool descended = false;
   for (auto const &part : std::filesystem::path(target)) {

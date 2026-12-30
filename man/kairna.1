@@ -1,4 +1,4 @@
-.TH KAIRNA 1 "2026-12-26" "kairna 2.0.0" "User Commands"
+.TH KAIRNA 1 "2026-12-29" "kairna 2.1.0" "User Commands"
 .SH NAME
 kairna \- JSON backend and KDE integration for DwarFS, SquashFS and EROFS images
 .SH SYNOPSIS
@@ -9,8 +9,11 @@ kairna \- JSON backend and KDE integration for DwarFS, SquashFS and EROFS images
 .RI [ ARGUMENTS ]
 .SH DESCRIPTION
 Inspect, browse, mount and extract DwarFS, SquashFS and self-contained EROFS images.
-CramFS v2 (.cramfs) supports listing, copying and extraction with standard
-4 KiB pages. Extended block pointers, creation and mounting are unsupported.
+Browse and extract ISO 9660, UDF and standard CramFS v2 images.
+The native tray can mount these images read-only. CramFS requires 4 KiB
+pages without extended block pointers. Hybrid discs use the UDF directory tree.
+Type 2 AppImages and Snap packages support inspection and extraction only.
+Snap declarations do not establish effective permissions or publisher identity.
 EROFS creation uses 4 KiB blocks and omits extended attributes.
 Commands emit one JSON envelope on standard output. Help and version output
 are plain text. Diagnostics and build progress go to standard error.

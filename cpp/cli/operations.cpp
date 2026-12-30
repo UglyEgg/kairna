@@ -269,21 +269,19 @@ J read_command(Input const &in, Config const &) {
     tree["capabilities"] = {{"integrity_check", caps.integrityCheck()}, {"comparison", caps.canCompare()},
                             {"compression_profiles", caps.canCreate()}, {"checksum_algorithms", algorithms}};
   };
-  const bool iso = imageBackend(qs(image.string())) == ImageBackend::Optical;
-  const bool cram = imageBackend(qs(image.string())) == ImageBackend::CramFS;
-  if ((in.command == "usage" || in.command == "peek") &&
-      (iso || cram || imageCapabilities(qs(image.string())).format == ImageFormat::Erofs)) {
-    auto result = engine(iso ? (in.command == "peek" ? "iso-peek" : "iso-usage") :
-                         cram ? (in.command == "peek" ? "cram-peek" : "cram-usage") :
-                         (in.command == "peek" ? "erofs-peek" : "erofs-usage"), {image.string()});
+  const auto backend = imageBackend(qs(image.string()));
+  const bool indexed = backend == ImageBackend::Optical || backend == ImageBackend::CramFS;
+  if ((in.command == "usage" || in.command == "peek") && (indexed || backend == ImageBackend::Erofs)) {
+    const std::string prefix = backend == ImageBackend::Optical ? "iso-" :
+                               backend == ImageBackend::CramFS ? "cram-" : "erofs-";
+    auto result = engine(prefix + in.command, {image.string()});
     require_success(result);
     auto details = J::parse(result.out.toStdString());
     if (in.command == "peek") addCapabilities(details["format"]);
     return details;
   }
-  const auto backend = imageBackend(qs(image.string()));
   if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
-  if (isInspectionOnlyOutput(qs(image.string())) && in.command != "extract" && in.command != "cat" && in.command != "ls")
+  if (backend != ImageBackend::DwarFS && !imageCapabilities(qs(image.string())).integrityCheck() && in.command == "fsck")
     throw Error(2, "Unsupported inspection operation");
   if (backend == ImageBackend::Erofs && in.command != "extract" && in.command != "cat" &&
       in.command != "ls" && in.command != "fsck")
@@ -456,7 +454,7 @@ J read_command(Input const &in, Config const &) {
       throw Error(9, "invalid image search response");
     return matches;
   }
-  if (in.command == "ls" && (in.has("path") || cram || iso || backend == ImageBackend::Erofs)) {
+  if (in.command == "ls" && (in.has("path") || indexed || backend == ImageBackend::Erofs)) {
     const auto mode = in.has("entry-only") ? "entry" : in.has("children-only") ? "children" : "subtree";
     auto result = engine("ls", {image.string(), in.get("path", "/"), mode});
     require_success(result);
@@ -515,7 +513,7 @@ J build_command(Input const &in, Config const &cfg) {
       in.has("force") || in.has("overwrite-output") || in.has("yes");
   if (!preview && path_exists(dest) && !overwrite)
     throw Error(2, "output exists; pass --force or --overwrite-output");
-  if (isInspectionOnlyOutput(qs(dest.string())))
+  if (isNonCreatableImage(qs(dest.string())))
     throw Error(2, "Cannot create this image format");
   const auto outputBackend = imageBackend(qs(dest.string()));
   if (outputBackend == ImageBackend::Unavailable) throw Error(2, "Unsupported output image format");

@@ -550,6 +550,7 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     if (!caps.canCreate()) {
         QString title;
         switch (caps.format) {
+        case ImageFormat::AppImage: title = i18n("Inspect AppImage…"); break;
         case ImageFormat::Snap: title = i18n("Inspect Snap…"); break;
         case ImageFormat::CramFS: title = i18n("Inspect CramFS…"); break;
         default: title = i18n("Inspect Disc Image…"); break;

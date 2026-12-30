@@ -7,7 +7,7 @@
 
 // Extensions select a backend, never validate image contents. The reader
 // validates the file. Keep unregistered suffixes distinct from known formats.
-enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs, Optical, CramFS, Snap };
+enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs, Optical, CramFS, Snap, AppImage };
 enum class ImageBackend { Unavailable, DwarFS, SquashFS, Erofs, Optical, CramFS };
 enum class IntegrityMode { None, Embedded, ReadThrough };
 enum class OpenBehavior { Browse, Mount };
@@ -53,6 +53,8 @@ inline const auto &imageFormats()
          QStringLiteral("drive-harddisk"), ImageAccess::MountReadOnly},
         {ImageFormat::CramFS, ImageBackend::CramFS, {QStringLiteral(".cramfs")},
          QStringLiteral("drive-harddisk"), ImageAccess::MountReadOnly},
+        {ImageFormat::AppImage, ImageBackend::SquashFS, {QStringLiteral(".AppImage"), QStringLiteral(".appimage")},
+         QStringLiteral("application-vnd.appimage"), ImageAccess::Inspect},
         {ImageFormat::Snap, ImageBackend::SquashFS, {QStringLiteral(".snap")},
          QStringLiteral("application-vnd.snap"), ImageAccess::Inspect},
     };
@@ -79,7 +81,7 @@ inline const ImageCapabilities &imageCapabilities(const QString &path)
 }
 
 // Unknown output names retain the CLI's historical explicit-format behavior.
-inline bool isInspectionOnlyOutput(const QString &path)
+inline bool isNonCreatableImage(const QString &path)
 {
     const auto &caps = imageCapabilities(path);
     return caps.available() && !caps.canCreate();

@@ -1202,7 +1202,8 @@ void DwarfsManagerWindow::showStatus(const QString &path,
     const bool haveMountpoint = m_currentStatus.mounted && !details.mountpoint.isEmpty();
     m_mountpoint->setFullText(haveMountpoint ? QDir::toNativeSeparators(details.mountpoint) : QString());
     m_mountFrame->setVisible(haveMountpoint);
-    m_state->setText(!snap.isEmpty() ? i18n("Snap package")
+    m_state->setText(imageCapabilities(currentImage()).format == ImageFormat::AppImage ? i18n("AppImage")
+                                    : !snap.isEmpty() ? i18n("Snap package")
                                     : details.mounted ? i18n("Mounted") : i18n("Not Mounted"));
     m_stateIcon->setPixmap(QIcon::fromTheme(details.mounted ? QStringLiteral("kairna-volume")
                                                            : documentIcon(path)).pixmap(22, 22));

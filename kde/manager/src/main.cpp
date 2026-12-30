@@ -32,7 +32,7 @@ int main(int argc, char **argv)
     parser.addOption(standalone);
     const QCommandLineOption compare(QStringLiteral("compare"), i18n("Compare exactly two local filesystem images."));
     parser.addOption(compare);
-    parser.addPositionalArgument(QStringLiteral("images"), i18n("DwarFS, SquashFS, EROFS, CramFS, ISO 9660 or UDF files to inspect"), QStringLiteral("[images…]"));
+    parser.addPositionalArgument(QStringLiteral("images"), i18n("Filesystem images or application packages to inspect"), QStringLiteral("[images…]"));
     app.setApplicationVersion(QStringLiteral(KAIRNA_MANAGER_VERSION));
     QCommandLineOption operation(QStringLiteral("image-operation"), QString(), QStringLiteral("timeout"));
     operation.setFlags(QCommandLineOption::HiddenFromHelp);
