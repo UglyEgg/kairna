@@ -66,6 +66,8 @@ QString handbook(bool standalone, QComboBox *topics)
     };
     topic(QStringLiteral("browse"), i18n("Find a file"),
           i18n("Choose File → Open Image and select a DwarFS, SquashFS or self-contained EROFS image. Open Files to browse folders. Choose Image → Find in Image to search by name. Select a photo or text file and press Space to preview it."));
+    topic(QStringLiteral("snap"), i18n("Inspect a Snap package"),
+          i18n("Open a .snap file to browse or extract its contents without installing it. Overview shows declarations from meta/snap.yaml. These do not establish granted permissions or publisher authenticity."));
     topic(QStringLiteral("size"), i18n("Understand image sizes"),
           i18n("Overview compares the image size with the original files. Size Map shows sizes before compression. It counts each hard-linked name and excludes symbolic link targets."));
     topic(QStringLiteral("extract"), i18n("Extract files"),

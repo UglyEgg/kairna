@@ -9,6 +9,9 @@ kairna \- JSON backend and KDE integration for DwarFS, SquashFS and EROFS images
 .RI [ ARGUMENTS ]
 .SH DESCRIPTION
 Inspect, browse, mount and extract DwarFS, SquashFS and self-contained EROFS images.
+Snap packages (.snap) support inspection, browsing and extraction only.
+Status reports declarations from meta/snap.yaml, not active permissions.
+Kairna does not install the package or verify its publisher.
 EROFS creation uses 4 KiB blocks and omits extended attributes.
 Commands emit one JSON envelope on standard output. Help and version output
 are plain text. Diagnostics and build progress go to standard error.

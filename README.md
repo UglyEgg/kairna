@@ -43,6 +43,11 @@ is a preview pending desktop verification.
 - **Find and extract.** Drop an image onto Kairna. In **Files**, use
   **Find in Image** (**Ctrl+F** by default) or press **Space** to preview a file.
   **Extract Selected** keeps the original paths in a new folder.
+- **Inspect a Snap package.** Drop a `.snap` file onto Kairna or choose
+  **Kairna → Inspect Snap…** in Dolphin. Overview shows the package name,
+  version and any declared architectures, confinement and interfaces.
+  Browse or extract files without installing the package or running snapd.
+  These declarations do not verify publisher identity or actual permissions.
 - **Compare.** Choose **Image → Compare With…** to see what changed, even
   across formats. Use **Verify Contents** to check file data as well as metadata.
 - **Create.** Drop a folder onto Kairna or right-click it in Dolphin and
