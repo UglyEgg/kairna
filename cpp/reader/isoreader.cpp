@@ -6,109 +6,156 @@
 #include "readersession.h"
 #include "usage.h"
 #include <QString>
-#include <archive.h>
-#include <archive_entry.h>
 #include <clocale>
+#include <cstdlib>
+#include <libisofs.h>
 
 namespace image {
 namespace {
+void require(int result) {
+  if (result != 1)
+    throw std::runtime_error("Cannot read ISO 9660 image");
+}
+
+struct Library {
+  Library() { require(iso_init_with_flag(1)); }
+  ~Library() { iso_finish(); }
+};
+
 struct Node {
   uint32_t mode{};
   uint64_t size{}, ordinal{};
-  std::string target;
+  IsoStream *stream = nullptr; // Borrowed from the image.
+  std::string target, catalog;
   std::vector<std::string> children;
 };
 
-// Enable only the ISO reader. libarchive chooses Rock Ridge when present,
-// otherwise Joliet or the primary volume directory.
-class Cursor {
-  std::unique_ptr<archive, decltype(&archive_read_free)> input{archive_read_new(), archive_read_free};
-
-public:
-  explicit Cursor(const char *file) {
-    if (!input || archive_read_support_format_iso9660(input.get()) != ARCHIVE_OK ||
-        archive_read_open_filename(input.get(), file, 65536) != ARCHIVE_OK)
-      throw std::runtime_error("Cannot open ISO 9660 image");
-  }
-  archive_entry *next() {
-    archive_entry *e = nullptr;
-    auto rc = archive_read_next_header(input.get(), &e);
-    if (rc == ARCHIVE_EOF)
-      return nullptr;
-    if (rc != ARCHIVE_OK || !e)
-      throw std::runtime_error("Cannot read ISO 9660 directory");
-    return e;
-  }
-  size_t read(std::span<char> out) {
-    auto n = archive_read_data(input.get(), out.data(), out.size());
-    if (n <= 0)
-      throw std::runtime_error("Truncated ISO 9660 member");
-    return n;
-  }
+struct InodeOrder {
+  bool operator()(IsoNode *a, IsoNode *b) const { return iso_node_cmp_ino(a, b, 0) < 0; }
 };
-std::string canonical(const char *raw) {
-  if (!raw || !QByteArrayView(raw).isValidUtf8())
-    throw std::runtime_error("Invalid ISO filename");
-  std::string path(raw);
-  if (path == ".")
-    return "/";
-  if (path.starts_with("./"))
-    path.erase(0, 2);
-  if (path.ends_with('/'))
-    path.pop_back();
-  if (path.empty() || path.size() > 65534 || path.front() == '/' || path.find("//") != path.npos)
-    throw std::runtime_error("Invalid ISO path");
-  path.insert(0, "/");
-  auto check = path + "/";
-  if (check.find("/../") != path.npos || check.find("/./") != path.npos ||
-      std::count(path.begin(), path.end(), '/') > 128)
-    throw std::runtime_error("Invalid ISO directory tree");
-  return path;
-}
+
 class IsoReader final : public Reader, public Search {
   std::string source;
   Identity original;
+  size_t remaining = 500000, pathBytes = 0;
+  std::unique_ptr<IsoImage, decltype(&iso_image_unref)> image{nullptr, iso_image_unref};
   std::map<std::string, Node> nodes;
+  std::map<IsoNode *, uint64_t, InodeOrder> inodes;
   std::set<uint64_t> shared;
-  // Reader sessions are serial. Reuse the stream across consecutive members,
-  // and reopen for a backward seek or when a different member was read.
-  mutable std::unique_ptr<Cursor> stream;
-  mutable uint64_t active = 0, position = 0;
+  uint64_t compressed = 0;
 
-  size_t read(const Node &node, uint64_t offset, std::span<char> out) const {
-    if (offset >= node.size || out.empty())
+  // Limit the import itself, before constructing the searchable path index.
+  static int accept(IsoImage *image, IsoFileSource *) noexcept {
+    auto &budget = *static_cast<size_t *>(iso_image_get_attached_data(image));
+    if (!budget)
+      return -1;
+    --budget;
+    return 1;
+  }
+  void index(IsoNode *node, const std::string &path, unsigned depth) {
+    pathBytes += path.size();
+    if (pathBytes > (32U << 20) || nodes.size() >= 500000 || depth > 128 || path.size() > 65535)
+      throw std::length_error("ISO directory index exceeds limits");
+    auto [it, inserted] = nodes.try_emplace(path);
+    if (!inserted)
+      throw std::runtime_error("Duplicate ISO path");
+    Node &n = it->second;
+    n.mode = iso_node_get_mode(node);
+    n.ordinal = nodes.size();
+    if (auto dir = ISO_DIR(node)) {
+      IsoDirIter *raw = nullptr;
+      require(iso_dir_get_children(dir, &raw));
+      std::unique_ptr<IsoDirIter, decltype(&iso_dir_iter_free)> iter(raw, iso_dir_iter_free);
+      IsoNode *child = nullptr;
+      while (int rc = iso_dir_iter_next(raw, &child)) {
+        require(rc);
+        auto name = iso_node_get_name(child);
+        if (!name || !*name || !QByteArrayView(name).isValidUtf8() || std::strchr(name, '/') ||
+            !std::strcmp(name, ".") || !std::strcmp(name, ".."))
+          throw std::runtime_error("Invalid ISO filename");
+        n.children.push_back((path == "/" ? path : path + "/") + name);
+        index(child, n.children.back(), depth + 1);
+      }
+    } else if (auto file = ISO_FILE(node)) {
+      auto [id, unique] = inodes.emplace(node, n.ordinal);
+      if (!unique) {
+        n.ordinal = id->second;
+        shared.insert(n.ordinal);
+      }
+      n.stream = iso_file_get_stream(file);
+      if (!n.stream || iso_stream_get_size(n.stream) < 0)
+        throw std::runtime_error("Invalid ISO member");
+      n.size = iso_stream_get_size(n.stream);
+      int type = 0, shift = 0;
+      uint8_t algo[2]{}, number = 0;
+      int rc = iso_stream_get_zisofs_par(n.stream, &type, algo, &number, &shift, 0);
+      if (rc < 0)
+        throw std::runtime_error("Invalid zisofs stream");
+      if (rc == 1 && type == -1)
+        ++compressed;
+    } else if (auto link = ISO_SYMLINK(node)) {
+      auto target = iso_symlink_get_dest(link);
+      if (!target || !*target || std::strlen(target) > 4095)
+        throw std::runtime_error("Invalid ISO link");
+      n.target = target;
+      pathBytes += n.target.size();
+    } else if (ISO_NODE_IS_BOOTCAT(node)) {
+      IsoBoot *cat = nullptr;
+      uint32_t lba = 0;
+      char *data = nullptr;
+      off_t length = 0;
+      require(iso_image_get_bootcat(image.get(), &cat, &lba, &data, &length));
+      std::unique_ptr<char, decltype(&std::free)> owner(data, std::free);
+      if (!data || length <= 0 || length > (1 << 20))
+        throw std::runtime_error("Invalid ISO boot catalog");
+      n.catalog.assign(data, length);
+      n.mode = S_IFREG | 0444;
+      n.size = length;
+    } else if (S_ISREG(n.mode))
+      throw std::runtime_error("Unsupported ISO file");
+  }
+
+  // Reader requests are serialized. Keep the decompressor open for consecutive
+  // reads of one file and reset it on a backward seek or a member change.
+  struct Close {
+    void operator()(IsoStream *s) const { iso_stream_close(s); }
+  };
+  mutable std::unique_ptr<IsoStream, Close> active;
+  mutable uint64_t position = 0;
+  size_t read(const Node &n, uint64_t offset, std::span<char> out) const {
+    if (offset >= n.size || out.empty())
       return 0;
-    if (!stream || active > node.ordinal || (active == node.ordinal && position > offset)) {
-      stream = std::make_unique<Cursor>(source.c_str());
-      active = 0;
-      position = 0;
-      if (!stream->next())
-        throw std::runtime_error("Missing ISO root");
+    auto count = std::min<uint64_t>({out.size(), n.size - offset, 1U << 20});
+    if (!n.stream) {
+      std::copy_n(n.catalog.data() + offset, count, out.data());
+      return count;
     }
-    while (active < node.ordinal) {
-      auto *entry = stream->next();
-      if (!entry)
-        throw std::runtime_error("ISO member missing");
-      ++active;
+    if (active.get() != n.stream || offset < position) {
+      active.reset();
+      require(iso_stream_open(n.stream));
+      active.reset(n.stream);
       position = 0;
-      if (active == node.ordinal && (!S_ISREG(archive_entry_mode(entry)) ||
-                                     archive_entry_size(entry) != static_cast<int64_t>(node.size)))
-        throw std::runtime_error("ISO member changed");
     }
+    auto consume = [&](char *buffer, size_t bytes) {
+      int rc = iso_stream_read(active.get(), buffer, bytes);
+      if (rc <= 0) {
+        active.reset();
+        throw std::runtime_error("Invalid or truncated ISO member");
+      }
+      position += rc;
+      return rc;
+    };
     std::array<char, 65536> skip;
     while (position < offset)
-      position +=
-          stream->read(std::span(skip).first(std::min<uint64_t>(skip.size(), offset - position)));
-    auto count = stream->read(out.first(std::min<uint64_t>(node.size - position, out.size())));
-    position += count;
-    return count;
+      consume(skip.data(), std::min<uint64_t>(skip.size(), offset - position));
+    return consume(out.data(), count);
   }
   class File final : public Member {
     const IsoReader &reader;
     const Node &node;
 
   public:
-    File(const IsoReader &reader, const Node &node) : reader(reader), node(node) {}
+    File(const IsoReader &r, const Node &n) : reader(r), node(n) {}
     uint64_t size() const override { return node.size; }
     size_t read(uint64_t offset, std::span<char> out) const override {
       return reader.read(node, offset, out);
@@ -117,48 +164,25 @@ class IsoReader final : public Reader, public Search {
 
 public:
   explicit IsoReader(const char *file) : source(file), original(identity(file)) {
-    Cursor cursor(file);
-    uint64_t total = 0, ordinal = 0;
-    while (auto e = cursor.next()) {
-      auto path = canonical(archive_entry_pathname_utf8(e));
-      Node n;
-      n.mode = archive_entry_mode(e);
-      n.ordinal = ordinal++;
-      if (archive_entry_hardlink(e)) {
-        auto &prior = nodes.at(canonical(archive_entry_hardlink_utf8(e)));
-        if (!S_ISREG(prior.mode))
-          throw std::runtime_error("Unsupported ISO hard link");
-        n.mode = prior.mode;
-        n.ordinal = prior.ordinal;
-        shared.insert(n.ordinal);
-        n.size = prior.size;
-      } else if (S_ISREG(n.mode)) {
-        auto size = archive_entry_size(e);
-        if (size < 0 || !archive_entry_size_is_set(e))
-          throw std::runtime_error("Invalid ISO member size");
-        n.size = size;
-      } else if (S_ISLNK(n.mode)) {
-        auto target = archive_entry_symlink_utf8(e);
-        if (!target || !*target || std::strlen(target) > 4095)
-          throw std::runtime_error("Invalid ISO link");
-        n.target = target;
-      }
-      total += path.size() + n.target.size();
-      if (total > (32U << 20) || nodes.size() >= 500000)
-        throw std::length_error("ISO directory index exceeds limits");
-      if (!nodes.emplace(path, std::move(n)).second)
-        throw std::runtime_error("Duplicate ISO path");
-    }
-    if (!nodes.contains("/") || !S_ISDIR(nodes.at("/").mode))
-      throw std::runtime_error("Missing ISO root");
-    for (auto &[path, n] : nodes) {
-      if (path == "/")
-        continue;
-      auto &parent = nodes.at(path.substr(0, std::max<size_t>(1, path.rfind('/'))));
-      if (!S_ISDIR(parent.mode))
-        throw std::runtime_error("Invalid ISO parent");
-      parent.children.push_back(path);
-    }
+    static Library library;
+    IsoImage *raw = nullptr;
+    require(iso_image_new("Kairna", &raw));
+    image.reset(raw);
+    require(iso_image_attach_data(raw, &remaining, nullptr));
+    iso_tree_set_report_callback(raw, accept);
+    IsoReadOpts *options = nullptr;
+    require(iso_read_opts_new(&options, 0));
+    std::unique_ptr<IsoReadOpts, decltype(&iso_read_opts_free)> opts(options, iso_read_opts_free);
+    require(iso_read_opts_set_ecma119_map(options, 1));
+    IsoDataSource *input = nullptr;
+    require(iso_data_source_new_from_file(file, &input));
+    std::unique_ptr<IsoDataSource, decltype(&iso_data_source_unref)> src(input, iso_data_source_unref);
+    // Supply the feature output even when unused. Some libisofs releases
+    // dereference it during import despite documenting it as optional.
+    IsoReadImageFeatures *features = nullptr;
+    require(iso_image_import(raw, input, options, &features));
+    iso_read_image_features_destroy(features);
+    index(ISO_NODE(iso_image_get_root(raw)), "/", 0);
     if (identity(file) != original)
       throw std::runtime_error("ISO image changed");
   }
@@ -223,7 +247,9 @@ public:
       throw std::runtime_error("ISO image changed");
     return std::make_unique<File>(*this, it->second);
   }
-  Json metadata() const { return {{"format", "ISO 9660"}, {"inode_count", nodes.size()}}; }
+  Json metadata() const {
+    return {{"format", "ISO 9660"}, {"inode_count", nodes.size()}, {"zisofs_files", compressed}};
+  }
   UsageNode usage(Json *sample, const std::string &path = "/", size_t depth = 0) const {
     auto &n = nodes.at(path);
     UsageAccumulator total(depth);
@@ -250,13 +276,8 @@ public:
           return result;
         },
         [&](const std::string &p, auto &enqueue) {
-          // Extraction uses a LIFO stack. Process siblings in archive order.
-          std::vector<std::pair<uint64_t, const std::string *>> order;
           for (auto &child : nodes.at(p).children)
-            order.emplace_back(nodes.at(child).ordinal, &child);
-          std::sort(order.begin(), order.end(), [](auto a, auto b) { return a.first > b.first; });
-          for (auto item : order)
-            enqueue(*item.second);
+            enqueue(child);
         });
   }
 };

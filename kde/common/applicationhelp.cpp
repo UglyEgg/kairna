@@ -67,7 +67,7 @@ QString handbook(bool standalone, QComboBox *topics)
     topic(QStringLiteral("browse"), i18n("Find a file"),
           i18n("Choose File → Open Image and select a DwarFS, SquashFS, self-contained EROFS or ISO 9660 image. Open Files to browse folders. Choose Image → Find in Image to search by name. Select a photo or text file and press Space to preview it."));
     topic(QStringLiteral("nested"), i18n("Browse an image inside an ISO"),
-          i18n("In Files, double-click a DwarFS, SquashFS or EROFS image. Kairna copies just that image to temporary storage (up to 8 GiB). Close the window to remove the copy and return to the ISO."));
+          i18n("Kairna reads zisofs compressed files automatically. In Files, double-click a DwarFS, SquashFS or EROFS image. Kairna copies just that image to temporary storage (up to 8 GiB). Close the window to remove the copy and return to the ISO."));
     topic(QStringLiteral("size"), i18n("Understand image sizes"),
           i18n("Overview compares the image size with the original files. Size Map shows sizes before compression. It counts each hard-linked name and excludes symbolic link targets."));
     topic(QStringLiteral("extract"), i18n("Extract files"),

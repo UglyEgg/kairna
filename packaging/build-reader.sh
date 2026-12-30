@@ -21,7 +21,7 @@ elif [[ ! -f "$archive" ]]; then
 fi
 printf '%s  %s\n' "$sha" "$archive" | sha256sum --check -
 # Require every supported decoder; upstream otherwise silently omits optional ones.
-pkg-config --exists libcrypto libarchive libxxhash libzstd liblz4 liblzma libbrotlidec libbrotlienc flac++
+pkg-config --exists libcrypto libarchive libisofs-1 libxxhash libzstd liblz4 liblzma libbrotlidec libbrotlienc flac++
 if [[ ! -d "$build/dwarfs-$version" ]]; then
     # Container root maps to the packaging user. Keep extracted sources
     # writable and removable by that user after the container exits.

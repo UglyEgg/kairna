@@ -43,7 +43,8 @@ is a preview pending desktop verification.
   **Find in Image** (**Ctrl+F** by default) or press **Space** to preview a file.
   **Extract Selected** keeps the original paths in a new folder.
 - **Inspect an ISO.** Drop an ISO 9660 image onto Kairna or use **Kairna →
-  Inspect ISO 9660…** in Dolphin. Kairna reads Rock Ridge and Joliet names.
+  Inspect ISO 9660…** in Dolphin. Kairna reads Rock Ridge and Joliet names
+  and decompresses zisofs files automatically when you preview or extract them.
   In **Files**, double-click a DwarFS, SquashFS or EROFS image to browse it
   in a separate window. This uses a temporary copy of the selected member
   (up to 8 GiB) in your local cache. Closing the window removes the copy.
