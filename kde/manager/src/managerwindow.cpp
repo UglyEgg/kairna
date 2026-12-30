@@ -183,7 +183,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     connect(m_compareAction, &QAction::triggered, this, [this] {
         const auto left = currentImage();
         const auto right = QFileDialog::getOpenFileName(this, i18n("Compare With"), QString(),
-                                                       i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs)"));
+                                                       i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.AppImage *.appimage)"));
         if (!right.isEmpty() && currentImage() == left) compareImages(left, right);
     });
 
@@ -355,7 +355,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     emptyIcon->setAlignment(Qt::AlignCenter);
     emptyLayout->addWidget(emptyIcon);
     setAcceptDrops(true);
-    m_emptyMessage = new QLabel(i18n("Drop a DwarFS, SquashFS or EROFS image here to open it, or a folder to create an image."), empty);
+    m_emptyMessage = new QLabel(i18n("Drop a filesystem image or Type 2 AppImage here to inspect it, or a folder to create an image."), empty);
     m_emptyMessage->setObjectName(QStringLiteral("emptyMessage"));
     m_emptyMessage->setAlignment(Qt::AlignCenter);
     m_emptyMessage->setWordWrap(true);
@@ -606,7 +606,7 @@ QString DwarfsManagerWindow::currentImage() const
 void DwarfsManagerWindow::chooseImages()
 {
     const QStringList paths = QFileDialog::getOpenFileNames(
-        this, i18n("Open Filesystem Images"), QString(), i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs)"));
+        this, i18n("Open Filesystem Images"), QString(), i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.AppImage *.appimage)"));
     openImages(paths);
 }
 
@@ -841,7 +841,7 @@ void DwarfsManagerWindow::locateImage()
     if (!m_locateAction->isEnabled() || oldPath.isEmpty()) return;
     const auto oldIdentity = kairna_kde::fileIdentity(oldPath);
     const QString picked = QFileDialog::getOpenFileName(this, i18n("Locate %1", QFileInfo(oldPath).fileName()),
-        QFileInfo(oldPath).absolutePath(), i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs)"));
+        QFileInfo(oldPath).absolutePath(), i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.AppImage *.appimage)"));
     if (picked.isEmpty() || currentImage() != oldPath || m_operationBusy || m_currentStatus.mounted) return;
     if (kairna_kde::fileIdentity(oldPath) != oldIdentity
         || (QFileInfo(oldPath).isFile() && QFileInfo(oldPath).isReadable())) {
@@ -1218,9 +1218,10 @@ void DwarfsManagerWindow::updateActions()
     const bool source = haveImage && info.isFile() && info.isReadable();
     const bool ready = source && m_currentEnvelope.ok;
     const bool full = imageCapabilities(image).available();
+    const bool mountable = imageCapabilities(image).canMount();
     const bool mounted = haveImage && m_currentStatus.mounted && !m_currentStatus.mountpoint.isEmpty();
     if (auto *create = findChild<QAction *>(QStringLiteral("createImageAction"))) create->setEnabled(idle);
-    m_mountAction->setEnabled(!m_standalone && idle && full && (mounted || ready));
+    m_mountAction->setEnabled(!m_standalone && idle && mountable && (mounted || ready));
     m_mountAction->setText(mounted ? i18n("Unmount") : i18n("Mount"));
     m_mountAction->setIcon(QIcon::fromTheme(mounted ? QStringLiteral("media-eject") : QStringLiteral("media-mount")));
     m_browseAction->setEnabled(!m_standalone && idle && full && (mounted || ready));
@@ -1240,7 +1241,7 @@ void DwarfsManagerWindow::updateActions()
     m_forgetAction->setText(mounted ? i18n("Remove from Recent Images") : i18n("Remove from List"));
     m_clearRecentAction->setEnabled(!m_operationBusy && !m_historyBusy && !recent.isEmpty());
     if (m_primaryButton) {
-        m_primaryButton->setVisible((full && !m_standalone) || m_locateAction->isEnabled());
+        m_primaryButton->setVisible((mountable && !m_standalone) || m_locateAction->isEnabled());
         m_browseButton->setVisible(full && !m_standalone);
         m_primaryButton->setEnabled(m_mountAction->isEnabled() || m_locateAction->isEnabled());
         m_primaryButton->setText(m_locateAction->isEnabled() ? i18n("Locate Image…") : m_mountAction->text());

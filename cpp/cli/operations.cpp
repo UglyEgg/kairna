@@ -509,6 +509,8 @@ J build_command(Input const &in, Config const &cfg) {
       in.has("force") || in.has("overwrite-output") || in.has("yes");
   if (!preview && path_exists(dest) && !overwrite)
     throw Error(2, "output exists; pass --force or --overwrite-output");
+  if (imageCapabilities(qs(dest.string())).format == ImageFormat::AppImage)
+    throw Error(2, "AppImage creation is not supported");
   const auto outputBackend = imageBackend(qs(dest.string()));
   if (outputBackend == ImageBackend::Unavailable) throw Error(2, "Unsupported output image format");
   const auto format = in.get("format", outputBackend == ImageBackend::Erofs ? "erofs" :

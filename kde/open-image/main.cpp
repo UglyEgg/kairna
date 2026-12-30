@@ -137,8 +137,8 @@ int main(int argc, char **argv) {
     deadline.setSingleShot(true);
     QObject::connect(&deadline, &QTimer::timeout, &query, &QProcess::kill);
     auto launch = [&](const QString &mode) {
-        if (mode == QStringLiteral("mount") ||
-            (mode == QStringLiteral("default") && imageCapabilities(image).defaultOpen == OpenBehavior::Mount)) {
+        if (imageCapabilities(image).canMount() && (mode == QStringLiteral("mount") ||
+            (mode == QStringLiteral("default") && imageCapabilities(image).defaultOpen == OpenBehavior::Mount))) {
             auto *window = new OpenImageWindow(image);
             window->setAttribute(Qt::WA_DeleteOnClose);
             return;

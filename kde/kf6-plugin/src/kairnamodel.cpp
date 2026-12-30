@@ -132,6 +132,8 @@ DecodeResult decodeStatus(const Envelope &env, StatusDetails *out)
                 out->format_version = QStringLiteral("%1.%2").arg(major).arg(minor);
                 if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("SquashFS"))
                     out->format_version.prepend(QStringLiteral("SquashFS "));
+                else if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("AppImage (SquashFS)"))
+                    out->format_version.prepend(QStringLiteral("AppImage Type 2 · SquashFS "));
                 if (header >= 0) {
                     out->format_version += QStringLiteral(" (header %1)").arg(header);
                 }

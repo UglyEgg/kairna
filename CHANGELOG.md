@@ -1,5 +1,9 @@
 # Changelog
 
+## Kairna 2.1.0 (unreleased)
+
+- Inspect Type 2 AppImages without running them. Browse, search, preview and extract files in Kairna, or use the Inspect AppImage and Extract actions in Dolphin.
+
 ## Kairna 2.0.0 (2026-12-28)
 
 Kairna succeeds DwarFSctl. Existing DwarFS images work without conversion.

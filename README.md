@@ -42,6 +42,11 @@ is a preview pending desktop verification.
 - **Find and extract.** Drop an image onto Kairna. In **Files**, use
   **Find in Image** (**Ctrl+F** by default) or press **Space** to preview a file.
   **Extract Selected** keeps the original paths in a new folder.
+- **Inspect an AppImage (2.1 development version).** Drop a Type 2 AppImage
+  onto Kairna or right-click it in Dolphin and choose **Kairna → Inspect
+  AppImage…**. Browse the embedded SquashFS and extract files without
+  launching the application. Inspection does not establish whether the
+  application is safe to run. Double-click behavior stays unchanged.
 - **Compare.** Choose **Image → Compare With…** to see what changed, even
   across formats. Use **Verify Contents** to check file data as well as metadata.
 - **Create.** Drop a folder onto Kairna or right-click it in Dolphin and

@@ -13,6 +13,7 @@
     "MimeTypes": [
     "application/x-dwarfs",
     "application/vnd.squashfs",
+    "application/vnd.appimage",
     "application/x-erofs",
     "all/allfiles",
       "inode/directory"

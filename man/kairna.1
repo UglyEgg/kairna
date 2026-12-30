@@ -1,4 +1,4 @@
-.TH KAIRNA 1 "2026-12-26" "kairna 2.0.0" "User Commands"
+.TH KAIRNA 1 "2026-12-29" "kairna 2.1.0" "User Commands"
 .SH NAME
 kairna \- JSON backend and KDE integration for DwarFS, SquashFS and EROFS images
 .SH SYNOPSIS
@@ -9,6 +9,10 @@ kairna \- JSON backend and KDE integration for DwarFS, SquashFS and EROFS images
 .RI [ ARGUMENTS ]
 .SH DESCRIPTION
 Inspect, browse, mount and extract DwarFS, SquashFS and self-contained EROFS images.
+For Type 2 .AppImage files, status, peek, usage, ls, find, cat and extract
+read the embedded SquashFS without executing the runtime.
+This does not authenticate the application.
+AppImage creation, mounting and Type 1 images are unsupported.
 EROFS creation uses 4 KiB blocks and omits extended attributes.
 Commands emit one JSON envelope on standard output. Help and version output
 are plain text. Diagnostics and build progress go to standard error.
