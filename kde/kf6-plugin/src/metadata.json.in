@@ -1,7 +1,7 @@
 {
   "KPlugin": {
     "Name": "Kairna",
-    "Description": "Work with DwarFS, SquashFS, EROFS and ISO 9660 images in Dolphin.",
+    "Description": "Work with DwarFS, SquashFS, EROFS, ISO 9660 and UDF images in Dolphin.",
     "Icon": "database",
     "Authors": [
       { "Name": "Richard Majewski" }

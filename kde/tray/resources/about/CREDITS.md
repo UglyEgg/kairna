@@ -22,7 +22,7 @@ platform.
 ## Libraries and build tools
 
 Kairna also relies on Boost, nlohmann JSON, toml++, range-v3,
-parallel-hashmap, utf8cpp, libarchive, libisofs, OpenSSL, libfuse, compression libraries,
+parallel-hashmap, utf8cpp, libarchive, libisofs, libudfread, OpenSSL, libfuse, compression libraries,
 CMake, and Ninja.
 
 Complete license and source notices are included with each package.

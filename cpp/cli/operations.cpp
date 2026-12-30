@@ -269,7 +269,7 @@ J read_command(Input const &in, Config const &) {
     tree["capabilities"] = {{"integrity_check", caps.integrityCheck()}, {"comparison", caps.comparison},
                             {"compression_profiles", caps.compressionProfiles}, {"checksum_algorithms", algorithms}};
   };
-  const bool iso = imageBackend(qs(image.string())) == ImageBackend::Iso9660;
+  const bool iso = imageBackend(qs(image.string())) == ImageBackend::Optical;
   if ((in.command == "usage" || in.command == "peek") &&
       (iso || imageCapabilities(qs(image.string())).format == ImageFormat::Erofs)) {
     auto result = engine(iso ? (in.command == "peek" ? "iso-peek" : "iso-usage") :
@@ -282,7 +282,7 @@ J read_command(Input const &in, Config const &) {
   const auto backend = imageBackend(qs(image.string()));
   if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
   if (iso && in.command != "extract" && in.command != "cat" && in.command != "ls")
-    throw Error(2, "Unsupported ISO 9660 operation");
+    throw Error(2, "Unsupported disc image operation");
   if (backend == ImageBackend::Erofs && in.command != "extract" && in.command != "cat" &&
       in.command != "ls" && in.command != "fsck")
     throw Error(2, "Unsupported EROFS operation");
@@ -513,8 +513,8 @@ J build_command(Input const &in, Config const &cfg) {
       in.has("force") || in.has("overwrite-output") || in.has("yes");
   if (!preview && path_exists(dest) && !overwrite)
     throw Error(2, "output exists; pass --force or --overwrite-output");
-  if (imageCapabilities(qs(dest.string())).format == ImageFormat::Iso9660)
-    throw Error(2, "ISO 9660 creation is not supported");
+  if (imageCapabilities(qs(dest.string())).format == ImageFormat::Optical)
+    throw Error(2, "Disc image creation is not supported");
   const auto outputBackend = imageBackend(qs(dest.string()));
   if (outputBackend == ImageBackend::Unavailable) throw Error(2, "Unsupported output image format");
   const auto format = in.get("format", outputBackend == ImageBackend::Erofs ? "erofs" :

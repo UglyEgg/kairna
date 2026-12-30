@@ -7,8 +7,8 @@
 
 // Extensions select a backend, never validate image contents. The reader
 // validates the file. Keep unregistered suffixes distinct from known formats.
-enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs, Iso9660 };
-enum class ImageBackend { Unavailable, DwarFS, SquashFS, Erofs, Iso9660 };
+enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs, Optical };
+enum class ImageBackend { Unavailable, DwarFS, SquashFS, Erofs, Optical };
 enum class IntegrityMode { None, Embedded, ReadThrough };
 enum class OpenBehavior { Browse, Mount };
 
@@ -26,7 +26,7 @@ struct ImageCapabilities {
     QStringList checksumAlgorithms;
 
     // Utility sessions can be enabled independently of the full desktop backend.
-    bool canMount() const { return available() && format != ImageFormat::Iso9660; }
+    bool canMount() const { return available(); }
     bool canExtract() const { return available(); }
     bool available() const { return backend != ImageBackend::Unavailable; }
     bool integrityCheck() const { return integrity != IntegrityMode::None; }
@@ -43,7 +43,7 @@ inline const ImageCapabilities &imageCapabilities(const QString &path)
          {QStringLiteral(".sqsh"), QStringLiteral(".squashfs"), QStringLiteral(".sqfs"), QStringLiteral(".sfs")},
          QStringLiteral("application-vnd.squashfs"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
          true, true, true, false, hashes},
-        {ImageFormat::Iso9660, ImageBackend::Iso9660, {QStringLiteral(".iso")},
+        {ImageFormat::Optical, ImageBackend::Optical, {QStringLiteral(".iso"), QStringLiteral(".udf")},
          QStringLiteral("drive-harddisk"), OpenBehavior::Browse, IntegrityMode::None,
          false, false, true, false, {}},
         {ImageFormat::Erofs, ImageBackend::Erofs, {QStringLiteral(".erofs")},
@@ -74,8 +74,8 @@ inline bool isBrowsableImage(const QString &path)
 
 inline bool canBrowseNested(const QString &outer, const QString &member)
 {
-    return imageBackend(outer) == ImageBackend::Iso9660 && isBrowsableImage(member)
-        && imageBackend(member) != ImageBackend::Iso9660;
+    return imageBackend(outer) == ImageBackend::Optical && isBrowsableImage(member)
+        && imageBackend(member) != ImageBackend::Optical;
 }
 
 inline bool isUtilityImage(const QString &path)

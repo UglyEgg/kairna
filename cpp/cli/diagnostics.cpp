@@ -197,7 +197,7 @@ J diagnostics(Input const &in, Config const &) {
   } catch (std::exception const &error) {
     details["mount_error"] = {{"message", error.what()}};
   }
-  if (imageBackend(qs(image.string())) == ImageBackend::Iso9660) {
+  if (imageBackend(qs(image.string())) == ImageBackend::Optical) {
     auto result = engine("iso-status", {image.string()});
     require_success(result);
     details["metadata"] = J::parse(result.out.toStdString());

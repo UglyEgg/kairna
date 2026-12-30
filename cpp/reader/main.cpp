@@ -364,7 +364,7 @@ int main(int argc, char **argv) {
       std::cout << squashBuildSummary(argv[2]).dump() << std::endl;
       return 0;
     }
-    if (argc >= 3 && readerBackend(argv[2]) == ImageBackend::Iso9660)
+    if (argc >= 3 && readerBackend(argv[2]) == ImageBackend::Optical)
       return image::isoCommand(argv, argc);
     if (argc == 3 && (std::string_view(argv[1]) == "erofs-status" ||
                       std::string_view(argv[1]) == "erofs-header" ||

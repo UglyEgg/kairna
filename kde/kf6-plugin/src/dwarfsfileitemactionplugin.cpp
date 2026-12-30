@@ -546,14 +546,12 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
                                                      QFileInfo(imagePath).absolutePath(), chooseFolder);
     });
 
-    if (imageCapabilities(imagePath).format == ImageFormat::Iso9660) {
-        auto *inspect = menu->addAction(QIcon::fromTheme(QStringLiteral("document-open")), i18n("Inspect ISO 9660…"));
+    if (imageCapabilities(imagePath).format == ImageFormat::Optical) {
+        auto *inspect = menu->addAction(QIcon::fromTheme(QStringLiteral("document-open")), i18n("Inspect Disc Image…"));
         QObject::connect(inspect, &QAction::triggered, parentWidget, [parentWidget, imagePath] {
             if (!QProcess::startDetached(QStringLiteral("kairna-manager"), {QStringLiteral("--"), imagePath}))
-                QMessageBox::critical(parentWidget, i18n("Inspect ISO 9660"), i18n("Could not start Kairna."));
+                QMessageBox::critical(parentWidget, i18n("Inspect Disc Image"), i18n("Could not start Kairna."));
         });
-        menu->addAction(extractAction);
-        return {rootAction};
     }
 
     // Menu construction must stay instant. MountsCache is updated by the tray's
@@ -636,7 +634,8 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
         job->start();
     });
     menu->addAction(extractAction);
-    menu->addSeparator();
+    if (imageCapabilities(imagePath).integrityCheck() || !imageCapabilities(imagePath).checksumAlgorithms.isEmpty())
+        menu->addSeparator();
     if (imageCapabilities(imagePath).integrityCheck()) menu->addAction(checkAction);
     if (!imageCapabilities(imagePath).checksumAlgorithms.isEmpty()) menu->addAction(checksumAction);
 

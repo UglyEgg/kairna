@@ -120,6 +120,8 @@ DecodeResult decodeStatus(const Envelope &env, StatusDetails *out)
         out->block_count = static_cast<qint64>(metadata.value(QStringLiteral("block_count")).toDouble(-1));
         out->block_size = static_cast<qint64>(metadata.value(QStringLiteral("block_size")).toDouble(-1));
 
+        if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("UDF"))
+            out->format_version = QStringLiteral("UDF");
         if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("ISO 9660"))
             out->format_version = metadata.value(QStringLiteral("zisofs_files")).toInteger() > 0
                 ? QStringLiteral("ISO 9660 · zisofs") : QStringLiteral("ISO 9660");

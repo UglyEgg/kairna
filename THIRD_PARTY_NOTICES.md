@@ -39,7 +39,7 @@ archive. Release bundles include corresponding application source and scripts.
 Header dependencies include Boost, nlohmann JSON, range-v3, parallel-hashmap,
 utf8cpp and toml++. Their distribution notices are collected in the package.
 Qt 6 and KDE Frameworks 6 are shared distribution dependencies with their
-respective LGPL/GPL/MIT terms. Compression libraries, OpenSSL, libarchive, libisofs,
+respective LGPL/GPL/MIT terms. Compression libraries, OpenSSL, libarchive, libisofs, libudfread,
 libfuse and coreutils are also supplied by the distribution, with its copyright
 and source packages. The app does not ship external DwarFS executables.
 
