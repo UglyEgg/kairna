@@ -197,6 +197,12 @@ J diagnostics(Input const &in, Config const &) {
   } catch (std::exception const &error) {
     details["mount_error"] = {{"message", error.what()}};
   }
+  if (imageBackend(qs(image.string())) == ImageBackend::Iso9660) {
+    auto result = engine("iso-status", {image.string()});
+    require_success(result);
+    details["metadata"] = J::parse(result.out.toStdString());
+    return details;
+  }
   if (imageCapabilities(qs(image.string())).format == ImageFormat::Erofs) {
     auto result = engine(in.has("header-only") ? "erofs-header" : "erofs-status", {image.string()});
     require_success(result);

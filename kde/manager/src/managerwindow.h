@@ -58,6 +58,7 @@ private Q_SLOTS:
     void browseImage();
     void extractImage();
     void extractSelected();
+    void browseNestedImage(const QString &member);
     void openImageFile(const QString &innerPath);
     void verifyImage();
     void checksums();

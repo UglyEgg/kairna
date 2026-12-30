@@ -128,7 +128,7 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     KLocalizedString::setApplicationDomain("kairna");
     if (app.arguments().size() != 2 || !isBrowsableImage(app.arguments().at(1))) {
-        QMessageBox::critical(nullptr, i18n("Open filesystem image"), i18n("Select one local DwarFS, SquashFS or EROFS image to open."));
+        QMessageBox::critical(nullptr, i18n("Open filesystem image"), i18n("Select one local DwarFS, SquashFS, EROFS or ISO 9660 image to open."));
         return 2;
     }
     const auto image = QFileInfo(app.arguments().at(1)).absoluteFilePath();
@@ -137,8 +137,8 @@ int main(int argc, char **argv) {
     deadline.setSingleShot(true);
     QObject::connect(&deadline, &QTimer::timeout, &query, &QProcess::kill);
     auto launch = [&](const QString &mode) {
-        if (mode == QStringLiteral("mount") ||
-            (mode == QStringLiteral("default") && imageCapabilities(image).defaultOpen == OpenBehavior::Mount)) {
+        if (imageCapabilities(image).canMount() && (mode == QStringLiteral("mount") ||
+            (mode == QStringLiteral("default") && imageCapabilities(image).defaultOpen == OpenBehavior::Mount))) {
             auto *window = new OpenImageWindow(image);
             window->setAttribute(Qt::WA_DeleteOnClose);
             return;

@@ -604,6 +604,7 @@ BuildDialogResult promptBuildOptions(QWidget *parent, const QString &sourceDir, 
     bool loading = false;
     const auto validOutput = [&] {
         const QString name = outputEdit->text().trimmed();
+        if (imageCapabilities(name).format == ImageFormat::Iso9660) return false;
         if (imageBackend(name) != (erofs() ? ImageBackend::Erofs : squash() ? ImageBackend::SquashFS : ImageBackend::DwarFS)) return false;
         return !name.isEmpty() && (!chooseFolder
             || (!outputDirectory.isEmpty() && name != QLatin1String(".") && name != QLatin1String("..")
