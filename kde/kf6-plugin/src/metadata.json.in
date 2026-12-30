@@ -1,7 +1,7 @@
 {
   "KPlugin": {
     "Name": "Kairna",
-    "Description": "Manage DwarFS, SquashFS and EROFS images in Dolphin.",
+    "Description": "Work with DwarFS, SquashFS, EROFS and CramFS images in Dolphin.",
     "Icon": "database",
     "Authors": [
       { "Name": "Richard Majewski" }
@@ -13,6 +13,7 @@
     "MimeTypes": [
     "application/x-dwarfs",
     "application/vnd.squashfs",
+    "application/x-cramfs",
     "application/x-erofs",
     "all/allfiles",
       "inode/directory"

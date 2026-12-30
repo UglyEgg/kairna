@@ -7,8 +7,8 @@
 
 // Extensions select a backend, never validate image contents. The reader
 // validates the file. Keep unregistered suffixes distinct from known formats.
-enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs };
-enum class ImageBackend { Unavailable, DwarFS, SquashFS, Erofs };
+enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs, CramFS };
+enum class ImageBackend { Unavailable, DwarFS, SquashFS, Erofs, CramFS };
 enum class IntegrityMode { None, Embedded, ReadThrough };
 enum class OpenBehavior { Browse, Mount };
 
@@ -26,6 +26,7 @@ struct ImageCapabilities {
     QStringList checksumAlgorithms;
 
     // Utility sessions can be enabled independently of the full desktop backend.
+    bool canMount() const { return available() && format != ImageFormat::CramFS; }
     bool canExtract() const { return available(); }
     bool available() const { return backend != ImageBackend::Unavailable; }
     bool integrityCheck() const { return integrity != IntegrityMode::None; }
@@ -42,6 +43,9 @@ inline const ImageCapabilities &imageCapabilities(const QString &path)
          {QStringLiteral(".sqsh"), QStringLiteral(".squashfs"), QStringLiteral(".sqfs"), QStringLiteral(".sfs")},
          QStringLiteral("application-vnd.squashfs"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
          true, true, true, false, hashes},
+        {ImageFormat::CramFS, ImageBackend::CramFS, {QStringLiteral(".cramfs")},
+         QStringLiteral("drive-harddisk"), OpenBehavior::Browse, IntegrityMode::None,
+         false, false, true, false, {}},
         {ImageFormat::Erofs, ImageBackend::Erofs, {QStringLiteral(".erofs")},
          QStringLiteral("application-x-erofs"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
          true, true, true, false, hashes}

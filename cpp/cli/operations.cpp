@@ -269,9 +269,11 @@ J read_command(Input const &in, Config const &) {
     tree["capabilities"] = {{"integrity_check", caps.integrityCheck()}, {"comparison", caps.comparison},
                             {"compression_profiles", caps.compressionProfiles}, {"checksum_algorithms", algorithms}};
   };
+  const bool cram = imageBackend(qs(image.string())) == ImageBackend::CramFS;
   if ((in.command == "usage" || in.command == "peek") &&
-      imageCapabilities(qs(image.string())).format == ImageFormat::Erofs) {
-    auto result = engine(in.command == "peek" ? "erofs-peek" : "erofs-usage", {image.string()});
+      (cram || imageCapabilities(qs(image.string())).format == ImageFormat::Erofs)) {
+    auto result = engine(cram ? (in.command == "peek" ? "cram-peek" : "cram-usage") :
+                         (in.command == "peek" ? "erofs-peek" : "erofs-usage"), {image.string()});
     require_success(result);
     auto details = J::parse(result.out.toStdString());
     if (in.command == "peek") addCapabilities(details["format"]);
@@ -279,6 +281,8 @@ J read_command(Input const &in, Config const &) {
   }
   const auto backend = imageBackend(qs(image.string()));
   if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
+  if (cram && in.command != "extract" && in.command != "cat" && in.command != "ls")
+    throw Error(2, "Unsupported CramFS operation");
   if (backend == ImageBackend::Erofs && in.command != "extract" && in.command != "cat" &&
       in.command != "ls" && in.command != "fsck")
     throw Error(2, "Unsupported EROFS operation");
@@ -450,7 +454,7 @@ J read_command(Input const &in, Config const &) {
       throw Error(9, "invalid image search response");
     return matches;
   }
-  if (in.command == "ls" && (in.has("path") || backend == ImageBackend::Erofs)) {
+  if (in.command == "ls" && (in.has("path") || cram || backend == ImageBackend::Erofs)) {
     const auto mode = in.has("entry-only") ? "entry" : in.has("children-only") ? "children" : "subtree";
     auto result = engine("ls", {image.string(), in.get("path", "/"), mode});
     require_success(result);
@@ -509,6 +513,8 @@ J build_command(Input const &in, Config const &cfg) {
       in.has("force") || in.has("overwrite-output") || in.has("yes");
   if (!preview && path_exists(dest) && !overwrite)
     throw Error(2, "output exists; pass --force or --overwrite-output");
+  if (imageCapabilities(qs(dest.string())).format == ImageFormat::CramFS)
+    throw Error(2, "CramFS creation is not supported");
   const auto outputBackend = imageBackend(qs(dest.string()));
   if (outputBackend == ImageBackend::Unavailable) throw Error(2, "Unsupported output image format");
   const auto format = in.get("format", outputBackend == ImageBackend::Erofs ? "erofs" :

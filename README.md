@@ -42,6 +42,11 @@ is a preview pending desktop verification.
 - **Find and extract.** Drop an image onto Kairna. In **Files**, use
   **Find in Image** (**Ctrl+F** by default) or press **Space** to preview a file.
   **Extract Selected** keeps the original paths in a new folder.
+- **Inspect CramFS.** Open a standard CramFS v2 image (`.cramfs`) in Kairna or
+  choose **Kairna → Inspect CramFS…** in Dolphin. Browse, search, preview and
+  extract files without mounting the image. The reader supports 4 KiB pages
+  in either byte order, including sparse files and 512-byte boot padding.
+  Extended block pointers, creation and mounting are unsupported.
 - **Compare.** Choose **Image → Compare With…** to see what changed, even
   across formats. Use **Verify Contents** to check file data as well as metadata.
 - **Create.** Drop a folder onto Kairna or right-click it in Dolphin and

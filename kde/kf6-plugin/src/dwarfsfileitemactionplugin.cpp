@@ -372,7 +372,9 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
 {
     const auto urls = fileItemInfos.urlList();
     if (urls.size() == 2 && urls.first() != urls.last() && fileItemInfos.isFile()
-        && allSelectedAreLocalImages(fileItemInfos)) {
+        && allSelectedAreLocalImages(fileItemInfos)
+        && imageCapabilities(urls.first().toLocalFile()).comparison
+        && imageCapabilities(urls.last().toLocalFile()).comparison) {
         auto *compare = new QAction(QIcon::fromTheme(QStringLiteral("edit-select-invert")),
                                     i18n("Compare Filesystem Images…"), parentWidget);
         connect(compare, &QAction::triggered, compare, [urls, parent = QPointer<QWidget>(parentWidget)] {
@@ -507,22 +509,6 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     const QString &imagePath = path;
     const QString imageName = QFileInfo(imagePath).fileName();
 
-    // Menu construction must stay instant. MountsCache is updated by the tray's
-    // mount-change signal, so no blocking D-Bus call is needed while Dolphin is
-    // opening a context menu.
-    auto *mounts = dwarfsplugin::MountsCache::instance();
-    mounts->ensureStarted();
-
-    QAction *openAction = new QAction(QIcon::fromTheme(QStringLiteral("document-open-folder")), i18n("Open Mounted Volume"), menu);
-    openAction->setIconVisibleInMenu(true);
-    openAction->setObjectName(QStringLiteral("openMountedImageAction"));
-    QObject::connect(openAction, &QAction::triggered, parentWidget, [mounts, imagePath]() {
-        const QString mountpoint = mounts->mountpointForImage(imagePath);
-        if (!mountpoint.isEmpty()) {
-            QDesktopServices::openUrl(QUrl::fromLocalFile(mountpoint));
-        }
-    });
-
     // Extract
     QAction *extractAction = new QAction(QIcon::fromTheme(QStringLiteral("archive-extract")), i18n("Extract…"), menu);
     extractAction->setIconVisibleInMenu(true);
@@ -558,6 +544,32 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
     QObject::connect(extractAction, &QAction::triggered, parentWidget, [parentWidget, imagePath, chooseFolder]() {
         kairna_kde::ExtractionDestination::resolve(parentWidget, kairna_kde::ExtractionDestination().remembered(),
                                                      QFileInfo(imagePath).absolutePath(), chooseFolder);
+    });
+
+    if (imageCapabilities(imagePath).format == ImageFormat::CramFS) {
+        auto *inspect = menu->addAction(QIcon::fromTheme(QStringLiteral("document-open")), i18n("Inspect CramFS…"));
+        QObject::connect(inspect, &QAction::triggered, parentWidget, [parentWidget, imagePath] {
+            if (!QProcess::startDetached(QStringLiteral("kairna-manager"), {QStringLiteral("--"), imagePath}))
+                QMessageBox::critical(parentWidget, i18n("Inspect CramFS"), i18n("Could not start Kairna."));
+        });
+        menu->addAction(extractAction);
+        return {rootAction};
+    }
+
+    // Menu construction must stay instant. MountsCache is updated by the tray's
+    // mount-change signal, so no blocking D-Bus call is needed while Dolphin is
+    // opening a context menu.
+    auto *mounts = dwarfsplugin::MountsCache::instance();
+    mounts->ensureStarted();
+
+    QAction *openAction = new QAction(QIcon::fromTheme(QStringLiteral("document-open-folder")), i18n("Open Mounted Volume"), menu);
+    openAction->setIconVisibleInMenu(true);
+    openAction->setObjectName(QStringLiteral("openMountedImageAction"));
+    QObject::connect(openAction, &QAction::triggered, parentWidget, [mounts, imagePath]() {
+        const QString mountpoint = mounts->mountpointForImage(imagePath);
+        if (!mountpoint.isEmpty()) {
+            QDesktopServices::openUrl(QUrl::fromLocalFile(mountpoint));
+        }
     });
 
     QAction *checkAction = new QAction(QIcon::fromTheme(QStringLiteral("tools-check-spelling")), i18n("Check Integrity…"), menu);

@@ -25,6 +25,7 @@
 #include <cctype>
 #include "imageformat.h"
 #include "erofsreader.h"
+#include "cramreader.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -363,6 +364,8 @@ int main(int argc, char **argv) {
       std::cout << squashBuildSummary(argv[2]).dump() << std::endl;
       return 0;
     }
+    if (argc >= 3 && readerBackend(argv[2]) == ImageBackend::CramFS)
+      return image::cramCommand(argv, argc);
     if (argc == 3 && (std::string_view(argv[1]) == "erofs-status" ||
                       std::string_view(argv[1]) == "erofs-header" ||
                       std::string_view(argv[1]) == "erofs-peek" ||

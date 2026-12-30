@@ -612,7 +612,7 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
             QStringLiteral("Cli"), i18n("The image is unavailable. Check that its drive or network location is connected, then open the image again."))).toJson(QJsonDocument::Indented);
     }
     const auto backend = imageBackend(ident.canonicalImage);
-    if (backend == ImageBackend::Unavailable)
+    if (backend == ImageBackend::Unavailable || imageCapabilities(ident.canonicalImage).format == ImageFormat::CramFS)
         return QJsonDocument(errEnvelope(QStringLiteral("mount"), imagePath, 2,
             QStringLiteral("Cli"), i18n("Unsupported image format."))).toJson(QJsonDocument::Indented);
     kairna::OperationFileLock lock;
