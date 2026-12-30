@@ -5,6 +5,8 @@ repo=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 export KAIRNA_STAGE=$(realpath "${1:?staging directory required}")
 mkdir -p "${2:?output directory required}"
 out=$(realpath "$2")
+install -Dm644 /tmp/libudfread-1.2.0.tar.xz "$KAIRNA_STAGE/usr/share/kairna/sources/libudfread-1.2.0.tar.xz"
+install -Dm644 /tmp/libudfread-1.2.0/COPYING "$KAIRNA_STAGE/usr/share/licenses/kairna/libudfread/COPYING"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp "$repo/packaging/arch/PKGBUILD" "$work/"

@@ -1,6 +1,6 @@
 FROM docker.io/library/archlinux:base-devel
 RUN pacman -Syu --noconfirm && pacman -S --needed --noconfirm \
-    cmake ninja gettext python curl patch licenses boost openssl libarchive libisofs libudfread libyaml xxhash zstd lz4 xz brotli \
+    cmake ninja gettext python curl patch licenses boost openssl libarchive libisofs meson libyaml xxhash zstd lz4 xz brotli \
     flac fmt range-v3 utf8cpp nlohmann-json tomlplusplus fuse3 qt6-base \
     qt6-tools qt6-svg qt6-wayland extra-cmake-modules kcoreaddons ki18n kio \
     kjobwidgets knotifications kstatusnotifieritem kiconthemes kxmlgui dbus \
@@ -11,4 +11,13 @@ RUN curl -fL --retry 3 https://codeload.github.com/greg7mdp/parallel-hashmap/tar
     && tar -xzf /tmp/phmap.tar.gz -C /tmp \
     && cp -a /tmp/parallel-hashmap-2.0.0/parallel_hashmap /usr/local/include/ \
     && install -Dm644 /tmp/parallel-hashmap-2.0.0/LICENSE /usr/share/licenses/parallel-hashmap/LICENSE
+# Arch has no standalone libudfread package. Build the upstream library
+# statically in the container and ship its matching source and license.
+RUN curl -fL --retry 3 https://deb.debian.org/debian/pool/main/libu/libudfread/libudfread_1.2.0.orig.tar.xz -o /tmp/libudfread-1.2.0.tar.xz \
+    && echo 'bb477cbd4cfbfc7787d9d05b71ee5e70430f5cfebf1297497f7e83547958050f  /tmp/libudfread-1.2.0.tar.xz' | sha256sum -c - \
+    && tar -xJf /tmp/libudfread-1.2.0.tar.xz -C /tmp \
+    && meson setup /tmp/udf-build /tmp/libudfread-1.2.0 --prefix=/usr --libdir=lib --buildtype=release --default-library=static --wrap-mode=nodownload \
+    && meson install -C /tmp/udf-build \
+    && pkg-config --exact-version=1.2.0 libudfread \
+    && test -s /usr/lib/libudfread.a
 WORKDIR /work

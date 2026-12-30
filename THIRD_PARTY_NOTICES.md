@@ -39,9 +39,14 @@ archive. Release bundles include corresponding application source and scripts.
 Header dependencies include Boost, nlohmann JSON, range-v3, parallel-hashmap,
 utf8cpp and toml++. Their distribution notices are collected in the package.
 Qt 6 and KDE Frameworks 6 are shared distribution dependencies with their
-respective LGPL/GPL/MIT terms. Compression libraries, OpenSSL, libarchive, libisofs, libudfread, libyaml,
+respective LGPL/GPL/MIT terms. Compression libraries, OpenSSL, libarchive, libisofs, libyaml,
 libfuse and coreutils are also supplied by the distribution, with its copyright
 and source packages. The app does not ship external DwarFS executables.
+
+Native packages use the distribution's libudfread except on Arch Linux.
+The Arch package links VideoLAN libudfread 1.2.0 (LGPL-2.1-or-later)
+statically and includes the source in /usr/share/kairna/sources and the
+license in /usr/share/licenses/kairna/libudfread.
 
 Standalone Flatpak and AppImage editions bundle their Qt, KDE and supporting
 shared libraries. Their distribution copyright notices and exact Debian
