@@ -14,6 +14,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/erofs.cmake")
 add_executable(kairna-reader "${CMAKE_CURRENT_LIST_DIR}/main.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/erofsreader.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/isoreader.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/cramreader.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/erofswriter.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/squashreader.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/squashwriter.cpp")
@@ -21,7 +22,7 @@ target_include_directories(kairna-reader SYSTEM PRIVATE ${SQUASH_INCLUDE_DIRS})
 target_link_directories(kairna-reader PRIVATE ${SQUASH_STATIC_LIBRARY_DIRS})
 target_link_libraries(kairna-reader PRIVATE OpenSSL::Crypto PkgConfig::KAIRNA_FUSE ${SQUASH_STATIC_LIBRARIES})
 target_compile_features(kairna-reader PRIVATE cxx_std_23)
-target_link_libraries(kairna-reader PRIVATE kairna-erofs PkgConfig::ISOFs Qt6::Core dwarfs_tool dwarfs_reader dwarfs_extractor mkdwarfs_main dwarfsck_main dwarfsextract_main dwarfs_main ${DWARFS_FMT_LIB})
+target_link_libraries(kairna-reader PRIVATE kairna-erofs PkgConfig::ISOFs ZLIB::ZLIB Qt6::Core dwarfs_tool dwarfs_reader dwarfs_extractor mkdwarfs_main dwarfsck_main dwarfsextract_main dwarfs_main ${DWARFS_FMT_LIB})
 target_compile_options(kairna-reader PRIVATE -Wall -Wextra -Wpedantic)
 install(TARGETS kairna-reader RUNTIME DESTINATION libexec COMPONENT kairna-reader)
 install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" DESTINATION share/licenses/kairna/dwarfs

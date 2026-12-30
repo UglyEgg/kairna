@@ -9,6 +9,8 @@ kairna \- JSON backend and KDE integration for DwarFS, SquashFS and EROFS images
 .RI [ ARGUMENTS ]
 .SH DESCRIPTION
 Inspect, browse, mount and extract DwarFS, SquashFS and self-contained EROFS images.
+CramFS v2 (.cramfs) supports listing, copying and extraction with standard
+4 KiB pages. Extended block pointers, creation and mounting are unsupported.
 EROFS creation uses 4 KiB blocks and omits extended attributes.
 Commands emit one JSON envelope on standard output. Help and version output
 are plain text. Diagnostics and build progress go to standard error.

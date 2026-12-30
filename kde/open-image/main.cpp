@@ -128,7 +128,7 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     KLocalizedString::setApplicationDomain("kairna");
     if (app.arguments().size() != 2 || !isBrowsableImage(app.arguments().at(1))) {
-        QMessageBox::critical(nullptr, i18n("Open filesystem image"), i18n("Select one local DwarFS, SquashFS, EROFS, ISO 9660 or UDF image to open."));
+        QMessageBox::critical(nullptr, i18n("Open filesystem image"), i18n("Select one local DwarFS, SquashFS, EROFS, CramFS, ISO 9660 or UDF image to open."));
         return 2;
     }
     const auto image = QFileInfo(app.arguments().at(1)).absoluteFilePath();

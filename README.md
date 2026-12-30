@@ -52,6 +52,12 @@ is a preview pending desktop verification.
   In **Files**, double-click a DwarFS, SquashFS or EROFS image to browse it
   in a separate window. This uses a temporary copy of the selected member
   (up to 8 GiB) in your local cache. Closing the window removes the copy.
+- **Inspect CramFS.** Open a standard CramFS v2 image (`.cramfs`) in Kairna or
+  choose **Kairna → Inspect CramFS…** in Dolphin. Browse, search, preview and
+  extract files without mounting the image. The reader supports 4 KiB pages
+  in either byte order, including sparse files and 512-byte boot padding.
+  The native package can also mount these images read-only. Extended block
+  pointers and CramFS creation are unsupported.
 - **Compare.** Choose **Image → Compare With…** to see what changed, even
   across formats. Use **Verify Contents** to check file data as well as metadata.
 - **Create.** Drop a folder onto Kairna or right-click it in Dolphin and

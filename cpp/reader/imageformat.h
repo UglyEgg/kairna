@@ -7,8 +7,8 @@
 
 // Extensions select a backend, never validate image contents. The reader
 // validates the file. Keep unregistered suffixes distinct from known formats.
-enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs, Optical };
-enum class ImageBackend { Unavailable, DwarFS, SquashFS, Erofs, Optical };
+enum class ImageFormat { Unknown, DwarFS, SquashFS, Erofs, Optical, CramFS };
+enum class ImageBackend { Unavailable, DwarFS, SquashFS, Erofs, Optical, CramFS };
 enum class IntegrityMode { None, Embedded, ReadThrough };
 enum class OpenBehavior { Browse, Mount };
 
@@ -44,6 +44,9 @@ inline const ImageCapabilities &imageCapabilities(const QString &path)
          QStringLiteral("application-vnd.squashfs"), OpenBehavior::Browse, IntegrityMode::ReadThrough,
          true, true, true, false, hashes},
         {ImageFormat::Optical, ImageBackend::Optical, {QStringLiteral(".iso"), QStringLiteral(".udf")},
+         QStringLiteral("drive-harddisk"), OpenBehavior::Browse, IntegrityMode::None,
+         false, false, true, false, {}},
+        {ImageFormat::CramFS, ImageBackend::CramFS, {QStringLiteral(".cramfs")},
          QStringLiteral("drive-harddisk"), OpenBehavior::Browse, IntegrityMode::None,
          false, false, true, false, {}},
         {ImageFormat::Erofs, ImageBackend::Erofs, {QStringLiteral(".erofs")},

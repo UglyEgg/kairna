@@ -65,7 +65,7 @@ QString handbook(bool standalone, QComboBox *topics)
         html += QStringLiteral("<h2><a name=\"%1\"></a>%2</h2><p>%3</p>").arg(id, title.toHtmlEscaped(), text.toHtmlEscaped());
     };
     topic(QStringLiteral("browse"), i18n("Find a file"),
-          i18n("Choose File → Open Image and select a DwarFS, SquashFS, self-contained EROFS, ISO 9660 or UDF image. Open Files to browse folders. Choose Image → Find in Image to search by name. Select a photo or text file and press Space to preview it."));
+          i18n("Choose File → Open Image and select a DwarFS, SquashFS, self-contained EROFS, CramFS, ISO 9660 or UDF image. Open Files to browse folders. Choose Image → Find in Image to search by name. Select a photo or text file and press Space to preview it."));
     topic(QStringLiteral("nested"), i18n("Browse an image inside a disc image"),
           i18n("Kairna reads zisofs compressed files automatically. In Files, double-click a DwarFS, SquashFS or EROFS image. Kairna copies just that image to temporary storage (up to 8 GiB). Close the window to remove the copy and return to the disc image."));
     topic(QStringLiteral("size"), i18n("Understand image sizes"),
@@ -77,7 +77,7 @@ QString handbook(bool standalone, QComboBox *topics)
               i18n("Use the file picker to grant access to images and folders. To mount images or add actions to Dolphin, install the native package for your distribution."));
     } else {
         topic(QStringLiteral("access"), i18n("Open in Dolphin"),
-              i18n("Choose Browse Image in Dolphin to look inside without mounting. Choose Mount to make a read-only folder available to other applications. This also works with ISO 9660 and UDF images. It appears in Dolphin’s Places. Close files using the image before choosing Unmount in Kairna."));
+              i18n("Choose Browse Image in Dolphin to look inside without mounting. Choose Mount to make a read-only folder available to other applications. This also works with CramFS, ISO 9660 and UDF images. It appears in Dolphin’s Places. Close files using the image before choosing Unmount in Kairna."));
     }
     topic(QStringLiteral("create"), i18n("Create an image"),
           i18n("Choose File → Create Image, select one source folder, then save the image outside that folder. To measure the size first, enable the measurement option under More Options and choose Preview. This builds a temporary image and can take as long as creation."));

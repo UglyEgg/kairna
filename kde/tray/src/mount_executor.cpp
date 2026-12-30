@@ -712,6 +712,8 @@ QByteArray MountExecutor::mount(const QString& imagePath) try
 
     const QStringList args = backend == ImageBackend::Optical
         ? QStringList{QStringLiteral("mount-optical"), ident.canonicalImage, ident.mountpoint}
+        : backend == ImageBackend::CramFS
+        ? QStringList{QStringLiteral("mount-cramfs"), ident.canonicalImage, ident.mountpoint}
         : backend == ImageBackend::Erofs
         ? QStringList{QStringLiteral("mount-erofs"), ident.canonicalImage, ident.mountpoint}
         : backend == ImageBackend::SquashFS

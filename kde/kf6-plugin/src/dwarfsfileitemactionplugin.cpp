@@ -553,6 +553,13 @@ QList<QAction *> DwarfsFileItemActionPlugin::actions(const KFileItemListProperti
                 QMessageBox::critical(parentWidget, i18n("Inspect Disc Image"), i18n("Could not start Kairna."));
         });
     }
+    if (imageCapabilities(imagePath).format == ImageFormat::CramFS) {
+        auto *inspect = menu->addAction(QIcon::fromTheme(QStringLiteral("document-open")), i18n("Inspect CramFS…"));
+        QObject::connect(inspect, &QAction::triggered, parentWidget, [parentWidget, imagePath] {
+            if (!QProcess::startDetached(QStringLiteral("kairna-manager"), {QStringLiteral("--"), imagePath}))
+                QMessageBox::critical(parentWidget, i18n("Inspect CramFS"), i18n("Could not start Kairna."));
+        });
+    }
 
     // Menu construction must stay instant. MountsCache is updated by the tray's
     // mount-change signal, so no blocking D-Bus call is needed while Dolphin is

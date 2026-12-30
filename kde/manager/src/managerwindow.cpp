@@ -186,7 +186,7 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     connect(m_compareAction, &QAction::triggered, this, [this] {
         const auto left = currentImage();
         const auto right = QFileDialog::getOpenFileName(this, i18n("Compare With"), QString(),
-                                                       i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.iso *.udf)"));
+                                                       i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.iso *.udf *.cramfs)"));
         if (!right.isEmpty() && currentImage() == left) compareImages(left, right);
     });
 
@@ -613,7 +613,7 @@ QString DwarfsManagerWindow::currentImage() const
 void DwarfsManagerWindow::chooseImages()
 {
     const QStringList paths = QFileDialog::getOpenFileNames(
-        this, i18n("Open Filesystem Images"), QString(), i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.iso *.udf)"));
+        this, i18n("Open Filesystem Images"), QString(), i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.iso *.udf *.cramfs)"));
     openImages(paths);
 }
 
@@ -848,7 +848,7 @@ void DwarfsManagerWindow::locateImage()
     if (!m_locateAction->isEnabled() || oldPath.isEmpty()) return;
     const auto oldIdentity = kairna_kde::fileIdentity(oldPath);
     const QString picked = QFileDialog::getOpenFileName(this, i18n("Locate %1", QFileInfo(oldPath).fileName()),
-        QFileInfo(oldPath).absolutePath(), i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.iso *.udf)"));
+        QFileInfo(oldPath).absolutePath(), i18n("Filesystem images (*.dwarfs *.squashfs *.sqfs *.sqsh *.sfs *.erofs *.iso *.udf *.cramfs)"));
     if (picked.isEmpty() || currentImage() != oldPath || m_operationBusy || m_currentStatus.mounted) return;
     if (kairna_kde::fileIdentity(oldPath) != oldIdentity
         || (QFileInfo(oldPath).isFile() && QFileInfo(oldPath).isReadable())) {

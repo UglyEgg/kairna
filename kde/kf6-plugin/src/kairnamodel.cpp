@@ -125,6 +125,8 @@ DecodeResult decodeStatus(const Envelope &env, StatusDetails *out)
         if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("ISO 9660"))
             out->format_version = metadata.value(QStringLiteral("zisofs_files")).toInteger() > 0
                 ? QStringLiteral("ISO 9660 · zisofs") : QStringLiteral("ISO 9660");
+        if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("CramFS"))
+            out->format_version = QStringLiteral("CramFS");
         if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("EROFS"))
             out->format_version = QStringLiteral("EROFS");
         const QJsonValue versionValue = metadata.value(QStringLiteral("version"));

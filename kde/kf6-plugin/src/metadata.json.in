@@ -1,7 +1,7 @@
 {
   "KPlugin": {
     "Name": "Kairna",
-    "Description": "Work with DwarFS, SquashFS, EROFS, ISO 9660 and UDF images in Dolphin.",
+    "Description": "Work with DwarFS, SquashFS, EROFS, CramFS, ISO 9660 and UDF images in Dolphin.",
     "Icon": "database",
     "Authors": [
       { "Name": "Richard Majewski" }
@@ -16,6 +16,7 @@
     "application/vnd.efi.iso",
     "application/x-cd-image",
     "application/x-iso9660-image",
+    "application/x-cramfs",
     "application/x-erofs",
     "all/allfiles",
       "inode/directory"

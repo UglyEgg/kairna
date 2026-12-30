@@ -270,9 +270,11 @@ J read_command(Input const &in, Config const &) {
                             {"compression_profiles", caps.compressionProfiles}, {"checksum_algorithms", algorithms}};
   };
   const bool iso = imageBackend(qs(image.string())) == ImageBackend::Optical;
+  const bool cram = imageBackend(qs(image.string())) == ImageBackend::CramFS;
   if ((in.command == "usage" || in.command == "peek") &&
-      (iso || imageCapabilities(qs(image.string())).format == ImageFormat::Erofs)) {
+      (iso || cram || imageCapabilities(qs(image.string())).format == ImageFormat::Erofs)) {
     auto result = engine(iso ? (in.command == "peek" ? "iso-peek" : "iso-usage") :
+                         cram ? (in.command == "peek" ? "cram-peek" : "cram-usage") :
                          (in.command == "peek" ? "erofs-peek" : "erofs-usage"), {image.string()});
     require_success(result);
     auto details = J::parse(result.out.toStdString());
@@ -281,7 +283,7 @@ J read_command(Input const &in, Config const &) {
   }
   const auto backend = imageBackend(qs(image.string()));
   if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
-  if (iso && in.command != "extract" && in.command != "cat" && in.command != "ls")
+  if ((cram || iso) && in.command != "extract" && in.command != "cat" && in.command != "ls")
     throw Error(2, "Unsupported disc image operation");
   if (backend == ImageBackend::Erofs && in.command != "extract" && in.command != "cat" &&
       in.command != "ls" && in.command != "fsck")
@@ -454,7 +456,7 @@ J read_command(Input const &in, Config const &) {
       throw Error(9, "invalid image search response");
     return matches;
   }
-  if (in.command == "ls" && (in.has("path") || iso || backend == ImageBackend::Erofs)) {
+  if (in.command == "ls" && (in.has("path") || cram || iso || backend == ImageBackend::Erofs)) {
     const auto mode = in.has("entry-only") ? "entry" : in.has("children-only") ? "children" : "subtree";
     auto result = engine("ls", {image.string(), in.get("path", "/"), mode});
     require_success(result);
@@ -515,6 +517,8 @@ J build_command(Input const &in, Config const &cfg) {
     throw Error(2, "output exists; pass --force or --overwrite-output");
   if (imageCapabilities(qs(dest.string())).format == ImageFormat::Optical)
     throw Error(2, "Disc image creation is not supported");
+  if (imageCapabilities(qs(dest.string())).format == ImageFormat::CramFS)
+    throw Error(2, "CramFS creation is not supported");
   const auto outputBackend = imageBackend(qs(dest.string()));
   if (outputBackend == ImageBackend::Unavailable) throw Error(2, "Unsupported output image format");
   const auto format = in.get("format", outputBackend == ImageBackend::Erofs ? "erofs" :

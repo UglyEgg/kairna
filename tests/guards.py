@@ -83,7 +83,7 @@ assert manager_desktop['Exec'] == 'kairna-manager %F'
 assert manager_desktop['Icon'] == 'kairna'
 assert 'MimeType' not in manager_desktop, 'use the common open handler for all formats'
 image_types = {'application/x-dwarfs', 'application/x-dwarfs-image', 'application/vnd.squashfs', 'application/x-erofs'}
-assert set(entry['Desktop Entry']['MimeType'].rstrip(';').split(';')) == image_types
+assert set(entry['Desktop Entry']['MimeType'].rstrip(';').split(';')) == image_types | {'application/x-cramfs'}
 assert entry['Desktop Entry']['Exec'] == 'kairna-open %f', 'manager replaced the default mount handler'
 for shared_source in ['builddialog.cpp', 'integritycheckdialog.cpp',
                       'checksumdialog.cpp', 'settingsdialog.cpp',
