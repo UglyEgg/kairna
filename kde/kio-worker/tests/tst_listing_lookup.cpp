@@ -169,6 +169,30 @@ private Q_SLOTS:
         clearListingCache();
     }
 
+    void alternatingDirectoriesShareABoundedCache()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto log = dir.filePath(QStringLiteral("calls.log"));
+        const BackendEnv env(writeFakeBackend(dir, log));
+        const auto image = dir.filePath(QStringLiteral("image.iso"));
+        QFile file(image);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.close();
+        for (const auto &folder : {"/a", "/b", "/a", "/b", "/a"})
+            QVERIFY(listDirectory(image, QString::fromLatin1(folder)).ok);
+        QCOMPARE(callCount(log), 2);
+        QVERIFY(listDirectory(image, QStringLiteral("/c")).ok);
+        QVERIFY(listDirectory(image, QStringLiteral("/b")).ok);
+        QCOMPARE(callCount(log), 4);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write("replaced"), 8);
+        file.close();
+        QVERIFY(listDirectory(image, QStringLiteral("/c")).ok);
+        QVERIFY(listDirectory(image, QStringLiteral("/b")).ok);
+        QCOMPARE(callCount(log), 6);
+    }
+
     /// The browse pattern: one listing, then a stat per entry -- one call total.
     void aBrowseCostsOneBackendCallNotOnePerEntry()
     {

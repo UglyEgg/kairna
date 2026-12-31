@@ -381,7 +381,8 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
         if (index.data(TypeRole).toUInt() != S_IFREG) return;
         const auto path = index.data(PathRole).toString();
         const bool preview = isPreviewPhoto(path) || isPreviewText(path);
-        if (!preview && !m_defaultOpenAvailable) return;
+        const bool nested = canBrowseNested(m_image, path);
+        if (!preview && !nested && !m_defaultOpenAvailable) return;
         auto *menu = new QMenu(this);
         connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
         const QPersistentModelIndex entry(index);
@@ -391,6 +392,8 @@ ImageBrowserWidget::ImageBrowserWidget(QWidget *parent) : QWidget(parent)
             if (defaultOpen) Q_EMIT defaultOpenRequested(path);
             else Q_EMIT fileActivated(path);
         };
+        if (nested)
+            menu->addAction(i18n("Browse Image…"), this, [activateEntry] { activateEntry(false); });
         if (preview)
             menu->addAction(i18n("Preview"), this, [activateEntry] { activateEntry(false); });
         if (m_defaultOpenAvailable)
@@ -470,8 +473,8 @@ void ImageBrowserWidget::setImage(const QString &path)
     cancel();
     m_ready = false;
     m_reader.close();
-    m_extract->setVisible(imageCapabilities(path).canExtract());
-    m_direct = imageCapabilities(path).requiresReaderSession || ReaderSession::enabled();
+    m_extract->setVisible(m_extract->defaultAction() && imageCapabilities(path).canExtract());
+    m_direct = imageCapabilities(path).requiresReaderSession() || ReaderSession::enabled();
     m_image = path;
     m_identity = identity();
     m_findError->hide();
@@ -590,7 +593,7 @@ void ImageBrowserWidget::request()
         if (generation != m_generation) return;
         if (!ok) { m_job = nullptr; fail(error); return; }
         const bool searching = !m_query.isEmpty();
-        if (imageCapabilities(m_image).requiresReaderSession && !m_identity) { m_job = nullptr; fail(i18n("The image is unavailable.")); return; }
+        if (imageCapabilities(m_image).requiresReaderSession() && !m_identity) { m_job = nullptr; fail(i18n("The image is unavailable.")); return; }
         if (m_direct && m_identity) {
             m_job = nullptr;
             const QJsonArray fields = searching
@@ -606,7 +609,7 @@ void ImageBrowserWidget::request()
                     return;
                 }
                 if (status != ReaderSession::Status::Ready) {
-                    if (imageCapabilities(m_image).requiresReaderSession) {
+                    if (imageCapabilities(m_image).requiresReaderSession()) {
                         fail(i18n("Could not read this image. Check the image and its compression format."));
                         return;
                     }

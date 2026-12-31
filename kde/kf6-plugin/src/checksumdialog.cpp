@@ -251,7 +251,7 @@ void ChecksumDialog::startJob(const QStringList &args, const QString &running, c
                 m_lastEnv.error.message = message;
                 m_lastEnv.has_error = true;
             }
-            m_status->fail(failure);
+            m_status->fail(m_lastEnv.error.kind == QLatin1String("outcome_unknown") ? message : failure);
         } else {
             m_status->succeed(success);
         }

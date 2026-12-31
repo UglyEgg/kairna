@@ -17,7 +17,7 @@ int main(int argc, char **argv) {
     auto in = parse(raw);
     if (in.meta == MetaCommand::Version) {
       std::cout << "kairna " CTL_VERSION
-                   "\nIndependent KDE Plasma integration for DwarFS, SquashFS and EROFS.\nNot "
+                   "\nIndependent filesystem image manager for KDE Plasma.\nNot "
                    "affiliated with or endorsed by KDE or the upstream filesystem projects.\n";
       return 0;
     }

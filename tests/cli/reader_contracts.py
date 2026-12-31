@@ -79,6 +79,9 @@ with tempfile.TemporaryDirectory(prefix="kairna-reader-") as temporary:
         "checksum_algorithms": ["sha256", "sha512", "sha512-256"],
     }
     assert peek["format"] == reference
+    extensionless = root / "extensionless"
+    shutil.copyfile(image, extensionless)
+    assert run("peek", extensionless)["details"]["format"]["capabilities"] == reference["capabilities"]
     for name, data in content.items():
         dest = root / "read" / name
         run("cat", image, "/" + name, dest)

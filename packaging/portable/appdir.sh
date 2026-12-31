@@ -23,6 +23,7 @@ install -Dm644 "$portable/$id.desktop" "$appdir/usr/share/applications/$id.deskt
 install -Dm644 "$portable/$id.metainfo.xml" "$appdir/usr/share/metainfo/$id.metainfo.xml"
 install -Dm644 "$repo/kde/tray/resources/kairna-app.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/$id.svg"
 install -Dm644 "$repo/kde/mime/packages/application-x-dwarfs.xml" "$appdir/usr/share/mime/packages/$id.xml"
+install -Dm644 "$repo/kde/mime/packages/application-x-cramfs.xml" "$appdir/usr/share/mime/packages/$id.cramfs.xml"
 install -Dm644 "$repo/kde/mime/packages/application-x-erofs.xml" "$appdir/usr/share/mime/packages/$id.erofs.xml"
 install -Dm644 "$repo/kde/mime/packages/kairna-squashfs.xml" "$appdir/usr/share/mime/packages/$id.squashfs.xml"
 bash "$repo/packaging/document-icons.sh" "$appdir/usr/share/icons/hicolor"

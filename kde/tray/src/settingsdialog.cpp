@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "settingsdialog.h"
+#include "fileassociations.h"
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
 #include "../../../cpp/reader/imageformat.h"
 #include <QLineEdit>
 #include <QMessageBox>
@@ -29,6 +32,7 @@
 #include <QLabel>
 #include <QAction>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -73,6 +77,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     setFaceType(KPageDialog::List);
     setStandardButtons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     setMinimumSize(660, 480);
+    resize(740, 620);
 
     auto* settingsHeader = new QWidget(this);
     auto* settingsHeaderLayout = new QVBoxLayout(settingsHeader);
@@ -105,15 +110,9 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 
     QFormLayout* generalForm = nullptr;
     auto* general = pageWithForm(
-        i18n("Choose how images open and which folders and images to remember."),
+        i18n("Choose which folders and images to remember."),
         &generalForm,
         this);
-    m_imageOpen = new QComboBox(general);
-    m_imageOpen->setObjectName(QStringLiteral("imageOpen"));
-    m_imageOpen->addItem(i18n("By format (mount DwarFS, browse SquashFS and EROFS)"), QStringLiteral("default"));
-    m_imageOpen->addItem(i18n("Browse in Kairna"), QStringLiteral("utility"));
-    m_imageOpen->addItem(i18n("Mount and open in Dolphin"), QStringLiteral("mount"));
-    generalForm->addRow(i18n("When opening an image:"), m_imageOpen);
     m_openAfterMount = new QCheckBox(i18n("Open the volume in Dolphin after mounting"), general);
     generalForm->addRow(QString(), m_openAfterMount);
     m_rememberDestination = new QCheckBox(i18n("Remember the last extraction folder"), general);
@@ -128,6 +127,30 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     generalForm->addRow(i18n("Recent images:"), m_recentLimit);
     auto* generalItem = addPage(general, i18n("General"));
     generalItem->setIcon(QIcon::fromTheme(QStringLiteral("preferences-system")));
+
+    QFormLayout *assocForm = nullptr;
+    auto *associations = pageWithForm(
+        i18n("Choose which application opens each file type in KDE. Kairna inspects AppImage and Snap packages without running them."),
+        &assocForm, this);
+    m_associations = new FileAssociations(associations);
+    assocForm->addRow(m_associations);
+    m_imageOpen = new QComboBox(associations);
+    m_imageOpen->setObjectName(QStringLiteral("imageOpen"));
+    m_imageOpen->addItem(i18n("By format (mount DwarFS, browse other images)"), QStringLiteral("default"));
+    m_imageOpen->addItem(i18n("Browse in Kairna"), QStringLiteral("utility"));
+    m_imageOpen->addItem(i18n("Mount supported images in Dolphin"), QStringLiteral("mount"));
+    m_imageOpen->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    assocForm->addRow(i18n("When opening an image:"), m_imageOpen);
+    // Handler discovery completes after the dialog has been laid out.
+    // Preserve native row heights even when the available page is short.
+    auto *scroll = new QScrollArea(this);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setWidget(associations);
+    associations->setAutoFillBackground(false);
+    scroll->viewport()->setAutoFillBackground(false);
+    auto *assocItem = addPage(scroll, i18n("File Associations"));
+    assocItem->setIcon(QIcon::fromTheme(QStringLiteral("preferences-desktop-filetype-association")));
 
     QFormLayout* creationForm = nullptr;
     auto* creation = pageWithForm(
@@ -217,7 +240,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     auto* diagnosticsItem = addPage(diagnostics, i18n("Diagnostics"));
     diagnosticsItem->setIcon(QIcon::fromTheme(QStringLiteral("preferences-other")));
 
-    m_backendPages = {general, creation, diagnostics};
+    m_backendPages = {general, associations, creation, diagnostics};
     m_openAfterMount->setObjectName(QStringLiteral("openAfterMount"));
     m_recentLimit->setObjectName(QStringLiteral("recentImageLimit"));
     m_defaultProfile->setObjectName(QStringLiteral("defaultCreationProfile"));
@@ -589,7 +612,24 @@ void SettingsDialog::saveSettings()
             showError(i18n("Other settings were saved, but the extraction folder preference could not be saved."));
             return;
         }
-        KPageDialog::accept();
+        const auto edits = m_associations->changes();
+        if (edits.isEmpty()) {
+            KPageDialog::accept();
+            return;
+        }
+        setBusy(true, i18n("Saving file associations…"));
+        auto *watch = new QFutureWatcher<bool>(this);
+        connect(watch, &QFutureWatcherBase::finished, this, [this, watch] {
+            watch->deleteLater();
+            setBusy(false);
+            if (watch->result()) {
+                KPageDialog::accept();
+                return;
+            }
+            m_associations->reload();
+            showError(i18n("Other settings were saved. KDE file associations changed or could not be saved. Review the reloaded choices."));
+        });
+        watch->setFuture(QtConcurrent::run([edits] { return FileAssociations::save(edits); }));
     });
 }
 

@@ -576,6 +576,45 @@ time.sleep(30)
         QTest::qWait(100);
         QCOMPARE(result.count(), 1);
     }
+    void interruptedAfterPublication_data()
+    {
+        QTest::addColumn<QString>("command");
+        for (const char *command : {"build", "extract", "cat"})
+            QTest::newRow(command) << QString::fromLatin1(command);
+    }
+    void interruptedAfterPublication()
+    {
+        QFETCH(QString, command);
+        QTemporaryDir directory;
+        const auto destination = directory.filePath(QStringLiteral("published"));
+        QFile script(directory.filePath(QStringLiteral("backend")));
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write(R"PY(#!/usr/bin/python3
+import os, signal, sys
+target = sys.argv[2]
+with open(target + '.tmp', 'wb') as f:
+    f.write(b'complete')
+os.replace(target + '.tmp', target)
+signal.pause()
+)PY");
+        script.close();
+        QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        const auto original = qgetenv("KAIRNA_BIN");
+        qputenv("KAIRNA_BIN", script.fileName().toUtf8());
+        const auto restore = qScopeGuard([original] { if (original.isNull()) qunsetenv("KAIRNA_BIN"); else qputenv("KAIRNA_BIN", original); });
+        KairnaJob job({QString(), {command, destination}, 0, false});
+        job.setAutoDelete(false);
+        QSignalSpy result(&job, &KJob::result);
+        job.start();
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(destination), 3000);
+        QVERIFY(!job.kill(KJob::EmitResult));
+        QTRY_COMPARE_WITH_TIMEOUT(result.count(), 1, 5000);
+        QCOMPARE(job.error(), int(KJob::UserDefinedError));
+        QCOMPARE(job.envelope().error.kind, QStringLiteral("outcome_unknown"));
+        QFile output(destination);
+        QVERIFY(output.open(QIODevice::ReadOnly));
+        QCOMPARE(output.readAll(), QByteArray("complete"));
+    }
     void bufferedCompletionWinsLateCancellation()
     {
         QTemporaryDir directory;

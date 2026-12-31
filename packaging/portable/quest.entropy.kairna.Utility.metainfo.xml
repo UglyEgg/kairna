@@ -14,11 +14,17 @@
        Preview photos and text without mounting, or build new images from folders.</p>
     <p>The standalone edition operates on images directly. The native Kairna
        package provides mounting, Dolphin plugins and Plasma tray controls.</p>
+    <p>Browse ISO 9660, UDF and CramFS images. Inspect Type 2 AppImages and Snap packages without launching or installing them.</p>
   </description>
   <launchable type="desktop-id">quest.entropy.kairna.Utility.desktop</launchable>
   <url type="homepage">https://kairna.entropy.quest/</url>
   <url type="bugtracker">https://github.com/UglyEgg/kairna/issues</url>
   <releases>
+    <release version="2.1.0" type="stable" date="2026-12-31">
+      <description>
+        <p>Browse and extract ISO 9660, UDF and CramFS v2 images. Inspect Type 2 AppImages and Snap packages without running them.</p>
+      </description>
+    </release>
     <release version="2.0.0" type="stable" date="2026-12-28">
       <description>
         <p>Kairna succeeds DwarFSctl. Open existing DwarFS images without conversion, compare images across formats and extract selected files.</p>

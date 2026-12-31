@@ -12,7 +12,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../common)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets DBus Svg)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets DBus Svg Concurrent)
 
 # Arch (and many distros) do not ship a top-level KF6Config.cmake.
 # Prefer the per-framework package configs.
@@ -21,6 +21,8 @@ find_package(KF6CoreAddons REQUIRED)
 find_package(KF6XmlGui REQUIRED)
 find_package(KF6GuiAddons REQUIRED)
 find_package(KF6I18n REQUIRED)
+find_package(KF6Service REQUIRED)
+find_package(KF6Config REQUIRED)
 find_package(KF6KIO REQUIRED)
 find_package(KF6Bookmarks REQUIRED)
 find_package(KF6JobWidgets REQUIRED)
@@ -271,6 +273,13 @@ if(BUILD_TESTING)
     add_test(NAME tst_mount_executor COMMAND tst_mount_executor)
     set_tests_properties(tst_mount_executor PROPERTIES TIMEOUT 30)
 endif()
+
+foreach(settings_target kairna-tray tst_settings_dialog)
+    if(TARGET ${settings_target})
+        target_sources(${settings_target} PRIVATE src/fileassociations.cpp)
+        target_link_libraries(${settings_target} PRIVATE Qt6::Concurrent KF6::Service KF6::ConfigCore)
+    endif()
+endforeach()
 
 # GUI queries share the same bounded process ownership as image operations.
 foreach(gui_target kairna-tray tst_about_dialog tst_profile_editor tst_settings_dialog)

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest> -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-udf">
+    <comment>UDF disc image</comment>
+    <generic-icon name="media-optical"/>
+    <glob pattern="*.udf" weight="50"/>
+  </mime-type>
+</mime-info>

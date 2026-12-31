@@ -262,25 +262,29 @@ J read_command(Input const &in, Config const &) {
   if (!fs::is_regular_file(image, source_status))
     throw Error(4, "image is not an accessible regular file: " + image.string(),
                 {{"reason", "image_unavailable"}});
+  const auto caps = cliImageCapabilities(qs(image.string()));
   const auto addCapabilities = [&](J &tree) {
-    const auto caps = imageCapabilities(qs(image.string()));
     J algorithms = J::array();
     for (auto const &name : caps.checksumAlgorithms) algorithms.push_back(str(name));
-    tree["capabilities"] = {{"integrity_check", caps.integrityCheck()}, {"comparison", caps.comparison},
-                            {"compression_profiles", caps.compressionProfiles}, {"checksum_algorithms", algorithms}};
+    tree["capabilities"] = {{"integrity_check", caps.integrityCheck()}, {"comparison", caps.canCompare()},
+                            {"compression_profiles", caps.canCreate()}, {"checksum_algorithms", algorithms}};
   };
-  if ((in.command == "usage" || in.command == "peek") &&
-      imageCapabilities(qs(image.string())).format == ImageFormat::Erofs) {
-    auto result = engine(in.command == "peek" ? "erofs-peek" : "erofs-usage", {image.string()});
+  const auto backend = caps.backend;
+  const bool indexed = backend == ImageBackend::Optical || backend == ImageBackend::CramFS;
+  if ((in.command == "usage" || in.command == "peek") && (indexed || backend == ImageBackend::Erofs)) {
+    const std::string prefix = backend == ImageBackend::Optical ? "iso-" :
+                               backend == ImageBackend::CramFS ? "cram-" : "erofs-";
+    auto result = engine(prefix + in.command, {image.string()});
     require_success(result);
     auto details = J::parse(result.out.toStdString());
     if (in.command == "peek") addCapabilities(details["format"]);
     return details;
   }
-  const auto backend = imageBackend(qs(image.string()));
   if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
+  if (!caps.integrityCheck() && in.command == "fsck")
+    throw Error(2, "Unsupported inspection operation");
   if (backend == ImageBackend::Erofs && in.command != "extract" && in.command != "cat" &&
-      in.command != "ls" && in.command != "fsck")
+      in.command != "ls" && in.command != "find" && in.command != "fsck")
     throw Error(2, "Unsupported EROFS operation");
   if (in.command == "cat") {
     auto inner = in.positions[1];
@@ -450,7 +454,7 @@ J read_command(Input const &in, Config const &) {
       throw Error(9, "invalid image search response");
     return matches;
   }
-  if (in.command == "ls" && (in.has("path") || backend == ImageBackend::Erofs)) {
+  if (in.command == "ls" && (in.has("path") || indexed || backend == ImageBackend::Erofs)) {
     const auto mode = in.has("entry-only") ? "entry" : in.has("children-only") ? "children" : "subtree";
     auto result = engine("ls", {image.string(), in.get("path", "/"), mode});
     require_success(result);
@@ -509,6 +513,8 @@ J build_command(Input const &in, Config const &cfg) {
       in.has("force") || in.has("overwrite-output") || in.has("yes");
   if (!preview && path_exists(dest) && !overwrite)
     throw Error(2, "output exists; pass --force or --overwrite-output");
+  if (isNonCreatableImage(qs(dest.string())))
+    throw Error(2, "Cannot create this image format");
   const auto outputBackend = imageBackend(qs(dest.string()));
   if (outputBackend == ImageBackend::Unavailable) throw Error(2, "Unsupported output image format");
   const auto format = in.get("format", outputBackend == ImageBackend::Erofs ? "erofs" :
@@ -799,10 +805,12 @@ J checksum_command(Input const &in, Config const &) {
       tmp.emplace(dest.parent_path());
       output = tmp->path;
     }
-    const auto backend = imageBackend(qs(image));
-    if (backend == ImageBackend::Unavailable) throw Error(2, "Unsupported image format");
-    if (backend != ImageBackend::DwarFS && !imageCapabilities(qs(image)).checksumAlgorithms.contains(qs(algo)))
-      throw Error(2, "This format supports sha256, sha512 and sha512-256 checksum export");
+    const auto caps = cliImageCapabilities(qs(image));
+    const auto backend = caps.backend;
+    if (caps.checksumAlgorithms.isEmpty())
+      throw Error(2, "Checksum export is unavailable for this format");
+    if (backend != ImageBackend::DwarFS && !caps.checksumAlgorithms.contains(qs(algo)))
+      throw Error(2, "Supported checksum algorithms: " + str(caps.checksumAlgorithms.join(QStringLiteral(", "))));
     auto r = backend == ImageBackend::DwarFS
         ? engine("dwarfsck", args, output)
         : engine(backend == ImageBackend::Erofs ? "erofs-checksums" : "squash-checksums", {image, algo}, output);

@@ -8,6 +8,8 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QHash>
+#include <QList>
+#include <utility>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -26,16 +28,10 @@ struct CacheKey {
     std::optional<kairna_kde::FileIdentity> identity;
     bool operator==(const CacheKey &) const = default;
 };
-size_t qHash(const CacheKey &key, size_t seed = 0)
-{
-    if (!key.identity) return qHashMulti(seed, key.path, -1);
-    const auto &id = *key.identity;
-    return qHashMulti(seed, key.path, id.device, id.inode, id.size,
-        id.mtimeSeconds, id.mtimeNanoseconds, id.ctimeSeconds, id.ctimeNanoseconds);
-}
-
 /// One cached listing, with the entry paths indexed for lookup.
 struct CachedListing {
+    CacheKey key;
+    qsizetype bytes = 0;
     QString directory; // Empty only for a complete image listing.
     QVector<ListedEntry> entries;
     /// path -> index into `entries`. Built once when the listing is cached, so a
@@ -43,9 +39,9 @@ struct CachedListing {
     QHash<QString, int> byPath;
 };
 
-QHash<CacheKey, CachedListing> &listingCache()
+QList<CachedListing> &listingCache()
 {
-    static QHash<CacheKey, CachedListing> cache;
+    static QList<CachedListing> cache;
     return cache;
 }
 
@@ -56,17 +52,18 @@ CacheKey keyFor(const QString &imagePath)
     return {imagePath, kairna_kde::fileIdentity(imagePath)};
 }
 
-CachedListing *cachedListingFor(const QString &imagePath)
+const CachedListing *cachedListingFor(const QString &imagePath, const QString &directory = {})
 {
-    const CacheKey key = keyFor(imagePath);
-    if (!key.identity) {
-        return nullptr;
+    const auto key = keyFor(imagePath);
+    if (!key.identity) return nullptr;
+    auto &cache = listingCache();
+    for (qsizetype i = 0; i < cache.size(); ++i) {
+        if (cache.at(i).key == key && cache.at(i).directory == directory) {
+            if (i) cache.move(i, 0);
+            return &cache.first();
+        }
     }
-    auto it = listingCache().find(key);
-    if (it == listingCache().end()) {
-        return nullptr;
-    }
-    return &it.value();
+    return nullptr;
 }
 
 void remember(const CacheKey &key, const QVector<ListedEntry> &entries, const QString &directory = {})
@@ -75,23 +72,31 @@ void remember(const CacheKey &key, const QVector<ListedEntry> &entries, const QS
         return; // unreadable: do not cache a listing we could not attribute
     }
     auto &cache = listingCache();
-    cache.clear();
     // One active image, with an estimated retained entry/index budget. Larger
     // listings still succeed; exact entry queries remain available uncached.
     constexpr qsizetype maximumBytes = 32 * 1024 * 1024;
-    qsizetype bytes = 0;
+    qsizetype bytes = sizeof(CachedListing) + 2 * (directory.size() + key.path.size());
     for (const auto &entry : entries) {
         bytes += sizeof(ListedEntry) + 64 + 2 * (entry.name.size() + 2 * entry.path.size());
         if (bytes > maximumBytes) return;
     }
+    // Keep the two most recently visited directories within one shared budget.
+    // A full listing supersedes both and is never mixed with partial listings.
+    if (bytes > maximumBytes) return;
+    if (directory.isEmpty() || (!cache.isEmpty() && (cache.first().key != key || cache.first().directory.isEmpty())))
+        cache.clear();
+    while (!cache.isEmpty() && (cache.size() >= 2 || cache.first().bytes > maximumBytes - bytes))
+        cache.removeLast();
     CachedListing cached;
+    cached.key = key;
+    cached.bytes = bytes;
     cached.directory = directory;
     cached.entries = entries;
     cached.byPath.reserve(entries.size());
     for (int i = 0; i < entries.size(); ++i) {
         cached.byPath.insert(entries.at(i).path, i);
     }
-    cache.insert(key, cached);
+    cache.prepend(std::move(cached));
 }
 
 /// Parse the `entries` array of a successful envelope into `out`.
@@ -270,7 +275,7 @@ ListResult listImage(const QString &imagePath, int timeoutMs)
 {
     // A cached listing for an unchanged image is served outright: this is what
     // makes a directory browse one call instead of one call plus one per entry.
-    if (const CachedListing *cached = cachedListingFor(imagePath); cached && cached->directory.isEmpty()) {
+    if (const CachedListing *cached = cachedListingFor(imagePath)) {
         ListResult out;
         out.ok = true;
         out.entries = cached->entries;
@@ -293,8 +298,7 @@ ListResult listImage(const QString &imagePath, int timeoutMs)
 ListResult listDirectory(const QString &imagePath, const QString &innerPath, int timeoutMs)
 {
     const QString directory = innerPath.isEmpty() ? QStringLiteral("/") : innerPath;
-    if (const CachedListing *cached = cachedListingFor(imagePath);
-        cached && cached->directory == directory) {
+    if (const CachedListing *cached = cachedListingFor(imagePath, directory)) {
         ListResult result;
         result.ok = true;
         result.entries = cached->entries;
@@ -319,7 +323,10 @@ ListResult lookupEntry(const QString &imagePath, const QString &innerPath, int t
 
     // A directory-scoped cache can confirm a hit, but a miss may refer to
     // an entry outside that directory and needs an exact lookup.
-    if (const CachedListing *cached = cachedListingFor(imagePath)) {
+    const auto key = keyFor(imagePath);
+    for (const auto &listing : std::as_const(listingCache())) {
+        if (listing.key != key) continue;
+        const auto *cached = &listing;
         const int index = cached->byPath.value(want, -1);
         if (index >= 0 || cached->directory.isEmpty()) {
             ListResult out;

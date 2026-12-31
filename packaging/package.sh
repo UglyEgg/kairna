@@ -41,7 +41,9 @@ chown -R root:root %{buildroot}
 %config(noreplace) /etc/kairna/config.toml
 /etc/xdg/autostart/kairna-tray.desktop
 %changelog
-* Sat Dec 26 2026 Richard Majewski <uglyegg@entropy.quest> - $version-1
+* Wed Dec 30 2026 Richard Majewski <uglyegg@entropy.quest> - 2.1.0-1
+- Browse ISO 9660, UDF and CramFS images and inspect AppImage and Snap packages.
+* Sat Dec 26 2026 Richard Majewski <uglyegg@entropy.quest> - 2.0.0-1
 - Introduce Kairna with DwarFS, SquashFS and EROFS support.
 * Sat Nov 14 2026 UglyEgg <uglyegg@users.noreply.github.com> - 0.13.0-1
 - First public DwarFSctl release.

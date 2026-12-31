@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Open with Kairna
-Comment=Browse or mount a DwarFS, SquashFS or EROFS image
+Comment=Browse filesystem images, inspect packages or mount supported images
 Exec=kairna-open %f
 Icon=kairna
 Terminal=false

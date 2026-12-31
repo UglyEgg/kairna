@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
+#include "memberoutput.h"
 #include <dwarfs/block_compressor.h>
 #include <dwarfs/glob_matcher.h>
 #include <dwarfs/logger.h>
@@ -25,6 +26,8 @@
 #include <cctype>
 #include "imageformat.h"
 #include "erofsreader.h"
+#include "isoreader.h"
+#include "cramreader.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -330,9 +333,19 @@ int main(int argc, char **argv) {
     if (argc == 5 && std::string_view(argv[1]) == "build-erofs")
       return buildErofs(argv[2], argv[3], argv[4]);
     const std::string_view operation = argc > 1 ? argv[1] : "";
+    if (argc >= 4 && (operation == "compare" || operation == "compare-session-v1")) {
+      for (int i : {2, 3}) {
+        const auto &caps = imageCapabilities(QString::fromLocal8Bit(argv[i]));
+        if (caps.available() && !caps.canCompare())
+          throw std::invalid_argument("Comparison is unavailable for this format");
+      }
+    }
     if (argc == 4 && (operation == "erofs-check" || operation == "erofs-checksums" ||
                       operation == "squash-check" || operation == "squash-checksums")) {
       const auto original = image::identity(argv[2]);
+      const auto &caps = imageCapabilities(QString::fromLocal8Bit(argv[2]));
+      if (caps.available() && !caps.integrityCheck())
+        throw std::invalid_argument("Verification is unavailable for this format");
       const auto reader = operation.starts_with("erofs-") ? image::openErofs(argv[2]) : image::openSquash(argv[2]);
       image::verifyContents(*reader, operation.ends_with("-checksums"), argv[3]);
       if (!std::cout.flush() || original != image::identity(argv[2]))
@@ -363,6 +376,10 @@ int main(int argc, char **argv) {
       std::cout << squashBuildSummary(argv[2]).dump() << std::endl;
       return 0;
     }
+    if (argc >= 3 && readerBackend(argv[2]) == ImageBackend::Optical)
+      return image::isoCommand(argv, argc);
+    if (argc >= 3 && readerBackend(argv[2]) == ImageBackend::CramFS)
+      return image::cramCommand(argv, argc);
     if (argc == 3 && (std::string_view(argv[1]) == "erofs-status" ||
                       std::string_view(argv[1]) == "erofs-header" ||
                       std::string_view(argv[1]) == "erofs-peek" ||
@@ -535,6 +552,7 @@ int main(int argc, char **argv) {
           throw std::runtime_error("could not write file data");
         offset += static_cast<dwarfs::file_off_t>(n);
       }
+      image::finishMemberOutput(static_cast<uint64_t>(size));
     } else {
       // Single writer keeps libarchive's secure-symlink checks enabled. The
       // extractor changes cwd, isolated inside this short-lived helper process.

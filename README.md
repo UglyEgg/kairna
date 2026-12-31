@@ -14,18 +14,18 @@
   <a href="https://www.opendesktop.org/p/2385774/"><img src="https://img.shields.io/badge/OpenDesktop-Kairna-1d99f3" alt="Get Kairna on OpenDesktop"></a>
 </p>
 
-Kairna lets you work with **DwarFS, SquashFS and self-contained EROFS** images.
-Open an image to find a file, preview a photo or extract one folder without
-mounting it. Mount it read-only in Dolphin when other applications need access.
+Open a filesystem image in Kairna to find a file, preview a photo or extract one
+folder. With the native package you can also mount supported images as read-only
+volumes in Dolphin.
 
-**Kairna 2.0.0 succeeds DwarFSctl.** Check the [releases page](https://github.com/UglyEgg/kairna/releases)
+**Kairna 2.1.0** adds disc images, CramFS and package inspection. Check the [releases page](https://github.com/UglyEgg/kairna/releases)
 for signed packages and verification instructions.
 GitHub Actions packages are development builds. See the [changelog](CHANGELOG.md)
 for what’s changing and the [migration notes](#moving-from-dwarfsctl) before upgrading.
 
 ![Kairna Size Map showing how much space each folder occupies before compression](docs/screenshots/utility-contents.png)
 
-[Overview](docs/screenshots/utility-overview.png) · [File browser](docs/screenshots/utility-files.png)
+[Overview](docs/screenshots/utility-overview.png) · [File browser](docs/screenshots/utility-files.png) · [Browsing an ISO](docs/screenshots/disc.png) · [About Kairna](docs/screenshots/about.png)
 
 ## Try Kairna
 
@@ -49,9 +49,39 @@ is a preview pending desktop verification.
   choose **Build image**. Save outside the source folder. **Preview** builds
   a temporary image to measure its size and can take as long as creation.
 
-When Kairna handles a file in Dolphin, it mounts DwarFS images by default
-and opens SquashFS and EROFS images in the manager. Change this in **Settings → General**.
+The native package registers Kairna for DwarFS, SquashFS and EROFS.
+In **Settings → File Associations**, choose the default application for each
+file type in KDE. Only choices you change are saved. **Restore Defaults**
+removes Kairna’s KDE overrides and leaves other preferences in place.
+Dolphin’s inspection actions work even when another application opens the file.
+
+When Kairna handles a file, it mounts DwarFS images by default and browses
+other formats. Change this under **When opening an image** on the same page.
+AppImage and Snap packages always open for inspection when you choose Kairna.
 The offline handbook (**F1** by default) covers the workflows in detail.
+
+## Supported formats
+
+Mounting requires a native installation. Choose **Settings → File Associations**
+to change which images open in Kairna on KDE Plasma.
+
+| Format | Browse and extract | Mount read-only | Create |
+| --- | :---: | :---: | :---: |
+| DwarFS, SquashFS, self-contained EROFS | Yes | Yes | Yes |
+| ISO 9660, UDF, CramFS v2 | Yes | Yes | — |
+| Type 2 AppImage, Snap | Yes | — | — |
+
+- **Disc images.** Open `.iso` or `.udf` files in Kairna or choose **Kairna → Inspect Disc Image…**
+  in Dolphin. Kairna reads Rock Ridge and Joliet names, decompresses zisofs files
+  automatically and uses the UDF tree on hybrid discs. Double-click a DwarFS,
+  SquashFS or EROFS image inside a disc to browse a temporary copy (up to 8 GiB).
+  Closing the nested window removes the copy.
+- **CramFS.** Standard v2 images with 4 KiB pages support either byte order,
+  sparse files and 512-byte boot padding. Extended block pointers are unsupported.
+- **Application packages.** Use **Inspect AppImage…** or **Inspect Snap…** in
+  Dolphin to examine files without running or installing the application.
+  Snap interfaces and confinement are declarations from the package. Inspection
+  does not establish actual permissions, safety or publisher identity.
 
 <details>
 <summary>What an image preserves</summary>

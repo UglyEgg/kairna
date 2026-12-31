@@ -1,7 +1,7 @@
 {
   "KPlugin": {
     "Name": "Kairna",
-    "Description": "Manage DwarFS, SquashFS and EROFS images in Dolphin.",
+    "Description": "Work with filesystem images and inspect AppImage and Snap packages in Dolphin.",
     "Icon": "database",
     "Authors": [
       { "Name": "Richard Majewski" }
@@ -13,6 +13,13 @@
     "MimeTypes": [
     "application/x-dwarfs",
     "application/vnd.squashfs",
+    "application/vnd.efi.iso",
+    "application/x-cd-image",
+    "application/x-udf",
+    "application/x-iso9660-image",
+    "application/vnd.appimage",
+    "application/vnd.snap",
+    "application/x-cramfs",
     "application/x-erofs",
     "all/allfiles",
       "inode/directory"

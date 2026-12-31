@@ -1,6 +1,6 @@
-.TH KAIRNA 1 "2026-12-26" "kairna 2.0.0" "User Commands"
+.TH KAIRNA 1 "2026-12-29" "kairna 2.1.0" "User Commands"
 .SH NAME
-kairna \- JSON backend and KDE integration for DwarFS, SquashFS and EROFS images
+kairna \- JSON backend and KDE integration for filesystem images
 .SH SYNOPSIS
 .B kairna
 .RI [ --config " FILE"]
@@ -9,6 +9,11 @@ kairna \- JSON backend and KDE integration for DwarFS, SquashFS and EROFS images
 .RI [ ARGUMENTS ]
 .SH DESCRIPTION
 Inspect, browse, mount and extract DwarFS, SquashFS and self-contained EROFS images.
+Browse and extract ISO 9660, UDF and standard CramFS v2 images.
+The native tray can mount these images read-only. CramFS requires 4 KiB
+pages without extended block pointers. Hybrid discs use the UDF directory tree.
+Type 2 AppImages and Snap packages support inspection and extraction only.
+Snap declarations do not establish effective permissions or publisher identity.
 EROFS creation uses 4 KiB blocks and omits extended attributes.
 Commands emit one JSON envelope on standard output. Help and version output
 are plain text. Diagnostics and build progress go to standard error.
@@ -231,8 +236,10 @@ Show resolved configuration, or one section. Unknown sections are usage errors.
 .PP
 Atomically update supported user preferences. Values are validated before the
 user configuration is replaced.
-Set ui.image_open to utility to browse all three formats, mount to open all three
-as mounted volumes, or default to mount DwarFS and browse SquashFS and EROFS.
+Set ui.image_open to utility to browse images in the manager, or mount to
+open DwarFS, SquashFS, EROFS, ISO 9660, UDF and CramFS images as read-only volumes.
+The default mode mounts DwarFS and browses other formats.
+AppImage and Snap packages always open for inspection in Kairna.
 This setting applies to the native kairna-open desktop handler.
 Set erofs.default_profile to fast, balanced, small or saved:NAME.
 Store erofs_profiles.NAME as CODEC:LEVEL:CLUSTER_KIB, for example zstd:5:16.

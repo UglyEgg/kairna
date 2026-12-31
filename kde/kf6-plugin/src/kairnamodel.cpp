@@ -120,6 +120,13 @@ DecodeResult decodeStatus(const Envelope &env, StatusDetails *out)
         out->block_count = static_cast<qint64>(metadata.value(QStringLiteral("block_count")).toDouble(-1));
         out->block_size = static_cast<qint64>(metadata.value(QStringLiteral("block_size")).toDouble(-1));
 
+        if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("UDF"))
+            out->format_version = QStringLiteral("UDF");
+        if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("ISO 9660"))
+            out->format_version = metadata.value(QStringLiteral("zisofs_files")).toInteger() > 0
+                ? QStringLiteral("ISO 9660 · zisofs") : QStringLiteral("ISO 9660");
+        if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("CramFS"))
+            out->format_version = QStringLiteral("CramFS");
         if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("EROFS"))
             out->format_version = QStringLiteral("EROFS");
         const QJsonValue versionValue = metadata.value(QStringLiteral("version"));
@@ -132,6 +139,10 @@ DecodeResult decodeStatus(const Envelope &env, StatusDetails *out)
                 out->format_version = QStringLiteral("%1.%2").arg(major).arg(minor);
                 if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("SquashFS"))
                     out->format_version.prepend(QStringLiteral("SquashFS "));
+                else if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("AppImage (SquashFS)"))
+                    out->format_version.prepend(QStringLiteral("AppImage Type 2 · SquashFS "));
+                else if (metadata.value(QStringLiteral("format")).toString() == QLatin1String("Snap (SquashFS)"))
+                    out->format_version.prepend(QStringLiteral("Snap · SquashFS "));
                 if (header >= 0) {
                     out->format_version += QStringLiteral(" (header %1)").arg(header);
                 }

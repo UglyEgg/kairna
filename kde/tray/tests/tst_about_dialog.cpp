@@ -9,6 +9,7 @@
 #include <QComboBox>
 #include <QLabel>
 #include <QMenu>
+#include <QTabWidget>
 #include <QTextBrowser>
 #include <QtTest>
 
@@ -24,7 +25,15 @@ private Q_SLOTS:
         QGuiApplication::setDesktopFileName(QStringLiteral("kairna-tray"));
         KairnaHelp::registerApplication(false);
         QCOMPARE(QGuiApplication::desktopFileName(), QStringLiteral("kairna-tray"));
-        QCOMPARE(KAboutData::applicationData().components().size(), 3);
+        const auto components = KAboutData::applicationData().components();
+        QStringList names;
+        for (const auto &component : components) {
+            names.append(component.name());
+            QVERIFY(component.webAddress().startsWith(QStringLiteral("https://")));
+        }
+        for (const auto *name : {"DwarFS", "libsquashfs", "erofs-utils", "libisofs", "libudfread",
+                                 "CramFS", "zlib", "Snap", "AppImage", "libyaml"})
+            QVERIFY2(names.contains(QString::fromLatin1(name)), name);
     }
 
     void localHelp_data()
@@ -69,7 +78,24 @@ private Q_SLOTS:
         QVERIFY(browser && browser->isVisible() && browser->isReadOnly());
         QCOMPARE(browser->toPlainText(), expected.toPlainText());
         about->trigger();
-        QTRY_VERIFY(owner.findChild<KAboutApplicationDialog *>() != nullptr);
+        auto *dialog = owner.findChild<KAboutApplicationDialog *>();
+        QVERIFY(dialog);
+        QVERIFY(!KAboutData::applicationData().authors().isEmpty());
+        auto *tabs = dialog->findChild<QTabWidget *>();
+        QVERIFY(tabs);
+        auto *page = tabs->currentWidget();
+        QVERIFY(page->findChild<QWidget *>(QStringLiteral("mountainBanner")));
+        auto *links = page->findChild<QLabel *>(QStringLiteral("aboutLinks"));
+        QVERIFY(links && links->text().contains(QStringLiteral("license")));
+        QStringList content;
+        for (const auto *label : page->findChildren<QLabel *>()) content << label->text();
+        QVERIFY(content.contains(i18n("ISO 9660, UDF and CramFS")));
+        QVERIFY(content.contains(i18n("AppImage and Snap packages")));
+        QCOMPARE(content.contains(i18n("Create, browse and mount")), !standalone);
+        QCOMPARE(content.contains(i18n("Browse and extract")), standalone);
+        for (int i = 0; i < tabs->count(); ++i)
+            QVERIFY(!tabs->tabText(i).contains(QStringLiteral("Author")));
+        QVERIFY(!dialog->findChild<QTextBrowser *>(QStringLiteral("changeLogBrowser")));
     }
 };
 

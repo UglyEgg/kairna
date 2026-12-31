@@ -299,7 +299,7 @@ DwarfsPropertiesPlugin::DwarfsPropertiesPlugin(QObject *parent, const QVariantLi
         form->addRow(i18n("Integrity:"), integrity);
         integrity->setImage(imagePath);
     }
-    form->setRowVisible(v->createdBy, imageCapabilities(imagePath).hasCreator);
+    form->setRowVisible(v->createdBy, imageCapabilities(imagePath).hasCreatorMetadata());
     layout->addWidget(detailsBox);
 
     auto *mountBox = new QGroupBox(i18n("Mounted volume"), page);

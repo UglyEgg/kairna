@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest> -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-cramfs">
+    <comment>CramFS filesystem image</comment>
+    <generic-icon name="drive-harddisk"/>
+    <glob pattern="*.cramfs" weight="80"/>
+  </mime-type>
+</mime-info>

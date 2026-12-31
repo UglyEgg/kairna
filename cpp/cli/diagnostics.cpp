@@ -197,6 +197,13 @@ J diagnostics(Input const &in, Config const &) {
   } catch (std::exception const &error) {
     details["mount_error"] = {{"message", error.what()}};
   }
+  const auto formatBackend = imageBackend(qs(image.string()));
+  if (formatBackend == ImageBackend::Optical || formatBackend == ImageBackend::CramFS) {
+    auto result = engine(formatBackend == ImageBackend::Optical ? "iso-status" : "cram-status", {image.string()});
+    require_success(result);
+    details["metadata"] = J::parse(result.out.toStdString());
+    return details;
+  }
   if (imageCapabilities(qs(image.string())).format == ImageFormat::Erofs) {
     auto result = engine(in.has("header-only") ? "erofs-header" : "erofs-status", {image.string()});
     require_success(result);
