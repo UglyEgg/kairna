@@ -120,6 +120,9 @@ private Q_SLOTS:
         FileAssociations page(nullptr);
         page.show();
         QTRY_VERIFY(page.findChild<QComboBox *>(iso));
+        page.adjustSize();
+        for (auto *handler : page.findChildren<QComboBox *>())
+            QVERIFY(handler->height() >= handler->sizeHint().height());
         QVERIFY(page.changes().isEmpty());
         auto *box = page.findChild<QComboBox *>(iso);
         const int index = box->findData(opener);

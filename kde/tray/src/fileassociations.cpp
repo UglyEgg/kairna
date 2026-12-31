@@ -87,6 +87,8 @@ FileAssociations::FileAssociations(QWidget *parent)
     : QWidget(parent), m_form(new QFormLayout(this))
 {
     m_form->setContentsMargins(0, 0, 0, 0);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
+    m_form->setVerticalSpacing(qMax(m_form->verticalSpacing(), fontMetrics().height() / 2));
     m_form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     m_form->addRow(new QLabel(i18n("Reading file associations…"), this));
 }
@@ -113,6 +115,7 @@ void FileAssociations::reload()
             box->setToolTip(row.mime);
             box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
             box->setMinimumContentsLength(16);
+            box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             if (row.current.isEmpty()) box->addItem(i18n("No default application"), QString());
             for (const auto &handler : row.handlers)
                 box->addItem(QIcon::fromTheme(handler.icon), handler.name, handler.id);

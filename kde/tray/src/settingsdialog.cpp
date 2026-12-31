@@ -32,6 +32,7 @@
 #include <QLabel>
 #include <QAction>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -76,6 +77,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     setFaceType(KPageDialog::List);
     setStandardButtons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     setMinimumSize(660, 480);
+    resize(740, 620);
 
     auto* settingsHeader = new QWidget(this);
     auto* settingsHeaderLayout = new QVBoxLayout(settingsHeader);
@@ -139,7 +141,15 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     m_imageOpen->addItem(i18n("Mount supported images in Dolphin"), QStringLiteral("mount"));
     m_imageOpen->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     assocForm->addRow(i18n("When opening an image:"), m_imageOpen);
-    auto *assocItem = addPage(associations, i18n("File Associations"));
+    // Handler discovery completes after the dialog has been laid out.
+    // Preserve native row heights even when the available page is short.
+    auto *scroll = new QScrollArea(this);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setWidget(associations);
+    associations->setAutoFillBackground(false);
+    scroll->viewport()->setAutoFillBackground(false);
+    auto *assocItem = addPage(scroll, i18n("File Associations"));
     assocItem->setIcon(QIcon::fromTheme(QStringLiteral("preferences-desktop-filetype-association")));
 
     QFormLayout* creationForm = nullptr;
