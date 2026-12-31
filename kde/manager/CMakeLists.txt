@@ -24,6 +24,8 @@ find_package(KF6CoreAddons REQUIRED)
 find_package(KF6XmlGui REQUIRED)
 find_package(KF6GuiAddons REQUIRED)
 find_package(KF6I18n REQUIRED)
+find_package(KF6Service REQUIRED)
+find_package(KF6Config REQUIRED)
 find_package(KF6KIO REQUIRED)
 find_package(KF6JobWidgets REQUIRED)
 find_package(KF6Notifications REQUIRED)
@@ -73,6 +75,7 @@ add_library(kairna-manager-ui STATIC
     ${PLUGIN_SRC}/trayagentjob.cpp
 
     ${TRAY_SRC}/settingsdialog.cpp
+    ${TRAY_SRC}/fileassociations.cpp
 )
 set_target_properties(kairna-manager-ui PROPERTIES AUTOMOC ON)
 # Link the resource object directly into each executable so static linking cannot discard it.
@@ -90,7 +93,7 @@ target_compile_definitions(kairna-manager-ui PRIVATE QT_NO_KEYWORDS
     KAIRNA_DBUS_API_MAJOR=1)
 target_link_libraries(kairna-manager-ui PUBLIC
     Qt6::Core Qt6::Widgets Qt6::DBus Qt6::Concurrent
-    KF6::GuiAddons KF6::XmlGui KF6::CoreAddons KF6::I18n KF6::JobWidgets KF6::Notifications
+    KF6::Service KF6::ConfigCore KF6::GuiAddons KF6::XmlGui KF6::CoreAddons KF6::I18n KF6::JobWidgets KF6::Notifications
     KF6::KIOCore KF6::KIOWidgets KF6::KIOFileWidgets KF6::WidgetsAddons
 )
 

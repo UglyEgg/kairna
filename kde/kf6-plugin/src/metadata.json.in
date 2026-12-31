@@ -15,6 +15,7 @@
     "application/vnd.squashfs",
     "application/vnd.efi.iso",
     "application/x-cd-image",
+    "application/x-udf",
     "application/x-iso9660-image",
     "application/vnd.appimage",
     "application/vnd.snap",

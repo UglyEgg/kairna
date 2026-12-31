@@ -49,10 +49,15 @@ is a preview pending desktop verification.
   choose **Build image**. Save outside the source folder. **Preview** builds
   a temporary image to measure its size and can take as long as creation.
 
-When Kairna handles a file in Dolphin, it mounts DwarFS images by default
-and browses other formats in the manager. In **Settings → General**, you can
-choose to mount supported images or browse them instead. AppImage and Snap
-packages always open for inspection when you choose Kairna.
+The native package registers Kairna for DwarFS, SquashFS and EROFS.
+In **Settings → File Associations**, choose the default application for each
+file type in KDE. Only choices you change are saved. **Restore Defaults**
+removes Kairna’s KDE overrides and leaves other preferences in place.
+Dolphin’s inspection actions work even when another application opens the file.
+
+When Kairna handles a file, it mounts DwarFS images by default and browses
+other formats. Change this under **When opening an image** on the same page.
+AppImage and Snap packages always open for inspection when you choose Kairna.
 The offline handbook (**F1** by default) covers the workflows in detail.
 
 ## Supported formats

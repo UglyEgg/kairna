@@ -9,6 +9,7 @@
 #include <QList>
 #include <QJsonObject>
 
+class FileAssociations;
 class QAction;
 class QCheckBox;
 class QComboBox;
@@ -52,6 +53,7 @@ private:
     QList<QWidget *> m_backendPages;
     QStringList m_profiles;
     KMessageWidget* m_message = nullptr;
+    FileAssociations *m_associations = nullptr;
     QComboBox* m_imageOpen = nullptr;
     QCheckBox* m_openAfterMount = nullptr;
     QCheckBox* m_rememberDestination = nullptr;

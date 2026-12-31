@@ -21,6 +21,10 @@
 #include <QWidget>
 
 #include "settingsdialog.h"
+#include "fileassociations.h"
+#include <KConfigGroup>
+#include <KConfig>
+#include <QMimeDatabase>
 
 class SettingsDialogTest : public QObject {
     Q_OBJECT
@@ -91,6 +95,65 @@ print(json.dumps(dict(ok=True,details=details)))
     };
     static QPushButton *saveButton(SettingsDialog &dialog) { return dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok); }
 private Q_SLOTS:
+    void fileAssociationEditsAreExplicit()
+    {
+        Backend backend;
+        QVERIFY(backend.prepare());
+        const auto dir = backend.path("config");
+        QVERIFY(QDir().mkpath(dir));
+        const auto file = dir + QStringLiteral("/kde-mimeapps.list");
+        const QString group = QStringLiteral("Default Applications");
+        const auto iso = QMimeDatabase().mimeTypeForName(QStringLiteral("application/x-cd-image")).name();
+        QVERIFY(!iso.isEmpty());
+        const QString opener = QStringLiteral("kairna-open.desktop");
+        const QStringList before{QStringLiteral("old.desktop"), QStringLiteral("fallback.desktop")};
+        {
+            KConfig config(file, KConfig::SimpleConfig);
+            config.group(group).writeXdgListEntry(iso, before);
+            config.group(group).writeXdgListEntry(QStringLiteral("text/plain"), before);
+            QVERIFY(config.sync());
+        }
+        const auto read = [&](const QString &mime) {
+            KConfig config(file, KConfig::SimpleConfig);
+            return config.group(group).readXdgListEntry(mime);
+        };
+        FileAssociations page(nullptr);
+        page.show();
+        QTRY_VERIFY(page.findChild<QComboBox *>(iso));
+        QVERIFY(page.changes().isEmpty());
+        auto *box = page.findChild<QComboBox *>(iso);
+        const int index = box->findData(opener);
+        QVERIFY(index >= 0);
+        // An inherited Kairna default may already be selected.
+        if (box->currentIndex() != index) {
+            box->setCurrentIndex(index);
+            QCOMPARE(page.changes().size(), 1);
+            QCOMPARE(read(iso), before);
+            page.findChild<QPushButton *>()->click();
+            QVERIFY(page.changes().isEmpty());
+        }
+        QStringList chosen = before;
+        chosen.prepend(opener);
+        QVERIFY(FileAssociations::save({{iso, before, chosen}}));
+        QCOMPARE(read(iso), chosen);
+        // A stale dialog must not overwrite a newer choice or partially apply.
+        QVERIFY(!FileAssociations::save({{QStringLiteral("text/plain"), before, {}}, {iso, before, {}}}));
+        QCOMPARE(read(QStringLiteral("text/plain")), before);
+        QCOMPARE(read(iso), chosen);
+        FileAssociations restored(nullptr);
+        restored.show();
+        QTRY_VERIFY(restored.findChild<QPushButton *>());
+        restored.findChild<QPushButton *>()->click();
+        const auto reset = restored.changes();
+        QCOMPARE(reset.size(), 1);
+        QCOMPARE(reset.first().mime, iso);
+        QCOMPARE(reset.first().replacement, before);
+        QCOMPARE(read(iso), chosen);
+        QVERIFY(FileAssociations::save(reset));
+        QCOMPARE(read(iso), before);
+        QVERIFY(!QFile::exists(dir + QStringLiteral("/mimeapps.list")));
+    }
+
     void initTestCase() { KLocalizedString::setApplicationDomain("kairna"); }
 
     void asyncPrerequisitesRecover_data()
