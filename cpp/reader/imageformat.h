@@ -89,10 +89,15 @@ inline bool isNonCreatableImage(const QString &path)
 
 // Historically the CLI accepts extensionless DwarFS files, including
 // temporary outputs. This compatibility rule never enables desktop discovery.
-inline ImageBackend imageBackend(const QString &path)
+inline const ImageCapabilities &cliImageCapabilities(const QString &path)
 {
     const auto &caps = imageCapabilities(path);
-    return caps.format == ImageFormat::Unknown ? ImageBackend::DwarFS : caps.backend;
+    return caps.format == ImageFormat::Unknown ? imageCapabilities(QStringLiteral(".dwarfs")) : caps;
+}
+
+inline ImageBackend imageBackend(const QString &path)
+{
+    return cliImageCapabilities(path).backend;
 }
 
 inline bool isBrowsableImage(const QString &path)
@@ -107,8 +112,7 @@ inline bool canBrowseNested(const QString &outer, const QString &member)
 
 inline bool isUtilityImage(const QString &path)
 {
-    const auto &caps = imageCapabilities(path);
-    return caps.available();
+    return isBrowsableImage(path);
 }
 
 inline QString documentIcon(const QString &path)

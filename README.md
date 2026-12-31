@@ -50,7 +50,9 @@ is a preview pending desktop verification.
   a temporary image to measure its size and can take as long as creation.
 
 When Kairna handles a file in Dolphin, it mounts DwarFS images by default
-and opens SquashFS and EROFS images in the manager. Change this in **Settings → General**.
+and browses other formats in the manager. In **Settings → General**, you can
+choose to mount supported images or browse them instead. AppImage and Snap
+packages always open for inspection when you choose Kairna.
 The offline handbook (**F1** by default) covers the workflows in detail.
 
 ## Supported formats

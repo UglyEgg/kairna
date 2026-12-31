@@ -9,71 +9,64 @@ shift
 
 version=$(<VERSION)
 signing_key=${KAIRNA_SIGNING_KEY:-60C38F37374C2B51BE7CA8CC698CE0575AED79AA}
-mkdir -p "$destination"
-destination=$(realpath "$destination")
-
-copy_verified() {
-  local source=$1 target
-  target="$destination/$(basename "$source")"
-  if [[ -e "$target" ]]; then
-    cmp --silent "$source" "$target" || {
-      echo "conflicting release artifact: $(basename "$source")" >&2
-      exit 1
-    }
-  else
-    cp -- "$source" "$target"
-  fi
-}
-
-found_rpm_x86=0
-found_rpm_arm=0
-found_debian=0
-found_ubuntu=0
-found_arch=0
-found_neon=0
-found_appimage=0
-found_flatpak=0
-found_portable_source=0
-found_fmt=0
-found_phmap=0
-found_source=0
-found_upstream=0
+required=(rpm_x86 rpm_arm debian ubuntu arch neon appimage flatpak portable_source fmt phmap source upstream)
+declare -A selected=()
+shopt -s nullglob
 for output in "$@"; do
   [[ -d "$output" ]] || { echo "not a directory: $output" >&2; exit 2; }
-  while IFS= read -r -d '' artifact; do
+  for artifact in "$output"/*; do
+    [[ -f "$artifact" && ! -L "$artifact" ]] || continue
     name=$(basename "$artifact")
     case "$name" in
-      kairna-"$version"-*.fc45.x86_64.rpm) found_rpm_x86=1 ;;
-      kairna-"$version"-*.fc45.aarch64.rpm) found_rpm_arm=1 ;;
-      kairna_"$version"-*_debian*_amd64.deb) found_debian=1 ;;
-      kairna_"$version"-*_ubuntu*_amd64.deb) found_ubuntu=1 ;;
-      kairna_"$version"-*_neon24.04_amd64.deb) found_neon=1 ;;
-      Kairna-"$version"-x86_64.AppImage) found_appimage=1 ;;
-      Kairna-"$version"-x86_64.flatpak) found_flatpak=1 ;;
-      kairna-"$version"-portable-dependencies.tar.xz) found_portable_source=1 ;;
-      fmt-12.1.0.tar.gz) found_fmt=1 ;;
-      kairna-"$version"-source.tar.gz) found_source=1 ;;
-      dwarfs-0.15.10.tar.xz) found_upstream=1 ;;
-      kairna-"$version"-*-x86_64.pkg.tar.zst) found_arch=1 ;;
-      parallel-hashmap-2.0.0.tar.gz) found_phmap=1 ;;
+      kairna-"$version"-*.fc45.x86_64.rpm) kind=rpm_x86 ;;
+      kairna-"$version"-*.fc45.aarch64.rpm) kind=rpm_arm ;;
+      kairna_"$version"-*_debian13_amd64.deb) kind=debian ;;
+      kairna_"$version"-*_ubuntu26.04_amd64.deb) kind=ubuntu ;;
+      kairna_"$version"-*_neon24.04_amd64.deb) kind=neon ;;
+      Kairna-"$version"-x86_64.AppImage) kind=appimage ;;
+      Kairna-"$version"-x86_64.flatpak) kind=flatpak ;;
+      kairna-"$version"-portable-dependencies.tar.xz) kind=portable_source ;;
+      fmt-12.1.0.tar.gz) kind=fmt ;;
+      kairna-"$version"-source.tar.gz) kind=source ;;
+      dwarfs-0.15.10.tar.xz) kind=upstream ;;
+      kairna-"$version"-*-x86_64.pkg.tar.zst) kind=arch ;;
+      parallel-hashmap-2.0.0.tar.gz) kind=phmap ;;
       *) continue ;;
     esac
-    copy_verified "$artifact"
-  done < <(find "$output" -maxdepth 1 -type f -print0)
+    if [[ -n ${selected[$kind]+present} ]]; then
+      echo "duplicate release target: $kind" >&2
+      exit 1
+    fi
+    selected[$kind]=$artifact
+  done
 done
 
-(( found_rpm_x86 && found_rpm_arm && found_debian && found_ubuntu && found_arch && found_neon && found_appimage && found_flatpak && found_portable_source && found_fmt && found_phmap && found_source && found_upstream )) || {
-  echo "release set is incomplete" >&2
+for kind in "${required[@]}"; do
+  if [[ -z ${selected[$kind]+present} ]]; then
+    echo "release set is incomplete: missing $kind" >&2
+    exit 1
+  fi
+done
+
+mkdir -p -- "$destination"
+destination=$(realpath "$destination")
+shopt -s dotglob
+existing=("$destination"/*)
+if (( ${#existing[@]} )); then
+  echo "release destination must be empty: $destination" >&2
   exit 1
-}
+fi
 
-copy_verified RELEASE_SIGNING_KEY.asc
-
+manifest=(RELEASE_SIGNING_KEY.asc)
+cp -- RELEASE_SIGNING_KEY.asc "$destination/"
+for kind in "${required[@]}"; do
+  artifact=${selected[$kind]}
+  cp -- "$artifact" "$destination/"
+  manifest+=("${artifact##*/}")
+done
 (
   cd "$destination"
-  find . -maxdepth 1 -type f \
-    ! -name SHA256SUMS ! -name 'SHA256SUMS.asc' \
-    -printf '%f\n' | LC_ALL=C sort | xargs -r sha256sum > SHA256SUMS
+  printf '%s\0' "${manifest[@]}" | LC_ALL=C sort -z | xargs -0 sha256sum -- > SHA256SUMS
 
   gpg --list-secret-keys "$signing_key" >/dev/null 2>&1 || {
     echo "GPG release-signing key is unavailable: $signing_key" >&2

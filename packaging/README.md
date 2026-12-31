@@ -32,8 +32,8 @@ The build applies `patches/dwarfs-0.15.10-build-metrics.patch` for live writer
 counters. The package includes these patches beside the original DwarFS source
 archive.
 
-Fedora builds use the host architecture by default. ARM64 passes container
-checks but still awaits native Plasma verification. `FEDORA_RELEASE` and
+Fedora builds use the host architecture by default. Fedora ARM64 is a preview.
+The 2.1.0 candidate still requires ARM64 package qualification and native Plasma testing. `FEDORA_RELEASE` and
 `FEDORA_ARCH` override build defaults without expanding the supported targets.
 
 `./packaging/install.sh --build-only` builds for the host distribution.
@@ -52,7 +52,8 @@ package, assemble and sign the release set with:
   build-out/portable
 ```
 
-Sign both Fedora RPMs before assembling the release. The script requires the
+Use an empty destination and exactly one artifact per target. For a retry, use a
+fresh directory. Sign both Fedora RPMs before assembling the release. The script requires the
 native and standalone packages, application and dependency source archives, and
 published release key. It creates `SHA256SUMS` and `SHA256SUMS.asc`. It uses GPG key
 `60C38F37374C2B51BE7CA8CC698CE0575AED79AA` by default; set

@@ -161,7 +161,9 @@ public:
     throw std::runtime_error("Missing CramFS signature");
   }
   Json entry(const std::string &path) const {
-    const auto &n = nodes.at(path);
+    const auto it = nodes.find(path);
+    if (it == nodes.end()) throw std::invalid_argument("Image entry not found");
+    const auto &n = it->second;
     return {{"path", path},
             {"name", path.substr(path.rfind('/') + 1)},
             {"mode", n.mode},

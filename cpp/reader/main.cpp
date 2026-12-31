@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
+#include "memberoutput.h"
 #include <dwarfs/block_compressor.h>
 #include <dwarfs/glob_matcher.h>
 #include <dwarfs/logger.h>
@@ -551,6 +552,7 @@ int main(int argc, char **argv) {
           throw std::runtime_error("could not write file data");
         offset += static_cast<dwarfs::file_off_t>(n);
       }
+      image::finishMemberOutput(static_cast<uint64_t>(size));
     } else {
       // Single writer keeps libarchive's secure-symlink checks enabled. The
       // extractor changes cwd, isolated inside this short-lived helper process.

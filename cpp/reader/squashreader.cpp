@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 // SPDX-License-Identifier: GPL-3.0-or-later
 #define FUSE_USE_VERSION 31
+#include "memberoutput.h"
 #include "readonlymount.h"
 #include <cstring>
 #include <climits>
@@ -467,6 +468,7 @@ void squashCommand(char **argv, int argc) {
       if (!std::cout) throw std::runtime_error("Cannot write image member");
       pos += n;
     }
+    image::finishMemberOutput(file->size());
   };
   if (command == "find") {
     std::string filter = argc == 6 ? argv[5] : "all";
@@ -488,6 +490,8 @@ void squashCommand(char **argv, int argc) {
       throw std::invalid_argument("Invalid listing query");
     if (path.size() > 1 && path.back() == '/') path.pop_back();
     auto root = reader.entry(path);
+    if (mode == "children" && !root.at("is_dir").template get<bool>())
+      throw std::invalid_argument("Expected a directory");
     Json rows = Json::array();
     size_t budget = 64U << 20;
     auto visit = [&](auto &self, Json &row, unsigned depth) -> void {

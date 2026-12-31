@@ -196,13 +196,16 @@ class IsoReader final : public Reader, public Search, public mounting::IndexedMo
       throw std::runtime_error("Unsupported ISO file");
   }
 
-  // Reader requests are serialized. Keep the decompressor open for consecutive
-  // reads of one file and reset it on a backward seek or a member change.
+  // Serialized reads can alternate between members. Retain two streams to
+  // avoid replaying both prefixes on every switch, with a fixed resource cap.
   struct Close {
     void operator()(IsoStream *s) const { iso_stream_close(s); }
   };
-  mutable std::unique_ptr<IsoStream, Close> active;
-  mutable uint64_t position = 0;
+  struct Cursor {
+    std::unique_ptr<IsoStream, Close> stream;
+    uint64_t offset = 0;
+  };
+  mutable Cursor recent, previous;
   size_t read(const Node &n, uint64_t offset, std::span<char> out) const {
     if (offset >= n.size || out.empty())
       return 0;
@@ -211,6 +214,8 @@ class IsoReader final : public Reader, public Search, public mounting::IndexedMo
       std::copy_n(n.catalog.data() + offset, count, out.data());
       return count;
     }
+    if (recent.stream.get() != n.stream) std::swap(recent, previous);
+    auto &[active, position] = recent;
     if (active.get() != n.stream || offset < position) {
       active.reset();
       require(iso_stream_open(n.stream));
@@ -285,7 +290,9 @@ private:
   }
 public:
   Json entry(const std::string &path) const {
-    const auto &n = nodes.at(path);
+    const auto it = nodes.find(path);
+    if (it == nodes.end()) throw std::invalid_argument("Image entry not found");
+    const auto &n = it->second;
     return {{"path", path},
             {"name", path.substr(path.rfind('/') + 1)},
             {"mode", n.mode},

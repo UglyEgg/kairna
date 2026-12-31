@@ -117,7 +117,14 @@ from pathlib import Path
 root=Path(sys.argv[0]).parent
 with (root/'calls').open('a') as log: log.write(json.dumps(sys.argv[1:])+'\n')
 mode=(root/'mode').read_text()
-if mode=='hold':
+if mode in ('hold','interrupt'):
+    if mode=='hold':
+        import signal
+        def cancel(*args):
+            print(json.dumps(dict(ok=False,command=sys.argv[1],details=dict(cancelled=True),
+                                  error=dict(code=9,kind='Internal',message='Operation cancelled'))),flush=True)
+            sys.exit(9)
+        signal.signal(signal.SIGTERM,cancel)
     child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)'])
     def identity(pid):
         raw=Path('/proc/'+str(pid)+'/stat').read_text()
@@ -270,6 +277,18 @@ print(json.dumps(dict(ok=True,command=sys.argv[1],details={})))
             QVERIFY(!button(own.get(), QStringLiteral("checksumDetailsButton"))->isEnabled());
             QCOMPARE(invocationCount(), 1); // Local validation never starts another job.
         }
+    }
+    void interruptedExportIsNotConfirmedCancellation()
+    {
+        mode("interrupt");
+        auto own = dialog(1);
+        own->show();
+        startButton(own.get(), 1)->click();
+        QTRY_VERIFY_WITH_TIMEOUT(ownedProcesses().size() == 2, 5000);
+        const auto processes = ownedProcesses();
+        button(own.get(), QStringLiteral("checksumCancelButton"))->click();
+        QTRY_VERIFY_WITH_TIMEOUT(status(own.get())->state() == OperationStatus::State::Failed, 5000);
+        QVERIFY(allStopped(processes));
     }
     void cancelAndRetry_data() { successFailureAndRetry_data(); }
     void cancelAndRetry()

@@ -614,6 +614,20 @@ void KairnaJob::completeAfterCleanup()
         if (m_owned->exited && m_owned->exitStatus == QProcess::NormalExit
             && (parsed.parsed || m_req.outputFormat == OutputFormat::Text)) {
             resolveOutput(m_owned->exitCode, parsed);
+        } else if (m_req.args.value(0) == QLatin1String("build")
+                   || m_req.args.value(0) == QLatin1String("extract")
+                   || m_req.args.value(0) == QLatin1String("cat")
+                   || (m_req.args.value(0) == QLatin1String("checksum")
+                       && m_req.args.value(1) == QLatin1String("export"))) {
+            // A process can stop after publishing but before acknowledging it.
+            setError(KJob::UserDefinedError);
+            m_errorString = i18n("The operation was interrupted. Check the destination before trying again.");
+            setErrorText(m_errorString);
+            m_hasEnvelope = true;
+            m_envelope.ok = false;
+            m_envelope.has_error = true;
+            m_envelope.error.kind = QStringLiteral("outcome_unknown");
+            m_envelope.error.message = m_errorString;
         } else {
             setError(KJob::KilledJobError);
             m_errorString = i18n("Cancelled");

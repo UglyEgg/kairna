@@ -4,6 +4,7 @@
 #include "buildfeedback.h"
 #include <QProgressBar>
 #include "managerwindow.h"
+#include "nestedstorage.h"
 #include "imagebrowserwidget.h"
 #include "imagehistory.h"
 #include "imagelabel.h"
@@ -235,6 +236,34 @@ class ManagerWindowTest final : public QObject {
     }
 
 private Q_SLOTS:
+    void nestedStorageRecovery()
+    {
+        QTemporaryDir cache;
+        QVERIFY(cache.isValid());
+        QTemporaryDir abandoned(cache.filePath(QStringLiteral("nested-XXXXXX")));
+        QVERIFY(abandoned.isValid());
+        abandoned.setAutoRemove(false);
+        QFile marker(abandoned.filePath(QStringLiteral(".kairna-nested-v1")));
+        QVERIFY(marker.open(QIODevice::WriteOnly));
+        marker.close();
+        QTemporaryDir unrelated(cache.filePath(QStringLiteral("nested-XXXXXX")));
+        QVERIFY(unrelated.isValid());
+        QString activePath;
+        {
+            kairna::NestedStorage active(cache.path());
+            QVERIFY(active.isValid());
+            activePath = active.filePath(QStringLiteral("image.dwarfs"));
+            QFile file(activePath);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.close();
+            kairna::NestedStorage::reclaim(cache.path());
+            QVERIFY(!QFileInfo::exists(abandoned.path()));
+            QVERIFY(QFileInfo::exists(unrelated.path()));
+            QVERIFY(QFileInfo::exists(activePath));
+        }
+        QVERIFY(!QFileInfo::exists(activePath));
+    }
+
     void initTestCase()
     {
         KLocalizedString::setApplicationDomain("kairna");

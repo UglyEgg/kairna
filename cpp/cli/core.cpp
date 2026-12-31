@@ -130,9 +130,11 @@ Run execute(std::string const &program, std::vector<std::string> const &args,
   const bool nativeBuild = !args.empty() && (args[0] == "build-squashfs" || args[0] == "build-erofs");
   const bool building = nativeBuild || (!args.empty() && args[0] == "mkdwarfs" &&
                         std::find(args.begin(), args.end(), "-i") != args.end());
-  if (building) {
+  const bool copying = output && program == engine_path() && !args.empty() && args.front() == "cat";
+  if (building || copying) {
     auto environment = QProcessEnvironment::systemEnvironment();
-    environment.insert(QStringLiteral("KAIRNA_BUILD_TELEMETRY"), QStringLiteral("1"));
+    environment.insert(copying ? QStringLiteral("KAIRNA_REPORT_MEMBER_SIZE")
+                               : QStringLiteral("KAIRNA_BUILD_TELEMETRY"), QStringLiteral("1"));
     proc.setProcessEnvironment(environment);
   }
   const bool structured = program == engine_path() && !args.empty() &&
@@ -218,6 +220,18 @@ Run execute(std::string const &program, std::vector<std::string> const &args,
   if (structuredOverflow)
     throw Error(9, "Image engine response exceeded the supported size",
                 {{"reason", "engine_output_limit"}, {"limit_bytes", structuredLimit}});
+  // The reader reports the member size from the same open image. Check the
+  // staged file after process exit, without reopening or indexing the image.
+  if (copying && proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0) {
+    std::error_code error;
+    const auto bytes = fs::file_size(*output, error);
+    const auto receipt = QByteArray("kairna-member-size=") + QByteArray::number(qulonglong(bytes)) + '\n';
+    if (error || !capturedError.endsWith(receipt) ||
+        (capturedError.size() > receipt.size() && capturedError.at(capturedError.size() - receipt.size() - 1) != '\n'))
+      throw Error(9, "Cannot verify copied image member size", {{"reason", "copy_size_mismatch"}});
+    capturedError.chop(receipt.size());
+    errorBytes -= receipt.size();
+  }
   Run result{proc.exitStatus() == QProcess::NormalExit ? proc.exitCode() : 9,
              capturedOutput, capturedError, J::object()};
   std::vector<std::string> full{program};

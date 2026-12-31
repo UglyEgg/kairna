@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Richard Majewski <uglyegg@entropy.quest>
 #pragma once
+#include "memberoutput.h"
 #include "imageidentity.h"
 #include <nlohmann/json.hpp>
 #include <array>
@@ -68,6 +69,7 @@ void readEntries(char **argv, int argc) {
       if (!n || !std::cout.write(buffer.data(), n)) throw std::runtime_error("Cannot copy image member");
       pos += n;
     }
+    finishMemberOutput(member->size());
   } else if (op == "ls") {
     std::string path(argv[3]);
     if (!path.starts_with('/')) path.insert(0, "/");
@@ -88,6 +90,8 @@ void readEntries(char **argv, int argc) {
       for (auto &child : page.at("entries")) self(self, child, depth + 1);
     };
     auto root = reader.entry(path);
+    if (mode == "children" && !root.at("is_dir").template get<bool>())
+      throw std::invalid_argument("Expected a directory");
     visit(visit, root, 0);
     std::cout << Json{{"entries", std::move(rows)}}.dump() << '\n';
   } else throw std::invalid_argument("Unsupported image operation");

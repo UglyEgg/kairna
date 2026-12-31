@@ -41,7 +41,7 @@
 #include <QDir>
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QTemporaryDir>
+#include "nestedstorage.h"
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QEventLoop>
@@ -150,6 +150,8 @@ DwarfsManagerWindow::DwarfsManagerWindow(QWidget *parent, Mode mode)
     , m_standalone(mode == Mode::Standalone)
     , m_usesFilePortal(m_standalone && QFileInfo::exists(QStringLiteral("/.flatpak-info")))
 {
+    const auto nestedCache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    (void)QtConcurrent::run([nestedCache] { kairna::NestedStorage::reclaim(nestedCache); });
     m_statusRetry = new dwarfsplugin::BackendReadRetry(this);
     m_usageRetry = new dwarfsplugin::BackendReadRetry(this);
     setObjectName(QStringLiteral("dwarfsManagerWindow"));
@@ -1403,9 +1405,9 @@ void DwarfsManagerWindow::browseNestedImage(const QString &member)
         showInlineError(i18n("Could not prepare temporary storage for the image."));
         return;
     }
-    auto storage = std::make_shared<QTemporaryDir>(cache + QStringLiteral("/nested-XXXXXX"));
+    auto storage = std::make_shared<kairna::NestedStorage>(cache);
     if (!storage->isValid()) {
-        showInlineError(storage->errorString());
+        showInlineError(i18n("Could not prepare temporary storage for the image."));
         return;
     }
     const auto file = storage->filePath(QStringLiteral("image.") + QFileInfo(member).suffix());

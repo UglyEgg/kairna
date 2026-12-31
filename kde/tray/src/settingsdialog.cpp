@@ -110,9 +110,9 @@ SettingsDialog::SettingsDialog(QWidget* parent)
         this);
     m_imageOpen = new QComboBox(general);
     m_imageOpen->setObjectName(QStringLiteral("imageOpen"));
-    m_imageOpen->addItem(i18n("By format (mount DwarFS, browse SquashFS and EROFS)"), QStringLiteral("default"));
+    m_imageOpen->addItem(i18n("By format (mount DwarFS, browse other images)"), QStringLiteral("default"));
     m_imageOpen->addItem(i18n("Browse in Kairna"), QStringLiteral("utility"));
-    m_imageOpen->addItem(i18n("Mount and open in Dolphin"), QStringLiteral("mount"));
+    m_imageOpen->addItem(i18n("Mount supported images in Dolphin"), QStringLiteral("mount"));
     generalForm->addRow(i18n("When opening an image:"), m_imageOpen);
     m_openAfterMount = new QCheckBox(i18n("Open the volume in Dolphin after mounting"), general);
     generalForm->addRow(QString(), m_openAfterMount);
