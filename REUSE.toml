@@ -37,6 +37,8 @@ path = [
     "cpp/reader/CMakeLists.txt",
     "cpp/reader/project-hook.cmake",
     "docs/DBUS_API.md",
+    "docs/screenshots/about.png",
+    "docs/screenshots/disc.png",
     "docs/screenshots/utility-contents.png",
     "docs/screenshots/utility-files.png",
     "docs/screenshots/utility-overview.png",

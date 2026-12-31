@@ -18,14 +18,14 @@ Open a filesystem image in Kairna to find a file, preview a photo or extract one
 folder. With the native package you can also mount supported images as read-only
 volumes in Dolphin.
 
-**Kairna 2.0.0 succeeds DwarFSctl.** Check the [releases page](https://github.com/UglyEgg/kairna/releases)
+**Kairna 2.1.0** adds disc images, CramFS and package inspection. Check the [releases page](https://github.com/UglyEgg/kairna/releases)
 for signed packages and verification instructions.
 GitHub Actions packages are development builds. See the [changelog](CHANGELOG.md)
 for what’s changing and the [migration notes](#moving-from-dwarfsctl) before upgrading.
 
 ![Kairna Size Map showing how much space each folder occupies before compression](docs/screenshots/utility-contents.png)
 
-[Overview](docs/screenshots/utility-overview.png) · [File browser](docs/screenshots/utility-files.png)
+[Overview](docs/screenshots/utility-overview.png) · [File browser](docs/screenshots/utility-files.png) · [Browsing an ISO](docs/screenshots/disc.png) · [About Kairna](docs/screenshots/about.png)
 
 ## Try Kairna
 
@@ -62,8 +62,8 @@ The offline handbook (**F1** by default) covers the workflows in detail.
 
 ## Supported formats
 
-The table describes the **2.1.0 development version**. The 2.0.0 release supports
-the first row. Mounting requires a native installation.
+Mounting requires a native installation. Choose **Settings → File Associations**
+to change which images open in Kairna on KDE Plasma.
 
 | Format | Browse and extract | Mount read-only | Create |
 | --- | :---: | :---: | :---: |

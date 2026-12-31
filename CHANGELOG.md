@@ -1,6 +1,6 @@
 # Changelog
 
-## Kairna 2.1.0 (unreleased)
+## Kairna 2.1.0 (2026-12-31)
 
 - Choose default applications in Settings → File Associations. About now links to supported formats and their readers.
 - Browse, search and extract ISO 9660, UDF and standard CramFS v2 images. Native packages can also mount them read-only.
